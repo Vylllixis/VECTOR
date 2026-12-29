@@ -22,6 +22,7 @@ Dernière mise à jour : 29 décembre 2026.
 | `npm run check`, `npm test` | 0 erreur ; 4 réussis |
 | `cargo clippy -- -D warnings`, `cargo fmt --check` | Propre |
 | `node ui/e2e/run.mjs` sur la version portable | 26 vérifications réussies dans la vraie application |
+| Archive extraite dans un dossier vierge | Version portable lancée ; reconstruction complète et tous les tests ci-dessus réussis (hors analyse statique Rust) |
 | `npm audit` | Aucune vulnérabilité connue |
 
 ## Mesures

@@ -25,6 +25,7 @@
       <h2>Apparence</h2>
       <div class="line"><span>Couleur d’accent</span><div class="row" role="group" aria-label="Couleur d’accent">{#each accents as [c, n] (c)}<button class="sw" style="background:{c}" aria-label={n} aria-pressed={app.settings.accent.toUpperCase() === c} onclick={() => void app.saveSettings({ accent: c })}></button>{/each}</div></div>
       <div class="line"><span>Animations<br /><span class="dim small">Les données affichées ne sont jamais lissées.</span></span><Segmented label="Animations" value={app.settings.motion} options={[{ id: 'system', label: 'Comme Windows' }, { id: 'full', label: 'Complètes' }, { id: 'reduced', label: 'Réduites' }]} onchange={(m: Settings['motion']) => void app.saveSettings({ motion: m })} /></div>
+      <Toggle label="Manette en 3D sur l’accueil" checked={app.settings.pad3d} hint="Votre Wolverine en volume, animée en direct. Désactivée par défaut : elle sollicite davantage la carte graphique." onchange={(v) => void app.saveSettings({ pad3d: v })} />
     </section>
     <section class="section">
       <h2>Confidentialité</h2>

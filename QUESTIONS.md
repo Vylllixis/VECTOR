@@ -15,4 +15,6 @@
 | Faut-il couper la sortie après une veille ? | Oui, réactivation manuelle | Windows peut réattribuer les emplacements | Un clic de plus au réveil | Essai A7 |
 | Faut-il signer `VECTOR.exe` ? | Non, action reportée | Aucun certificat disponible | SmartScreen peut avertir au premier lancement | Décider si l’archive est transmise à des amis |
 | Windows bloque les scripts PowerShell par défaut. Faut-il changer ce réglage ? | Non, commandes manuelles équivalentes dans `README.md` | Aucune protection contournée | Les scripts demandent un choix de l’utilisateur | Rien |
+| Existe-t-il un scan de la Wolverine V4 Pro ? | Aucun trouvé : modèle refait d'après photos | Fidélité demandée, sans copier de fichier propriétaire | Face fidèle, épaisseurs estimées | Comparer à votre manette et signaler les écarts |
+| Que montrer de M1 à M6 en 3D ? | Pièces présentes, immobiles | XInput ne les distingue pas | Aucun faux mouvement | Rien |
 | Peut-on écrire une licence publique ? | Non : tous droits réservés | Projet privé | Redistribution à décider par l’utilisateur | Choisir une licence en cas de partage |

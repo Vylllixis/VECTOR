@@ -25,6 +25,8 @@ pub struct Settings {
     pub auto_profiles: bool,
     /// Règles : premier exécutable en cours d'exécution trouvé, dans l'ordre.
     pub rules: Vec<Rule>,
+    /// Vue 3D de la manette : coûteuse, donc activée seulement à la demande.
+    pub pad_3d: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +49,7 @@ impl Default for Settings {
             logging: false,
             auto_profiles: false,
             rules: Vec::new(),
+            pad_3d: false,
         }
     }
 }

@@ -4,13 +4,16 @@
   import { angle, num, pct, signed } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import { SIDE_LABEL } from '../lib/labels';
+  import PadView from '../lib/PadView.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import StickPlot, { type View } from '../lib/StickPlot.svelte';
   import { tip } from '../lib/tip';
+  import { describe } from '../lib/response';
   import type { Side, Vec2 } from '../lib/types';
   import StickSettings from './StickSettings.svelte';
 
   let view = $state<View>('overlay');
+  let shown = $state<'input' | 'output'>('input');
   let polar = $state(false);
   let trails = $state(true);
   let frozen = $state(false);
@@ -21,12 +24,14 @@
   let t = $derived(v?.trace[app.side]);
   let analysis = $derived(app.mode === 'analysis');
   const norm = (a: Vec2): number => Math.hypot(a.x, a.y);
+  let zone = $derived(t && v?.connected && app.map && !analysis && norm(t.raw) > 0.02 ? app.map.zoneAt(t.raw) : null);
   const views: { id: View; label: string; hint: string }[] = [
     { id: 'overlay', label: 'Superposition', hint: 'Entrée et sortie sur le même graphique' },
     { id: 'split', label: 'Côte à côte', hint: 'Deux graphiques séparés' },
     { id: 'input', label: 'Entrée', hint: 'Position reçue de la manette' },
     { id: 'output', label: 'Sortie', hint: 'Position calculée par VECTOR' },
     { id: 'history', label: 'Historique', hint: 'X et Y sur 5 secondes' },
+    { id: 'pad3d', label: 'Manette 3D', hint: 'Votre Wolverine en volume, avec le graphique en médaillon' },
     { id: 'density', label: 'Densité', hint: 'Zones les plus parcourues depuis la remise à zéro' },
   ];
   const chooseSide = (s: Side): void => {
@@ -40,6 +45,7 @@
           ['Centre', `${signed(t.centered.x)}  ${signed(t.centered.y)}`],
           ['Filtres', `${signed(t.filtered.x)}  ${signed(t.filtered.y)}`],
           ['Rotation', `${signed(t.rotated.x)}  ${signed(t.rotated.y)}`],
+          ['Aimant', `${signed(t.snapped.x)}  ${signed(t.snapped.y)}`],
           ['Zones mortes', `m = ${num(t.magnitude)}`],
           ['Courbe', `f = ${num(t.curved)}`],
           ['Forme, anti-zone morte', `${signed(t.shaped.x)}  ${signed(t.shaped.y)}`],
@@ -67,10 +73,14 @@
   </div>
 
   <div class="plot">
-    <StickPlot {view} {polar} {trails} {frozen} />
-    {#if frozen}<span class="badge warn">Affichage figé</span>{/if}
+    {#if view === 'pad3d'}
+      <PadView output={shown === 'output'} onfail={() => (view = 'overlay')} />
+      <div class="inset"><StickPlot view="overlay" {polar} {trails} {frozen} /></div>
+      <div class="which"><Segmented label="Mouvement affiché" value={shown} options={[{ id: 'input', label: 'Entrée', hint: 'Les sticks suivent votre main' }, { id: 'output', label: 'Sortie', hint: 'Les sticks suivent la sortie calculée' }]} onchange={(x) => (shown = x)} /></div>
+    {:else}<StickPlot {view} {polar} {trails} {frozen} />{/if}
+    {#if frozen}<span class="badge">Affichage figé</span>{:else if zone && t && view !== 'history' && view !== 'density'}<span class="badge {zone}" class:low={view === 'split'}>{describe(zone, t.output)}</span>{/if}
     {#if !v?.connected}<div class="empty"><Icon name="plug" size={26} /><p>Aucune manette détectée.</p><button class="btn" onclick={() => app.setMode('simulation')}>Lancer la simulation</button></div>{/if}
-    <ul class="legend" class:line={view === 'history'} aria-label="Légende">
+    {#if view !== 'pad3d'}<ul class="legend" class:line={view === 'history'} aria-label="Légende">
       {#if view !== 'density'}<li><svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="none" stroke="var(--accent)" stroke-width="2" /></svg>Entrée</li>
       {#if !analysis}<li><svg width="16" height="16"><path d="M8 2l6 6-6 6-6-6z" fill="var(--out)" /></svg>Sortie calculée</li>{/if}
       {#if v?.observed}<li><svg width="16" height="16"><path d="M8 1v14M1 8h14" stroke="var(--ok)" stroke-width="2" /></svg>Sortie observée (XInput)</li>{/if}
@@ -79,9 +89,11 @@
         <li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--accent)" stroke-dasharray="4 3" stroke-width="1.5" /></svg>Limite d’entrée</li>
         <li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--out)" stroke-width="2" /></svg>Contour cible</li>
         {#if app.compare}<li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--text)" stroke-dasharray="2 4" stroke-width="1.5" /></svg>Contour B</li>{/if}
-        {#if app.stick && app.stick.deadzone.mode !== 'none' && app.stick.deadzone.innerX > 0}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#fbbf2433" stroke="var(--warn)" /></svg>Zone morte</li>{/if}
+        {#if app.map?.has.dead}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#fbbf2440" stroke="var(--warn)" /></svg>Zone morte : sortie nulle</li>{/if}
+        {#if app.map?.has.locked}<li><svg width="16" height="16"><path d="M6 1h4v5h5v4h-5v5H6v-5H1V6h5z" fill="#36d39933" stroke="var(--ok)" /></svg>Direction calée sur un axe</li>{/if}
+        {#if app.map?.has.saturated}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#fb718533" stroke="var(--err)" /></svg>Valeur plafonnée</li>{/if}
       {/if}
-    </ul>
+    </ul>{/if}
   </div>
 
   {#if panel}<aside aria-label="Réglages du {SIDE_LABEL[app.side].toLowerCase()}">
@@ -121,7 +133,13 @@
   .legend { position: absolute; left: 14px; bottom: 10px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text2); pointer-events: none; }
   .legend li { display: flex; align-items: center; gap: 7px; }
   .legend.line { left: 34px; bottom: auto; top: 6px; flex-direction: row; gap: 16px; }
-  .badge { position: absolute; top: 12px; left: 14px; color: var(--warn); font-size: 13px; }
+  .badge { position: absolute; top: 12px; left: 14px; color: var(--text2); font-size: 13px; pointer-events: none; }
+  .inset { position: absolute; left: 12px; bottom: 12px; width: min(250px, 34%); aspect-ratio: 1; background: #090c11d9; border: 1px solid var(--line); border-radius: var(--r); }
+  .which { position: absolute; right: 12px; top: 12px; }
+  .badge.low { top: 30px; }
+  .badge.dead { color: var(--warn); }
+  .badge.locked { color: var(--ok); }
+  .badge.saturated { color: var(--err); }
   .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text2); background: #090c11c0; }
   .readout { border-top: 1px solid var(--line); padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; background: var(--bg2); min-height: 58px; }
   dl { display: flex; flex-wrap: wrap; gap: 4px 20px; flex: 1; }

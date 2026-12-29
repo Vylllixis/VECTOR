@@ -448,8 +448,13 @@ unsafe impl Send for SingleInstance {}
 unsafe impl Sync for SingleInstance {}
 
 impl SingleInstance {
-    pub fn acquire(title: &str) -> Option<Self> {
-        let name = wide("Local\\VECTOR-Advanced-Controller-Studio");
+    /// `trial` : verrou distinct pour les essais automatiques.
+    pub fn acquire(title: &str, trial: bool) -> Option<Self> {
+        let name = wide(if trial {
+            "Local\\VECTOR-Advanced-Controller-Studio-essai"
+        } else {
+            "Local\\VECTOR-Advanced-Controller-Studio"
+        });
         // SAFETY : chaînes terminées par zéro, handle fermé sur tous les chemins.
         unsafe {
             let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());

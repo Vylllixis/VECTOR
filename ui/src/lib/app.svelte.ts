@@ -1,5 +1,6 @@
 import { listen } from '@tauri-apps/api/event';
 import { api } from './api';
+import { ResponseMap } from './response';
 import type { Frame, Mode, Notice, Profile, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, TrailPoint, TriggerConfig } from './types';
 
 export type Page = 'home' | 'lab' | 'curves' | 'triggers' | 'buttons' | 'calibration' | 'diagnostic' | 'profiles' | 'settings';
@@ -20,7 +21,7 @@ class AppState {
   side = $state<Side>('left');
   signal = $state<Signal>('tour');
   profiles = $state.raw<Profile[]>([]);
-  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [] });
+  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [], pad3d: false });
   /** Profil actif avec les modifications en cours. */
   draft = $state.raw<Profile>(null as unknown as Profile);
   defaults = $state.raw<{ stick: StickConfig; trigger: TriggerConfig }>(null as unknown as { stick: StickConfig; trigger: TriggerConfig });
@@ -29,6 +30,9 @@ class AppState {
   system = $state.raw<SystemInfo | null>(null);
   previews = $state.raw<Record<Side, StickPreview | null>>({ left: null, right: null });
   comparePreview = $state.raw<StickPreview | null>(null);
+  /** Carte de réponse du stick affiché, pour le réglage que le moteur applique (B compris). */
+  map = $state.raw<ResponseMap | null>(null);
+  private mapTurn = 0;
   /** Vrai pendant l'écoute du profil B. */
   listeningB = $state(false);
   hotkey = $state(false);
@@ -190,6 +194,14 @@ class AppState {
   async refreshCompare(): Promise<void> {
     const c = this.compare;
     this.comparePreview = c ? ((await this.run(() => api.previewStick(c[this.side]))) ?? null) : null;
+  }
+
+  /** Demande la carte du réglage en cours. Un réglage invalide garde la dernière carte, comme le moteur. */
+  async refreshMap(): Promise<void> {
+    const turn = ++this.mapTurn;
+    const p = this.listeningB ? (this.compare ?? this.draft) : this.draft;
+    const buf = await api.response(p[this.side]).catch(() => null);
+    if (buf && turn === this.mapTurn) this.map = new ResponseMap(buf);
   }
 
   async save(): Promise<void> {

@@ -5,7 +5,9 @@ use crate::state::Vec2;
 use serde::{Deserialize, Serialize};
 
 /// Version du format JSON. L'incrémenter impose d'ajouter une migration dans [`Profile::from_json`].
-pub const SCHEMA: u32 = 1;
+///
+/// 1 : format initial. 2 : ajout de l'aimant d'angle (`magnet`).
+pub const SCHEMA: u32 = 2;
 /// Taille maximale d'un profil importé.
 pub const MAX_JSON: usize = 256 * 1024;
 pub const NATIVE_ID: &str = "native";
@@ -103,6 +105,29 @@ impl Default for Drift {
     }
 }
 
+/// Aimant d'angle : cale la direction sur 4 ou 8 axes sans toucher à la course.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct Magnet {
+    pub enabled: bool,
+    /// 4 (cardinales) ou 8 (cardinales et diagonales).
+    pub directions: u8,
+    /// Écart maximal, de chaque côté de l'axe, ramené exactement sur l'axe.
+    pub angle_deg: f64,
+    /// Transition au-delà de cet écart, pour revenir à la direction réelle sans saut.
+    pub blend_deg: f64,
+}
+impl Default for Magnet {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            directions: 4,
+            angle_deg: 8.0,
+            blend_deg: 8.0,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ClampMode {
@@ -119,6 +144,7 @@ pub struct StickConfig {
     pub noise: f64,
     pub smoothing_ms: f64,
     pub rotation_deg: f64,
+    pub magnet: Magnet,
     pub deadzone: Deadzone,
     /// Contour d'entrée considéré comme 100 % de course.
     pub limit: Shape,
@@ -142,6 +168,7 @@ impl Default for StickConfig {
             noise: 0.0,
             smoothing_ms: 0.0,
             rotation_deg: 0.0,
+            magnet: Magnet::default(),
             deadzone: Deadzone::default(),
             limit: Shape::of(ShapeKind::Circle),
             curve: Curve::default(),
@@ -172,6 +199,17 @@ impl StickConfig {
         range(e, &w("filtre de bruit"), self.noise, 0.0, 0.05);
         range(e, &w("lissage (ms)"), self.smoothing_ms, 0.0, 50.0);
         range(e, &w("rotation (°)"), self.rotation_deg, -180.0, 180.0);
+        let m = &self.magnet;
+        range(e, &w("angle d’aimant (°)"), m.angle_deg, 0.0, 30.0);
+        range(e, &w("transition d’aimant (°)"), m.blend_deg, 1.0, 30.0);
+        if m.directions != 4 && m.directions != 8 {
+            e.push(w("aimant : 4 ou 8 directions attendues"));
+        } else if m.enabled && m.angle_deg + m.blend_deg > 180.0 / f64::from(m.directions) {
+            e.push(format!(
+                "{side} : l’angle et la transition de l’aimant dépassent ensemble {}°, la moitié de l’écart entre deux directions.",
+                if m.directions == 4 { "45" } else { "22,5" }
+            ));
+        }
         let d = &self.deadzone;
         for (n, v) in [
             ("zone morte intérieure X", d.inner_x),
@@ -423,10 +461,12 @@ impl Profile {
         if text.len() > MAX_JSON {
             return Err(vec!["Fichier trop volumineux pour un profil.".into()]);
         }
-        let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+        let mut v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
             .map_err(|e| vec![format!("JSON illisible : {e}")])?;
         match v.get("schema").and_then(serde_json::Value::as_u64) {
             Some(s) if s == u64::from(SCHEMA) => {}
+            // 1 → 2 : l'aimant absent prend sa valeur par défaut, désactivé. La réponse ne change pas.
+            Some(1) => v["schema"] = SCHEMA.into(),
             Some(s) => {
                 return Err(vec![format!(
                     "Version de format {s} non prise en charge (attendue : {SCHEMA})."

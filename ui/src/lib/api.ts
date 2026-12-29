@@ -18,6 +18,7 @@ export const api = {
   selectSlot: (slot: number | null) => invoke<void>('select_slot', { slot }),
   applyDraft: (profile: T.Profile, dirty: boolean) => invoke<void>('apply_draft', { profile, dirty }),
   previewStick: (config: T.StickConfig) => invoke<T.StickPreview>('preview_stick', { config }),
+  response: (config: T.StickConfig) => invoke<ArrayBuffer>('response', { config }),
   previewCurve: (curve: T.Curve) => invoke<[T.Pt[], string[]]>('preview_curve', { curve }),
   activate: (id: string) => invoke<T.Profile>('activate', { id }),
   profiles: () => invoke<T.Profile[]>('profiles'),

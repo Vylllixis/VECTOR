@@ -17,4 +17,9 @@
 | 1 000 Hz par défaut | Bon rapport coût et finesse ; 2 000 possible | Sous les 8 000 Hz annoncés |
 | Chaîne GNU locale | MSVC absent, aucune installation système permise | `WebView2Loader.dll` à livrer à côté |
 | Trois avertissements Svelte filtrés | Syntaxes dépréciées mais prises en charge par la version verrouillée | À migrer lors d'une montée de version |
+| Aimant d'angle distinct de la croix | Même aide au centre et en butée, sans zone morte ajoutée | Directions proches de l'axe comprimées |
+| Carte de réponse calculée par le vrai moteur | L'aperçu ne peut pas diverger de la sortie | 103 041 calculs à chaque réglage, hors du fil de lecture |
+| Modèle 3D construit à partir de photos | Aucun scan public trouvé | Face relevée au demi-millimètre environ sur la photo officielle ; épaisseurs et arrondis estimés |
+| three.js, chargé à la demande | Bibliothèque libre et entretenue | 0,65 Mo de code en plus, chargé seulement en 3D |
+| Pas de numéro de série ni de marques d'homologation sur le modèle | Identifiant unique, et marques sans objet ici | Étiquette arrière simplifiée |
 | Aucun avantage revendiqué pour les profils | Rien n'a été mesuré en jeu | L'utilisateur juge |

@@ -2,7 +2,7 @@ import type { Profile } from './types';
 
 const NAMES: Record<string, string> = {
   left: 'Stick gauche', right: 'Stick droit', lt: 'LT', rt: 'RT', buttons: 'Boutons', center: 'centre', drift: 'drift', enabled: 'actif', window: 'fenêtre', noise: 'bruit', smoothingMs: 'lissage (ms)',
-  rotationDeg: 'rotation (°)', deadzone: 'zone morte', mode: 'mode', innerX: 'intérieure X', innerY: 'intérieure Y', outerX: 'extérieure X', outerY: 'extérieure Y', custom: 'forme', limit: 'limite d’entrée',
+  rotationDeg: 'rotation (°)', magnet: 'aimant', directions: 'directions', angleDeg: 'angle (°)', blendDeg: 'transition (°)', deadzone: 'zone morte', mode: 'mode', innerX: 'intérieure X', innerY: 'intérieure Y', outerX: 'extérieure X', outerY: 'extérieure Y', custom: 'forme', limit: 'limite d’entrée',
   curve: 'courbe', kind: 'type', strength: 'intensité', points: 'points', bezier: 'Bézier', output: 'forme de sortie', hybrid: 'part de carré', corner: 'coins', radii: 'rayons', n: 'exposant',
   antiDeadzone: 'anti-zone morte', axial: 'par axe', ramp: 'rampe', sensitivity: 'sensibilité', global: 'globale', limits: 'limites', up: 'haut', down: 'bas', saturation: 'plafond', clamp: 'saturation',
   invertX: 'inverser X', invertY: 'inverser Y', inner: 'zone basse', outer: 'zone haute', min: 'sortie min', max: 'sortie max', digital: 'numérique', threshold: 'seuil', x: 'X', y: 'Y', a: 'demi-axe X', b: 'demi-axe Y',

@@ -5,6 +5,7 @@
   import { DEADZONES, SHAPES, CURVES } from '../lib/labels';
   import { num, pct, signed } from '../lib/format';
   import Section from '../lib/Section.svelte';
+  import Segmented from '../lib/Segmented.svelte';
   import ShapeEditor from '../lib/ShapeEditor.svelte';
   import Toggle from '../lib/Toggle.svelte';
   import type { DeadzoneMode, Shape } from '../lib/types';
@@ -32,6 +33,15 @@
 
 <Section title="Forme de sortie" open summary={shapeLabel(c.output)}>
   <ShapeEditor label="Contour cible" shape={c.output} def={d.output} onedit={(k, f) => app.editStick(`output.${k}`, (s) => f(s.output))} />
+</Section>
+
+<Section title="Aimant d’angle" open summary={c.magnet.enabled ? `${c.magnet.directions} directions, ${num(c.magnet.angleDeg, 1)}°` : 'Désactivé'}>
+  <Toggle label="Caler le stick sur les axes" checked={c.magnet.enabled} hint="Presque à droite devient parfaitement à droite." tech="Agit sur la direction seule : la course n’est pas modifiée et aucune zone morte n’est ajoutée. L’aide est la même au centre et en butée, contrairement à la zone morte axiale." onchange={(v) => app.editStick('mg', (s) => (s.magnet.enabled = v))} />
+  {#if c.magnet.enabled}
+    <div class="pick"><span>Directions</span><Segmented label="Directions" value={String(c.magnet.directions)} options={[{ id: '4', label: '4' }, { id: '8', label: '8' }]} onchange={(v) => app.editStick('mgd', (s) => { const m = s.magnet; m.directions = v === '8' ? 8 : 4; const max = 180 / m.directions; m.angleDeg = Math.min(m.angleDeg, max - 1); m.blendDeg = Math.min(m.blendDeg, max - m.angleDeg); })} /></div>
+    <Field label="Angle" value={c.magnet.angleDeg} def={d.magnet.angleDeg} min={0} max={180 / c.magnet.directions - 1} step={0.1} unit="deg" hint="De chaque côté de l’axe." tech="Tout ce qui se trouve à moins de cet angle de l’axe est ramené exactement dessus. Plus il est grand, plus les petites corrections près de l’axe sont perdues." onchange={(v) => app.editStick('mga', (s) => { s.magnet.angleDeg = v; s.magnet.blendDeg = Math.min(s.magnet.blendDeg, 180 / s.magnet.directions - v); })} />
+    <Field label="Transition" value={c.magnet.blendDeg} def={d.magnet.blendDeg} min={1} max={180 / c.magnet.directions - c.magnet.angleDeg} step={0.1} unit="deg" hint="Évite un à-coup en quittant l’axe." tech="Portion d’angle qui rattrape la direction réelle. Courte, le stick quitte l’axe brusquement ; longue, la sortie est douce mais l’aimant se fait sentir plus loin." onchange={(v) => app.editStick('mgb', (s) => (s.magnet.blendDeg = v))} />
+  {/if}
 </Section>
 
 <Section title="Zones mortes" open summary={c.deadzone.mode === 'none' ? 'Aucune' : pct(c.deadzone.innerX)}>

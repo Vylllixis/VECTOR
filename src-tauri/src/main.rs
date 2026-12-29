@@ -97,7 +97,10 @@ fn auto_profiles(handle: tauri::AppHandle) {
 
 fn main() {
     const TITLE: &str = "VECTOR";
-    let Some(_instance) = SingleInstance::acquire(TITLE) else {
+    // Un dossier de données imposé désigne un essai : il ne doit ni bloquer ni réveiller le VECTOR
+    // que l'utilisateur a ouvert.
+    let trial = std::env::var_os("VECTOR_DATA").is_some();
+    let Some(_instance) = SingleInstance::acquire(TITLE, trial) else {
         return;
     };
     let (store, dir) = match open_store() {

@@ -10,6 +10,7 @@ Tout reste sur le PC : ni compte, ni réseau, ni télémétrie.
 2. Brancher la Wolverine en USB, en mode PC (XInput, voyant vert). La barre du haut affiche « Connectée ».
 3. Choisir **Prévisualisation**, puis ouvrir **Stick Lab**. Le cercle bleu est l'entrée, le losange violet
    la sortie calculée. Changer la forme, une zone morte ou une courbe agit aussitôt.
+   Le fond montre l'effet réel du réglage : zone morte, directions calées, zone libre. Survoler un point affiche sa sortie.
 4. Enregistrer (`Ctrl+S`). `Native` est verrouillé : VECTOR propose un nouveau nom.
 
 Sans manette, le mode **Simulation** fournit des signaux de test.
@@ -38,6 +39,18 @@ réponse modifiée, il faut un pilote de manette virtuelle, que VECTOR n'install
 **Arrêt d'urgence : `Ctrl+Alt+F12`**, y compris en jeu. La sortie passe au neutre et la manette virtuelle est retirée.
 
 Autres raccourcis : `Ctrl+S` enregistrer, `Ctrl+Z` annuler, `Ctrl+Y` rétablir.
+
+## Garder le stick bien droit
+
+| Réglage | Effet | Quand |
+|---|---|---|
+| **Aimant d'angle** | À moins de l'angle choisi, le stick se cale exactement sur 4 ou 8 directions | Garder la précision près du centre |
+| **Zone morte axiale** | Croix de largeur fixe jusqu'aux bords, avec zone morte au centre | Couper aussi les petits mouvements |
+
+## Manette en 3D
+
+Désactivée par défaut. Accueil, bouton **3D**, ou Stick Lab, **Manette 3D**. Glisser pour tourner, molette pour zoomer, cliquer une pièce
+pour la régler. M1 à M6 sont dessinés mais ne bougent pas : Windows ne les distingue pas. Modèle refait d'après photos, pas un scan.
 
 ## Vérifier avec un outil indépendant
 

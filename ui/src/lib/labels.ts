@@ -35,7 +35,7 @@ export const CURVES: { id: CurveKind; label: string; hint: string }[] = [
 export const DEADZONES: { id: DeadzoneMode; label: string; hint: string }[] = [
   { id: 'none', label: 'Aucune', hint: 'Pas de zone morte intérieure' },
   { id: 'radial', label: 'Radiale', hint: 'Disque ou ellipse, direction préservée' },
-  { id: 'axial', label: 'Axiale', hint: 'Chaque axe séparément' },
+  { id: 'axial', label: 'Axiale (croix)', hint: 'Chaque axe séparément : une croix cale le stick sur les axes' },
   { id: 'square', label: 'Carrée', hint: 'Rectangle, direction préservée' },
   { id: 'custom', label: 'Personnalisée', hint: 'Forme libre mise à l’échelle' },
 ];

@@ -40,7 +40,7 @@ if (Test-Path (Join-Path $portable 'VECTOR.exe')) {
 } else { Write-Warning 'Version portable absente : archive de sources uniquement.' }
 
 # Refuse d'archiver un chemin personnel, y compris dans les exécutables.
-$needles = @($env:USERPROFILE, $env:USERPROFILE.Replace('\', '/'), $env:USERPROFILE.Replace('\', '\\'))
+$needles = @($env:USERPROFILE, $env:USERPROFILE.Replace('\', '/'), $env:USERPROFILE.Replace('\', '\\'), ($env:USERPROFILE -replace '[^A-Za-z0-9]', '_'))
 $latin1 = [Text.Encoding]::GetEncoding(28591)
 $bad = foreach ($f in Get-ChildItem $stage -Recurse -File) {
     $bytes = [IO.File]::ReadAllBytes($f.FullName)

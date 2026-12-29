@@ -79,6 +79,31 @@ try {
     await a.click('Abandonner les modifications');
     await a.until('retour', "return !document.querySelector('aside .note.error')&&!document.querySelector('.dirty')");
   });
+  /** Compare chaque échantillon à ce que son entrée impose : un axe de sortie exactement nul, ou non. */
+  const locked = async (expected) => {
+    await sleep(2300);
+    const all = (await a.inv('frame', { side: 'left', since: 0, max: 2000 })).trail;
+    const t = all.filter((p) => p[0] > all.at(-1)[0] - 1.9); // secondes : rien d'antérieur au réglage
+    const wrong = t.filter((p) => expected(p[1], p[2]) !== (p[3] === 0 || p[4] === 0));
+    const hits = t.filter((p) => expected(p[1], p[2])).length;
+    assert.ok(hits > 50 && hits < t.length - 50, `échantillons calés : ${hits} sur ${t.length}`);
+    assert.deepEqual(wrong.slice(0, 3), [], `${wrong.length} écarts : ${JSON.stringify(wrong.slice(0, 3))}`);
+  };
+  await test('croix axiale : direction calée jusqu’au bord', async () => {
+    await a.ev("const e=[...document.querySelectorAll('aside select')][1];e.value='axial';e.dispatchEvent(new Event('change',{bubbles:true}))");
+    await type('Intérieure, valeur exacte', '10');
+    await locked((x, y) => Math.min(Math.abs(x), Math.abs(y)) <= 0.1);
+    assert.match(await text('.lab'), /Direction calée/);
+    await shot('lab-croix');
+    await a.click('Abandonner les modifications');
+  });
+  await test('aimant d’angle : 8° autour de chaque axe', async () => {
+    await a.click('Caler le stick sur les axes');
+    await locked((x, y) => (Math.atan2(Math.min(Math.abs(x), Math.abs(y)), Math.max(Math.abs(x), Math.abs(y))) * 180) / Math.PI <= 8);
+    await shot('lab-aimant');
+    await a.click('Abandonner les modifications');
+    await a.until('propre', "return !document.querySelector('.dirty')");
+  });
   for (const [label, n] of [['Côte à côte', 'split'], ['Historique', 'historique'], ['Densité', 'densite']]) {
     await test(`affichage ${label}`, async () => { await a.click(label); await sleep(600); await shot(`lab-${n}`); });
   }
@@ -175,7 +200,7 @@ try {
   });
   await test('import refusé si invalide, export relisible', async () => {
     await assert.rejects(a.inv('import_profile', { text: '{"schema":1,"id":"x"}' }), /Profil invalide/);
-    await assert.rejects(a.inv('import_profile', { text: '{"schema":2}' }), /Version/);
+    await assert.rejects(a.inv('import_profile', { text: '{"schema":99}' }), /Version/);
     const rel = await a.inv('export_profile', { id: 'mon-r-glage' });
     const p = await a.inv('import_profile', { text: readFileSync(join(a.dir, rel), 'utf8') });
     assert.equal(p.id, 'mon-r-glage-2');
@@ -234,6 +259,26 @@ try {
     await a.until('accent', "return document.documentElement.style.getPropertyValue('--accent')==='#FFA86B'");
     await shot('parametres');
     await assert.rejects(a.inv('save_settings', { settings: { ...s, accent: 'red' } }), /accent/);
+  });
+  await test('manette 3D : inactive au départ, puis dessinée et animée', async () => {
+    await a.click('Accueil');
+    await a.until('dessin 2D', "return !!document.querySelector('.pad svg')&&!document.querySelector('.pad canvas')");
+    assert.equal(a.requests.some((u) => u.includes('manette')), false, 'modèle chargé sans avoir été demandé');
+    await a.click('3D');
+    await a.until('modèle', "return !!document.querySelector('canvas.ready')", 15000);
+    const clip = await a.ev("const r=document.querySelector('canvas.ready').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1}");
+    const pic = async () => (await a.cmd('Page.captureScreenshot', { format: 'png', clip })).data;
+    await sleep(700);
+    const p = await pic();
+    assert.ok(p.length > 60000, `image presque vide : ${p.length}`);
+    await sleep(300);
+    assert.notEqual(await pic(), p, 'la manette ne bouge pas');
+    for (const v of ['Face', 'Tranche', 'Dos']) { await a.click(v); await shot(`3d-${v.toLowerCase()}`); }
+    await a.click('Stick Lab');
+    await a.click('Manette 3D');
+    await a.until('3D du Stick Lab', "return !!document.querySelector('canvas.ready')", 15000);
+    await shot('3d-lab');
+    assert.equal((await a.inv('boot')).settings.pad3d, true);
   });
   await test('aucune erreur JavaScript ni requête externe', () => {
     assert.deepEqual(a.logs, []);

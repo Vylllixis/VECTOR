@@ -952,6 +952,7 @@ fn raw_trace(v: Vec2) -> vector_core::StickTrace {
         centered: v,
         filtered: v,
         rotated: v,
+        snapped: v,
         magnitude: m,
         curved: m,
         shaped: v,

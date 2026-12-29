@@ -8,5 +8,6 @@
   "sidebarCollapsed": false,
   "logging": false,
   "autoProfiles": false,
-  "rules": []
+  "rules": [],
+  "pad3d": false
 }

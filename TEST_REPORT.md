@@ -36,6 +36,10 @@ ou un pilote. Les emplacements de `vector-verify` commencent à 0, ceux de VECTO
 | B3 | Rocket League Hybrid 50, même geste | Sortie proche de (0,85 ; 0,85) | | |
 | B4 | Calibration complète | Centre et zone morte plausibles, annulation possible | | |
 | B5 | Diagnostic, mesurer au repos puis en rotation | Noter bruit P99 et circularité | | |
+| B6 | Aimant d'angle 8°, stick presque à droite | Sortie Y exactement 0, centre toujours sensible | | |
+| B7 | Zone morte axiale 10 %, stick le long de chaque axe | Croix visible jusqu'aux bords, autre axe à 0 | | |
+| B8 | Accueil en 3D, bouger et presser chaque commande | Bonne pièce, bon sens, sans retard visible | | |
+| B9 | Comparer la 3D à la manette, face, tranche et dos | Noter les écarts de forme | | |
 
 ## C. Sortie effective, après `docs/SORTIE.md`
 

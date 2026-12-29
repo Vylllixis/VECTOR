@@ -4,6 +4,8 @@
   import Icon from '../lib/Icon.svelte';
   import { MODE_LABEL, SHAPES, CURVES } from '../lib/labels';
   import Pad from '../lib/Pad.svelte';
+  import PadView from '../lib/PadView.svelte';
+  import Segmented from '../lib/Segmented.svelte';
   import { pct } from '../lib/format';
 
   let v = $derived(app.view);
@@ -13,12 +15,15 @@
   const sum = (s: typeof l): string => {
     const shape = SHAPES.find((x) => x.id === s.output.kind)?.label ?? '';
     const curve = CURVES.find((x) => x.id === s.curve.kind)?.label ?? '';
-    return `Forme ${shape.toLowerCase()}${s.output.kind === 'hybrid' ? ` ${pct(s.output.hybrid, 0)}` : ''}, courbe ${curve.toLowerCase()}, zone morte ${s.deadzone.mode === 'none' ? 'nulle' : pct(s.deadzone.innerX)}`;
+    return `${s.output.kind === 'free' ? 'Forme libre' : `Forme ${shape.toLowerCase()}`}${s.output.kind === 'hybrid' ? ` ${pct(s.output.hybrid, 0)}` : ''}, courbe ${curve.toLowerCase()}, zone morte ${s.deadzone.mode === 'none' ? 'nulle' : pct(s.deadzone.innerX)}`;
   };
 </script>
 
 <div class="page home">
-  <div class="pad"><Pad /></div>
+  <div class="pad" class:solid={app.settings.pad3d}>
+    {#if app.settings.pad3d}<PadView onfail={() => void app.saveSettings({ pad3d: false })} />{:else}<Pad />{/if}
+    <div class="dim3"><Segmented label="Vue de la manette" value={app.settings.pad3d ? '3d' : '2d'} options={[{ id: '2d', label: '2D' }, { id: '3d', label: '3D', hint: 'Wolverine V4 Pro en volume. Utilise davantage la carte graphique.' }]} onchange={(v) => void app.saveSettings({ pad3d: v === '3d' })} /></div>
+  </div>
   <div class="info">
     <h1>{app.mode === 'simulation' ? 'Simulation' : v?.connected ? (dev?.name ?? 'Manette XInput') : 'Branchez une manette'}</h1>
     <p class="dim">
@@ -45,11 +50,14 @@
 
 <style>
   .home { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 40px; align-items: center; }
+  .pad { position: relative; }
+  .pad.solid { height: min(560px, 68vh); }
+  .dim3 { position: absolute; left: 0; top: 0; }
   .info { display: flex; flex-direction: column; gap: 14px; max-width: 460px; }
   h1 { font-size: 26px; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; border-top: 1px solid var(--line); padding-top: 14px; }
   dt { color: var(--text2); }
   .link { padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; display: block; }
   .link:hover { text-decoration: underline; }
-  @media (max-width: 940px) { .home { grid-template-columns: 1fr; align-items: start; gap: 16px; } .info { max-width: none; } .pad { max-height: 320px; } .pad :global(svg) { max-height: 320px; } }
+  @media (max-width: 940px) { .home { grid-template-columns: 1fr; align-items: start; gap: 16px; } .info { max-width: none; } .pad { max-height: 340px; } .pad :global(svg) { max-height: 320px; } }
 </style>

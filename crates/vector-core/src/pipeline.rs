@@ -1,8 +1,8 @@
 //! Chaîne de transformation, dans l'ordre réel d'exécution :
-//! centre → bruit → lissage → rotation → zones mortes → courbe → forme et anti-zone morte
+//! centre → bruit → lissage → rotation → aimant d'angle → zones mortes → courbe → forme et anti-zone morte
 //! → sensibilité → limites et saturation → inversion.
 use crate::curve::CompiledCurve;
-use crate::profile::{ClampMode, DeadzoneMode, Profile, StickConfig, TriggerConfig};
+use crate::profile::{ClampMode, DeadzoneMode, Magnet, Profile, StickConfig, TriggerConfig};
 use crate::shape::ShapeKind;
 use crate::state::{button, PadState, Vec2};
 use serde::Serialize;
@@ -15,6 +15,8 @@ pub struct StickTrace {
     pub centered: Vec2,
     pub filtered: Vec2,
     pub rotated: Vec2,
+    /// Après l'aimant d'angle ; égal à `rotated` s'il est désactivé.
+    pub snapped: Vec2,
     /// Magnitude normalisée après zones mortes (0 = bord intérieur, 1 = limite extérieure).
     pub magnitude: f64,
     /// Magnitude après la courbe.
@@ -76,6 +78,7 @@ impl StickPipeline {
                 centered: raw,
                 filtered: raw,
                 rotated: raw,
+                snapped: raw,
                 magnitude: m,
                 curved: m,
                 shaped: raw,
@@ -138,22 +141,29 @@ impl StickPipeline {
             )
         };
 
+        let snapped = if c.magnet.enabled {
+            snap(rotated, &c.magnet)
+        } else {
+            rotated
+        };
+
         let mut t = StickTrace {
             raw,
             centered,
             filtered,
             rotated,
+            snapped,
             ..StickTrace::default()
         };
         let dz = &c.deadzone;
         let axial = dz.mode == DeadzoneMode::Axial;
         let v = if axial {
             Vec2::new(
-                axial_deadzone(rotated.x, dz.inner_x, dz.outer_x),
-                axial_deadzone(rotated.y, dz.inner_y, dz.outer_y),
+                axial_deadzone(snapped.x, dz.inner_x, dz.outer_x),
+                axial_deadzone(snapped.y, dz.inner_y, dz.outer_y),
             )
         } else {
-            rotated
+            snapped
         };
         let r = v.norm();
         if r <= 1e-12 {
@@ -340,6 +350,61 @@ pub struct Contours {
     pub inner: Vec<[f64; 2]>,
     pub limit: Vec<[f64; 2]>,
     pub target: Vec<[f64; 2]>,
+}
+
+/// Réponse statique du réglage : la sortie pour une grille n × n de positions du stick,
+/// de (−1 ; −1) à (1 ; 1), ligne par ligne depuis le bas. C'est la vraie chaîne qui calcule ;
+/// seuls les filtres temporels, sans objet pour une position tenue, sont écartés.
+pub fn response_map(cfg: &StickConfig, n: usize) -> Vec<(Vec2, bool)> {
+    let mut c = cfg.clone();
+    c.noise = 0.0;
+    c.smoothing_ms = 0.0;
+    c.drift.enabled = false;
+    let mut p = StickPipeline::new(&c);
+    let at = |i: usize| i as f64 / (n.max(2) - 1) as f64 * 2.0 - 1.0;
+    let mut out = Vec::with_capacity(n * n);
+    for y in 0..n {
+        for x in 0..n {
+            let t = p.process(Vec2::new(at(x), at(y)), 0.0);
+            out.push((t.output, t.saturated));
+        }
+    }
+    out
+}
+
+/// Aimant d'angle. À moins de `angle_deg` d'un axe, la direction devient exactement cet axe ;
+/// sur `blend_deg` au-delà, elle rejoint linéairement la direction réelle. La norme est conservée.
+fn snap(v: Vec2, m: &Magnet) -> Vec2 {
+    let r = v.norm();
+    if r <= 1e-12 {
+        return v;
+    }
+    let step = 360.0 / f64::from(m.directions);
+    let a = v.y.atan2(v.x).to_degrees();
+    let k = (a / step).round();
+    let d = a - k * step;
+    let (w, end) = (m.angle_deg, m.angle_deg + m.blend_deg);
+    if d.abs() >= end {
+        return v;
+    }
+    if d.abs() > w {
+        let nd = ((d.abs() - w) * end / m.blend_deg).copysign(d);
+        let (s, c) = (k * step + nd).to_radians().sin_cos();
+        return Vec2::new(r * c, r * s);
+    }
+    // Directions écrites en toutes lettres : l'autre axe vaut exactement zéro, sans résidu de cosinus.
+    const D: f64 = std::f64::consts::FRAC_1_SQRT_2;
+    let (x, y) = match ((k * step) as i32).rem_euclid(360) {
+        0 => (1.0, 0.0),
+        45 => (D, D),
+        90 => (0.0, 1.0),
+        135 => (-D, D),
+        180 => (-1.0, 0.0),
+        225 => (-D, -D),
+        270 => (0.0, -1.0),
+        _ => (D, -D),
+    };
+    Vec2::new(r * x, r * y)
 }
 
 /// Décale le centre puis étire chaque demi-axe pour que ±1 reste atteignable.

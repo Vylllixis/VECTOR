@@ -1,13 +1,15 @@
 <script lang="ts" module>
-  export type View = 'overlay' | 'input' | 'output' | 'split' | 'history' | 'density';
+  export type View = 'overlay' | 'input' | 'output' | 'split' | 'history' | 'density' | 'pad3d';
 </script>
 
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from './api';
   import { app, live, onFrame } from './app.svelte';
-  import { color, contour, fit, grid, heat, history, marker, trail, type Plot } from './draw';
-  import type { Frame, Pt, StickPreview, TrailPoint } from './types';
+  import { color, contour, fit, grid, heat, history, mapArt, marker, mesh, probe, trail, zones, type MapArt, type Plot } from './draw';
+  import { signed } from './format';
+  import { describe } from './response';
+  import type { Frame, Pt, StickPreview, TrailPoint, Vec2 } from './types';
 
   let { view, polar = false, trails = true, frozen = false, seconds = 1 }: { view: View; polar?: boolean; trails?: boolean; frozen?: boolean; seconds?: number } = $props();
 
@@ -19,6 +21,10 @@
   let to: StickPreview | null = null;
   let t0 = 0;
   let last = '';
+  let art: MapArt | null = null;
+  let artId = 0;
+  /** Souris au-dessus du graphique, en pixels du canevas. */
+  let mouse: { x: number; y: number } | null = null;
 
   $effect(() => {
     snap = frozen ? { frame: live.frame, trail: live.trail.slice() } : null;
@@ -28,6 +34,18 @@
     from = to && mix(performance.now());
     to = p;
     t0 = performance.now();
+  });
+
+  // La carte suit le réglage affiché, le stick choisi et l'écoute du profil B.
+  $effect(() => {
+    void app.previews;
+    void app.listeningB;
+    void app.side;
+    void app.refreshMap();
+  });
+  $effect(() => {
+    art = app.map && mapArt(app.map);
+    artId++;
   });
 
   const lerp = (a: Pt[], b: Pt[], k: number): Pt[] => b.map((q, i) => [(a[i]?.[0] ?? q[0]) * (1 - k) + q[0] * k, (a[i]?.[1] ?? q[1]) * (1 - k) + q[1] * k]);
@@ -46,7 +64,7 @@
     const pts = snap ? snap.trail : live.trail;
     const lastT = frame?.t ?? 0;
     // Rien n'a changé : aucun dessin, donc aucun coût graphique.
-    const key = [view, polar, trails, seconds, canvas.clientWidth, canvas.clientHeight, devicePixelRatio, app.settings.accent, now - t0 < 260, trails || view === 'history' ? lastT : frame?.seq, frame?.raw.left.x, frame?.raw.left.y, frame?.raw.right.x, frame?.raw.right.y, frame?.mode, app.comparePreview ? 1 : 0, dens ? dens[0].length : 0].join();
+    const key = [view, polar, trails, seconds, canvas.clientWidth, canvas.clientHeight, devicePixelRatio, app.settings.accent, now - t0 < 260, trails || view === 'history' ? lastT : frame?.seq, frame?.raw.left.x, frame?.raw.left.y, frame?.raw.right.x, frame?.raw.right.y, frame?.mode, app.comparePreview ? 1 : 0, artId, mouse?.x, mouse?.y, dens ? dens[0].length : 0].join();
     if (key === last && view !== 'density') return;
     last = key;
     const f = fit(canvas);
@@ -67,13 +85,16 @@
       const ph = stacked ? h / 2 : h;
       const p: Plot = { ctx, w: pw, h: ph, cx: (stacked ? 0 : i * pw) + pw / 2, cy: (stacked ? i * ph : 0) + ph / 2, r: Math.max(20, Math.min(pw, ph) / 2 - 26) };
       grid(p, polar);
+      if (art && shape && view !== 'density') {
+        if (kind !== 'output') zones(p, art, shape.limit, kind === 'input');
+        else mesh(p, art, cOut);
+      }
       const analysis = frame?.mode === 'analysis';
       if (view === 'density') {
         if (dens) heat(p, dens[kind === 'input' ? 0 : 1], kind === 'input' ? cIn : cOut);
       }
       if (shape) {
         if (kind !== 'output') {
-          contour(p, shape.inner, '#fbbf24', { fill: '#fbbf2414', width: 1 });
           contour(p, shape.limit, cIn, { dash: [4, 4], width: 1.25 });
         }
         if (kind !== 'input') {
@@ -88,7 +109,10 @@
         ctx.textBaseline = 'top';
         ctx.fillText(kind === 'input' ? 'Entrée' : 'Sortie calculée', p.cx - pw / 2 + 12, p.cy - ph / 2 + 8);
       }
-      if (!frame?.connected || view === 'density') return;
+      if (!frame?.connected || view === 'density') {
+        if (kind !== 'output') look(p, cIn, cOut);
+        return;
+      }
       if (trails) {
         if (kind !== 'output') trail(p, pts, 1, cIn, lastT, seconds);
         if (kind !== 'input' && !analysis) trail(p, pts, 3, cOut, lastT, seconds);
@@ -105,7 +129,17 @@
       if (kind !== 'input' && !analysis) marker(p, s.output, 'diamond', cOut);
       if (kind !== 'output') marker(p, s.raw, 'ring', cIn);
       if (kind !== 'input' && frame.observed) marker(p, frame.observed[app.side], 'cross', color('--ok'));
+      if (kind !== 'output') look(p, cIn, cOut);
     });
+  }
+
+  /** Sonde : ce que donnerait le stick à l'endroit pointé, sans manette. */
+  function look(p: Plot, input: string, output: string): void {
+    if (!mouse || !app.map || view === 'density') return;
+    const at: Vec2 = { x: (mouse.x - p.cx) / p.r, y: (p.cy - mouse.y) / p.r };
+    if (Math.abs(at.x) > 1 || Math.abs(at.y) > 1) return;
+    const out = app.map.sample(at);
+    probe(p, at, out, [`Stick   ${signed(at.x)}  ${signed(at.y)}`, `Sortie  ${signed(out.x)}  ${signed(out.y)}`, describe(app.map.zoneAt(at), out)], { input, output });
   }
 
   onMount(() => {
@@ -120,7 +154,7 @@
   });
 </script>
 
-<canvas bind:this={canvas} aria-label="Position du stick : entrée, sortie calculée et contours"></canvas>
+<canvas bind:this={canvas} aria-label="Position du stick : entrée, sortie calculée, zones et contours" onpointermove={(e) => (mouse = { x: e.offsetX, y: e.offsetY })} onpointerleave={() => (mouse = null)}></canvas>
 
 <style>
   canvas { display: block; width: 100%; height: 100%; }

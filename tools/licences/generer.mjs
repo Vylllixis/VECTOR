@@ -25,7 +25,7 @@ for (const dir of [root, join(root, 'tools', 'vector-verify')]) {
     if (p.source) comps.set(`${p.name} ${p.version}`, { license: p.license ?? 'voir fichier', url: p.repository ?? '', dir: dirname(p.manifest_path) });
   }
 }
-for (const n of ['svelte', '@tauri-apps/api']) {
+for (const n of ['svelte', '@tauri-apps/api', 'three']) {
   const d = join(root, 'ui', 'node_modules', n);
   const p = JSON.parse(readFileSync(join(d, 'package.json'), 'utf8'));
   comps.set(`${p.name} ${p.version}`, { license: p.license, url: typeof p.repository === 'string' ? p.repository : (p.repository?.url ?? ''), dir: d });

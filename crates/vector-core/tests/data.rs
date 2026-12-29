@@ -225,3 +225,15 @@ fn calibration_refuse_une_capture_a_mi_course_ou_un_stick_tenu() {
     assert!(fill(0.5, 0.0).unwrap_err().contains("butée"));
     assert!(fill(1.0, 0.9).unwrap_err().contains("centre"));
 }
+
+#[test]
+fn profil_de_format_1_migre_sans_changer_la_reponse() {
+    let mut v: serde_json::Value = serde_json::from_str(&builtin_profiles()[6].to_json()).unwrap();
+    v["schema"] = 1.into();
+    for side in ["left", "right"] {
+        v[side].as_object_mut().unwrap().remove("magnet");
+    }
+    let p = Profile::from_json(&v.to_string()).unwrap();
+    assert_eq!(p, builtin_profiles()[6]);
+    assert_eq!(p.schema, SCHEMA);
+}

@@ -15,8 +15,12 @@ le profil neutre rend donc l'entrée bit à bit, diagonales comprises. Gâchette
 2. **Bruit.** La valeur est retenue tant qu'elle ne s'écarte pas du seuil. Sans retard, mais par petits pas.
 3. **Lissage.** p ← p + (v−p)(1−e^(−dt/τ)). Retard d'environ τ sur une rampe. 0 par défaut.
    Stick revenu au centre, un résidu sous 0,001 est mis à zéro : environ 7τ après un relâchement complet.
-4. **Rotation.**
-5. **Zones mortes.** m = (r − R_int)/(R_ext − R_int), dans la direction θ. En mode axial, chaque axe est traité seul.
+4. **Rotation**, puis **aimant d'angle** (désactivé par défaut). Avec δ l'écart entre la direction du stick et la plus proche des 4 ou 8
+   directions, w l'angle calé et b la transition : δ' = 0 si |δ| ≤ w ; δ' = signe(δ)·(|δ|−w)·(w+b)/b si w < |δ| < w+b ; δ' = δ au-delà.
+   La norme est conservée. Sur un axe calé, l'autre axe vaut exactement 0. La réponse reste continue, mais les directions proches de
+   l'axe sont comprimées : la transition multiplie la vitesse angulaire par (w+b)/b. w + b ne dépasse pas la moitié du secteur (45° ou 22,5°).
+5. **Zones mortes.** m = (r − R_int)/(R_ext − R_int), dans la direction θ. En mode axial, chaque axe est traité seul :
+   la zone est une croix de largeur constante, |x| < R_int ou |y| < R_int, qui touche les quatre bords.
    Horizontal et vertical différents : ellipse. Extérieure : R_ext = R_limite·(1 − (ox·cos²θ + oy·sin²θ)).
 6. **Courbe.** f(m), avec m limité à 1.
 7. **Forme.** Sortie = R(θ)·f(m) dans la direction θ. En forme native, un dépassement de la limite d'entrée est conservé.
@@ -25,6 +29,12 @@ le profil neutre rend donc l'entrée bit à bit, diagonales comprises. Gâchette
 9. **Limites et saturation.** Une borne par demi-axe : min(limite de la direction, saturation). « Par axe » coupe chaque axe,
    « angle conservé » réduit les deux ensemble.
 10. **Inversion.**
+
+## Carte de réponse
+
+L'image de fond du Stick Lab n'est pas un dessin théorique : la vraie chaîne de calcul est évaluée sur 321 × 321 positions, sans filtres
+temporels, puis chaque case est classée. **Morte** : sortie nulle. **Calée** : un axe annulé, ou direction ramenée à celle de l'aimant.
+**Saturée** : limite atteinte. **Libre** : le reste. Précision du tracé : 1/160 de la course.
 
 ## Formes, R(θ) avec c = |cos θ|, s = |sin θ|
 

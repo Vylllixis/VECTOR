@@ -394,6 +394,12 @@ fn jamais_de_nan_ni_de_depassement() {
                 enabled: i % 2 == 0,
                 window: rnd(0.0, 0.2),
             },
+            magnet: Magnet {
+                enabled: i % 3 == 0,
+                directions: if i % 2 == 0 { 4 } else { 8 },
+                angle_deg: rnd(0.0, 11.0),
+                blend_deg: rnd(1.0, 11.0),
+            },
             noise: rnd(0.0, 0.05),
             smoothing_ms: rnd(0.0, 50.0),
             rotation_deg: rnd(-180.0, 180.0),
@@ -548,4 +554,131 @@ fn contours_dans_le_repere_de_l_entree() {
             assert_ne!(p.process(at(1.02), 0.001).output, Vec2::ZERO, "{mode:?}");
         }
     }
+}
+
+fn angle(v: Vec2) -> f64 {
+    v.y.atan2(v.x).to_degrees()
+}
+fn magnet(directions: u8, angle_deg: f64, blend_deg: f64) -> StickConfig {
+    cfg(|c| {
+        c.magnet = Magnet {
+            enabled: true,
+            directions,
+            angle_deg,
+            blend_deg,
+        }
+    })
+}
+
+#[test]
+fn aimant_cale_exactement_et_garde_la_course() {
+    let c = magnet(4, 8.0, 8.0);
+    for r in [0.02, 0.3, 1.0] {
+        for (deg, x, y) in [
+            (0.0, 1.0, 0.0),
+            (90.0, 0.0, 1.0),
+            (180.0, -1.0, 0.0),
+            (270.0, 0.0, -1.0),
+        ] {
+            for off in [-7.9, -3.0, 0.0, 5.0, 7.9_f64] {
+                let (s, k) = f64::to_radians(deg + off).sin_cos();
+                let o = run(&c, r * k, r * s).output;
+                // Égalité stricte : « parfaitement droit » veut dire zéro sur l'autre axe.
+                if x == 0.0 {
+                    assert_eq!(o.x, 0.0);
+                } else {
+                    assert_eq!(o.y, 0.0);
+                }
+                close(o.x, r * x, 1e-12);
+                close(o.y, r * y, 1e-12);
+            }
+        }
+    }
+    // Hors de portée, la direction n'est pas modifiée.
+    close(angle(run(&c, 0.5, 0.5).output), 45.0, 1e-9);
+    let d = magnet(8, 6.0, 8.0);
+    let (s, k) = f64::to_radians(49.0).sin_cos();
+    let o = run(&d, 0.8 * k, 0.8 * s).output;
+    assert_eq!(o.x, o.y);
+    close(o.norm(), 0.8, 1e-12);
+}
+
+#[test]
+fn aimant_continu_monotone_et_symetrique() {
+    for (n, w, b) in [
+        (4, 8.0, 8.0),
+        (4, 30.0, 15.0),
+        (8, 6.0, 8.0),
+        (8, 0.0, 22.5),
+        (4, 5.0, 1.0),
+    ] {
+        let c = magnet(n, w, b);
+        let slope = (w + b) / b;
+        // Départ à mi-chemin entre deux directions, où l'aimant est sans effet.
+        let start = -180.0 + 180.0 / f64::from(n);
+        let mut last = start;
+        for i in 0..=36_000 {
+            let a = start + f64::from(i) * 0.01;
+            let (s, k) = a.to_radians().sin_cos();
+            let mut o = angle(run(&c, 0.7 * k, 0.7 * s).output);
+            if o - last < -180.0 {
+                o += 360.0;
+            }
+            assert!(o >= last - 1e-9, "recul à {a}");
+            assert!(o - last <= 0.01 * slope + 1e-6, "saut à {a} : {last} → {o}");
+            last = o;
+            let mirror = run(&c, 0.7 * k, -0.7 * s).output;
+            let direct = run(&c, 0.7 * k, 0.7 * s).output;
+            close(mirror.x, direct.x, 1e-9);
+            close(mirror.y, -direct.y, 1e-9);
+        }
+    }
+}
+
+#[test]
+fn aimant_incoherent_refuse() {
+    for (n, w, b) in [
+        (4, 30.0, 20.0),
+        (8, 15.0, 10.0),
+        (6, 5.0, 5.0),
+        (4, 5.0, 0.0),
+        (4, f64::NAN, 5.0),
+    ] {
+        let c = StickConfig {
+            magnet: Magnet {
+                enabled: true,
+                directions: n,
+                angle_deg: w,
+                blend_deg: b,
+            },
+            ..StickConfig::default()
+        };
+        let mut e = vec![];
+        c.validate("test", &mut e);
+        assert!(!e.is_empty(), "{n} {w} {b}");
+    }
+}
+
+#[test]
+fn carte_de_reponse_montre_la_croix_jusqu_aux_bords() {
+    let c = cfg(|c| {
+        c.deadzone.mode = DeadzoneMode::Axial;
+        c.deadzone.inner_x = 0.1;
+        c.deadzone.inner_y = 0.1;
+        c.smoothing_ms = 20.0; // sans effet sur une position tenue
+    });
+    let n = 101;
+    let m = vector_core::pipeline::response_map(&c, n);
+    let at = |x: f64, y: f64| {
+        m[((y + 1.0) * 50.0).round() as usize * n + ((x + 1.0) * 50.0).round() as usize].0
+    };
+    for i in 0..=20 {
+        let v = f64::from(i) * 0.1 - 1.0;
+        assert_eq!(at(v, 0.06).y, 0.0, "branche horizontale à {v}");
+        assert_eq!(at(-0.06, v).x, 0.0, "branche verticale à {v}");
+    }
+    assert!(at(1.0, 0.06).x > 0.9 && at(0.5, 0.5).y > 0.0);
+    assert_eq!(at(0.04, 0.04), Vec2::ZERO);
+    let neutral = vector_core::pipeline::response_map(&StickConfig::default(), n);
+    assert_eq!(neutral[n * n - 1].0, Vec2::new(1.0, 1.0));
 }

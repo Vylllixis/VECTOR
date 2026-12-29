@@ -7,7 +7,7 @@ use tauri::ipc::Invoke;
 use tauri::State;
 use vector_core::calib::{Report, Step};
 use vector_core::measure::Measures;
-use vector_core::pipeline::{Contours, StickPipeline};
+use vector_core::pipeline::{response_map, Contours, StickPipeline};
 use vector_core::sim::Signal;
 use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConfig};
 use vector_engine::engine::{EngineStats, Frame, Notice, Side};
@@ -140,6 +140,28 @@ fn preview_stick(config: StickConfig) -> StickPreview {
         errors,
     }
 }
+/// Côté de la grille de la carte de réponse.
+const MAP_N: usize = 321;
+
+/// Carte de réponse en binaire : 3 entiers i16 petit-boutistes par point (X, Y, saturation).
+#[tauri::command(async)]
+fn response(config: StickConfig) -> R<tauri::ipc::Response> {
+    let mut errors = Vec::new();
+    config.validate("Stick", &mut errors);
+    if let Some(e) = errors.into_iter().next() {
+        return Err(e);
+    }
+    let bytes = response_map(&config, MAP_N)
+        .into_iter()
+        .flat_map(|(v, sat)| {
+            let q = |a: f64| (a * 32767.0).round() as i16;
+            [q(v.x), q(v.y), i16::from(sat)]
+        })
+        .flat_map(i16::to_le_bytes)
+        .collect::<Vec<u8>>();
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 fn preview_curve(curve: Curve) -> (Vec<[f64; 2]>, Vec<String>) {
     (sampled(&curve), curve.warnings())
@@ -326,6 +348,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         apply_draft,
         preview_stick,
         preview_curve,
+        response,
         activate,
         profiles,
         save_profile,

@@ -1,3 +1,4 @@
+import type { ResponseMap } from './response';
 import type { Pt, TrailPoint, Vec2 } from './types';
 
 export interface Plot { ctx: CanvasRenderingContext2D; w: number; h: number; cx: number; cy: number; r: number }
@@ -214,4 +215,111 @@ export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
   for (let s = 0; s <= seconds; s++) ctx.fillText(s ? `−${s} s` : '0', Math.min(x(now - s), w - 14), h - 2);
+}
+
+/** Image et tracés d'une carte de réponse, préparés une fois par réglage puis réutilisés à chaque image. */
+export interface MapArt { img: HTMLCanvasElement; edges: [Path2D, string][]; levels: Path2D; mesh: Path2D }
+export function mapArt(m: ResponseMap): MapArt {
+  const img = document.createElement('canvas');
+  img.width = img.height = m.n;
+  img.getContext('2d')?.putImageData(m.image({ free: [0, 0, 0, 0], dead: [251, 191, 36, 62], locked: [54, 211, 153, 52], saturated: [251, 113, 133, 34] }), 0, 0);
+  const path = (s: [number, number, number, number][]): Path2D => {
+    const p = new Path2D();
+    for (const [a, b, c, d] of s) {
+      p.moveTo(a, b);
+      p.lineTo(c, d);
+    }
+    return p;
+  };
+  const levels = new Path2D();
+  for (const l of [0.25, 0.5, 0.75]) levels.addPath(path(m.level(l)));
+  const mesh = new Path2D();
+  for (const line of m.mesh()) line.forEach((q, i) => (i ? mesh.lineTo(q.x, q.y) : mesh.moveTo(q.x, q.y)));
+  const edges = ([['locked', '#36d399'], ['dead', '#fbbf24']] as const).filter(([z]) => m.has[z]).map(([z, c]): [Path2D, string] => [path(m.outline(z)), c]);
+  return { img, edges, levels, mesh };
+}
+
+/** Trace dans le repère du stick (−1 à 1, Y vers le haut) avec une épaisseur en pixels. */
+function inPlane(p: Plot, f: (px: number) => void): void {
+  p.ctx.save();
+  p.ctx.translate(p.cx, p.cy);
+  p.ctx.scale(p.r, -p.r);
+  f(1 / p.r);
+  p.ctx.restore();
+}
+
+/** Zones de l'entrée. Hors de la course physique du stick, elles restent visibles mais atténuées. */
+export function zones(p: Plot, a: MapArt, limit: Pt[], levels: boolean): void {
+  const { ctx } = p;
+  const reach = new Path2D();
+  for (const [x, y] of limit) reach.lineTo(x, y);
+  reach.closePath();
+  for (const inside of [false, true]) {
+    inPlane(p, (px) => {
+      if (inside) ctx.clip(reach);
+      ctx.globalAlpha = inside ? 1 : 0.3;
+      ctx.save();
+      ctx.scale(1, -1);
+      ctx.drawImage(a.img, -1, -1, 2, 2);
+      ctx.restore();
+      ctx.lineWidth = 1.25 * px;
+      for (const [e, c] of a.edges) {
+        ctx.strokeStyle = c;
+        ctx.stroke(e);
+      }
+      if (levels) {
+        ctx.globalAlpha *= 0.55;
+        ctx.lineWidth = px;
+        ctx.strokeStyle = '#f1f5f9';
+        ctx.stroke(a.levels);
+      }
+    });
+  }
+}
+/** Trame de la sortie : où arrivent les rayons et anneaux réguliers du stick. */
+export function mesh(p: Plot, a: MapArt, c: string): void {
+  inPlane(p, (px) => {
+    p.ctx.globalAlpha = 0.42;
+    p.ctx.lineWidth = px;
+    p.ctx.strokeStyle = c;
+    p.ctx.stroke(a.mesh);
+  });
+}
+
+/** Position sondée à la souris, avec son résultat. */
+export function probe(p: Plot, at: Vec2, out: Vec2, lines: string[], c: { input: string; output: string }): void {
+  const { ctx, cx, cy, r } = p;
+  const [x, y] = [cx + at.x * r, cy - at.y * r];
+  const [u, v] = [cx + out.x * r, cy - out.y * r];
+  ctx.setLineDash([3, 3]);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#a0aec0';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(u, v);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (const [a, b, k] of [[x, y, c.input], [u, v, c.output]] as const) {
+    ctx.fillStyle = k;
+    ctx.beginPath();
+    ctx.arc(a, b, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.font = '12px "Cascadia Mono", Consolas, monospace';
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 20;
+  const h = lines.length * 17 + 12;
+  const bx = Math.min(Math.max(6, x + 16), p.cx + p.w / 2 - w - 6);
+  const by = y + 16 + h > p.cy + p.h / 2 ? y - h - 16 : y + 16;
+  ctx.fillStyle = '#1c2531f2';
+  ctx.strokeStyle = '#3a485b';
+  ctx.beginPath();
+  ctx.roundRect(bx, by, w, h, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  lines.forEach((l, i) => {
+    ctx.fillStyle = [c.input, c.output][i] ?? '#f1f5f9';
+    ctx.fillText(l, bx + 10, by + 8 + i * 17);
+  });
 }

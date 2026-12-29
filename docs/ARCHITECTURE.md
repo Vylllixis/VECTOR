@@ -32,6 +32,14 @@ défaut, 250 à 2 000 au choix, 20 Hz sans manette. Il attend sur un minuteur ha
 L'interface demande une trame par image affichée, une seule à la fois. À 8 000 Hz ou fenêtre masquée, elle ne reçoit
 jamais chaque rapport : la trajectoire est réduite pour l'affichage, les statistiques gardent tout dans des tampons bornés.
 
+## Vue 3D
+
+`tools/manette3d/construire.py` construit la manette dans Blender et écrit `ui/src/assets/manette.glb` (8 Mo, embarqué).
+`ui/src/lib/pad3d.ts` l'affiche avec three.js. Ce code et le modèle ne sont chargés que si la vue est ouverte, et l'image n'est redessinée
+que si une valeur ou la caméra change. Les pièces prennent directement la position reçue, sans interpolation. Si WebGL échoue, retour au dessin 2D.
+
+Reconstruire : `blender -b --factory-startup -P tools/manette3d/construire.py -- ui/src/assets/manette.glb [dossier d'images]`, Blender 5.3.1, environ une minute.
+
 ## Sûreté de la sortie
 
 | Risque | Réponse |
@@ -48,7 +56,7 @@ jamais chaque rapport : la trajectoire est réduite pour l'affichage, les statis
 
 ## Stockage
 
-JSON versionné (`schema: 1`), champs inconnus refusés, 256 Kio au plus. Écriture dans un fichier temporaire puis
+JSON versionné (`schema: 2`, version 1 convertie à la lecture), champs inconnus refusés, 256 Kio au plus. Écriture dans un fichier temporaire puis
 remplacement. Un fichier illisible est mis de côté, jamais supprimé. Vingt versions par profil. `Native` est en lecture seule.
 
 ## Sécurité

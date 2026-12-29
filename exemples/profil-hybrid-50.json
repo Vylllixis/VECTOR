@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "rl-hybrid-50",
   "name": "Rocket League Hybrid 50",
   "description": "Stick gauche, à mi-chemin entre cercle et carré : diagonales à environ 0,85 par axe.",
@@ -7,46 +7,52 @@
   "updatedAt": 0,
   "left": {
     "center": {
-      "x": 0.0,
-      "y": 0.0
+      "x": 0,
+      "y": 0
     },
     "drift": {
       "enabled": false,
       "window": 0.06
     },
-    "noise": 0.0,
-    "smoothingMs": 0.0,
-    "rotationDeg": 0.0,
+    "noise": 0,
+    "smoothingMs": 0,
+    "rotationDeg": 0,
+    "magnet": {
+      "enabled": false,
+      "directions": 4,
+      "angleDeg": 8,
+      "blendDeg": 8
+    },
     "deadzone": {
       "mode": "none",
-      "innerX": 0.0,
-      "innerY": 0.0,
-      "outerX": 0.0,
-      "outerY": 0.0,
+      "innerX": 0,
+      "innerY": 0,
+      "outerX": 0,
+      "outerY": 0,
       "custom": {
         "kind": "circle",
         "hybrid": 0.5,
         "corner": 0.35,
-        "a": 1.0,
+        "a": 1,
         "b": 0.8,
-        "n": 4.0,
+        "n": 4,
         "radii": [
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
         ]
       }
     },
@@ -54,26 +60,26 @@
       "kind": "circle",
       "hybrid": 0.5,
       "corner": 0.35,
-      "a": 1.0,
+      "a": 1,
       "b": 0.8,
-      "n": 4.0,
+      "n": 4,
       "radii": [
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
       ]
     },
     "curve": {
@@ -81,16 +87,16 @@
       "strength": 0.5,
       "points": [
         {
-          "x": 0.0,
-          "y": 0.0
+          "x": 0,
+          "y": 0
         },
         {
           "x": 0.5,
           "y": 0.5
         },
         {
-          "x": 1.0,
-          "y": 1.0
+          "x": 1,
+          "y": 1
         }
       ],
       "bezier": [
@@ -104,92 +110,98 @@
       "kind": "hybrid",
       "hybrid": 0.5,
       "corner": 0.35,
-      "a": 1.0,
+      "a": 1,
       "b": 0.8,
-      "n": 4.0,
+      "n": 4,
       "radii": [
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
       ]
     },
     "antiDeadzone": {
       "axial": false,
-      "x": 0.0,
-      "y": 0.0,
+      "x": 0,
+      "y": 0,
       "ramp": 0.02
     },
     "sensitivity": {
-      "x": 1.0,
-      "y": 1.0,
-      "global": 1.0
+      "x": 1,
+      "y": 1,
+      "global": 1
     },
     "limits": {
-      "right": 1.0,
-      "up": 1.0,
-      "left": 1.0,
-      "down": 1.0
+      "right": 1,
+      "up": 1,
+      "left": 1,
+      "down": 1
     },
-    "saturation": 1.0,
+    "saturation": 1,
     "clamp": "axis",
     "invertX": false,
     "invertY": false
   },
   "right": {
     "center": {
-      "x": 0.0,
-      "y": 0.0
+      "x": 0,
+      "y": 0
     },
     "drift": {
       "enabled": false,
       "window": 0.06
     },
-    "noise": 0.0,
-    "smoothingMs": 0.0,
-    "rotationDeg": 0.0,
+    "noise": 0,
+    "smoothingMs": 0,
+    "rotationDeg": 0,
+    "magnet": {
+      "enabled": false,
+      "directions": 4,
+      "angleDeg": 8,
+      "blendDeg": 8
+    },
     "deadzone": {
       "mode": "none",
-      "innerX": 0.0,
-      "innerY": 0.0,
-      "outerX": 0.0,
-      "outerY": 0.0,
+      "innerX": 0,
+      "innerY": 0,
+      "outerX": 0,
+      "outerY": 0,
       "custom": {
         "kind": "circle",
         "hybrid": 0.5,
         "corner": 0.35,
-        "a": 1.0,
+        "a": 1,
         "b": 0.8,
-        "n": 4.0,
+        "n": 4,
         "radii": [
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0,
-          1.0
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
         ]
       }
     },
@@ -197,26 +209,26 @@
       "kind": "circle",
       "hybrid": 0.5,
       "corner": 0.35,
-      "a": 1.0,
+      "a": 1,
       "b": 0.8,
-      "n": 4.0,
+      "n": 4,
       "radii": [
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
       ]
     },
     "curve": {
@@ -224,16 +236,16 @@
       "strength": 0.5,
       "points": [
         {
-          "x": 0.0,
-          "y": 0.0
+          "x": 0,
+          "y": 0
         },
         {
           "x": 0.5,
           "y": 0.5
         },
         {
-          "x": 1.0,
-          "y": 1.0
+          "x": 1,
+          "y": 1
         }
       ],
       "bezier": [
@@ -247,70 +259,70 @@
       "kind": "native",
       "hybrid": 0.5,
       "corner": 0.35,
-      "a": 1.0,
+      "a": 1,
       "b": 0.8,
-      "n": 4.0,
+      "n": 4,
       "radii": [
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0,
-        1.0
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
       ]
     },
     "antiDeadzone": {
       "axial": false,
-      "x": 0.0,
-      "y": 0.0,
+      "x": 0,
+      "y": 0,
       "ramp": 0.02
     },
     "sensitivity": {
-      "x": 1.0,
-      "y": 1.0,
-      "global": 1.0
+      "x": 1,
+      "y": 1,
+      "global": 1
     },
     "limits": {
-      "right": 1.0,
-      "up": 1.0,
-      "left": 1.0,
-      "down": 1.0
+      "right": 1,
+      "up": 1,
+      "left": 1,
+      "down": 1
     },
-    "saturation": 1.0,
+    "saturation": 1,
     "clamp": "axis",
     "invertX": false,
     "invertY": false
   },
   "lt": {
-    "inner": 0.0,
-    "outer": 0.0,
-    "min": 0.0,
-    "max": 1.0,
+    "inner": 0,
+    "outer": 0,
+    "min": 0,
+    "max": 1,
     "curve": {
       "kind": "linear",
       "strength": 0.5,
       "points": [
         {
-          "x": 0.0,
-          "y": 0.0
+          "x": 0,
+          "y": 0
         },
         {
           "x": 0.5,
           "y": 0.5
         },
         {
-          "x": 1.0,
-          "y": 1.0
+          "x": 1,
+          "y": 1
         }
       ],
       "bezier": [
@@ -324,25 +336,25 @@
     "threshold": 0.5
   },
   "rt": {
-    "inner": 0.0,
-    "outer": 0.0,
-    "min": 0.0,
-    "max": 1.0,
+    "inner": 0,
+    "outer": 0,
+    "min": 0,
+    "max": 1,
     "curve": {
       "kind": "linear",
       "strength": 0.5,
       "points": [
         {
-          "x": 0.0,
-          "y": 0.0
+          "x": 0,
+          "y": 0
         },
         {
           "x": 0.5,
           "y": 0.5
         },
         {
-          "x": 1.0,
-          "y": 1.0
+          "x": 1,
+          "y": 1
         }
       ],
       "bezier": [

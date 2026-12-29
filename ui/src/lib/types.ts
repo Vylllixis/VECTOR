@@ -13,6 +13,7 @@ export interface StickConfig {
   noise: number;
   smoothingMs: number;
   rotationDeg: number;
+  magnet: { enabled: boolean; directions: 4 | 8; angleDeg: number; blendDeg: number };
   deadzone: { mode: DeadzoneMode; innerX: number; innerY: number; outerX: number; outerY: number; custom: Shape };
   limit: Shape;
   curve: Curve;
@@ -33,11 +34,11 @@ export interface Profile {
 export interface Rule { exe: string; profile: string }
 export interface Settings {
   version: number; activeProfile: string; compareProfile: string | null; rateHz: number; accent: string;
-  motion: 'system' | 'full' | 'reduced'; sidebarCollapsed: boolean; logging: boolean; autoProfiles: boolean; rules: Rule[];
+  motion: 'system' | 'full' | 'reduced'; sidebarCollapsed: boolean; logging: boolean; autoProfiles: boolean; rules: Rule[]; pad3d: boolean;
 }
 export interface Boot { version: string; settings: Settings; profiles: Profile[]; hotkey: boolean; defaultStick: StickConfig; defaultTrigger: TriggerConfig }
 export interface Pad { left: Vec2; right: Vec2; lt: number; rt: number; buttons: number }
-export interface StickTrace { raw: Vec2; centered: Vec2; filtered: Vec2; rotated: Vec2; magnitude: number; curved: number; shaped: Vec2; scaled: Vec2; output: Vec2; saturated: boolean }
+export interface StickTrace { raw: Vec2; centered: Vec2; filtered: Vec2; rotated: Vec2; snapped: Vec2; magnitude: number; curved: number; shaped: Vec2; scaled: Vec2; output: Vec2; saturated: boolean }
 export interface PadTrace { left: StickTrace; right: StickTrace; output: Pad }
 export type TrailPoint = [number, number, number, number, number];
 export interface Frame {

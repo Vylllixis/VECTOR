@@ -1,0 +1,513 @@
+//! Petites enveloppes Windows : minuteur, services, périphériques de jeu, processus, messages.
+use serde::Serialize;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use vector_core::stats::{Ring, Summary};
+use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Services::*;
+use windows_sys::Win32::System::Threading::*;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VK_F12,
+};
+use windows_sys::Win32::UI::Input::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+pub fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+
+/// Minuteur haute résolution (Windows 10 1803+), sans attente active ni changement
+/// de la résolution globale du système. Repli sur `sleep` s'il est indisponible.
+pub struct Ticker {
+    timer: HANDLE,
+}
+// SAFETY : le handle est utilisé par un seul fil à la fois, propriétaire de la structure.
+unsafe impl Send for Ticker {}
+
+impl Default for Ticker {
+    fn default() -> Self {
+        // SAFETY : paramètres nuls autorisés par la documentation.
+        let timer = unsafe {
+            CreateWaitableTimerExW(
+                std::ptr::null(),
+                std::ptr::null(),
+                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                TIMER_ALL_ACCESS,
+            )
+        };
+        Self { timer }
+    }
+}
+
+impl Ticker {
+    pub fn wait(&self, d: Duration) {
+        if d.is_zero() {
+            return;
+        }
+        if !self.timer.is_null() {
+            let due = -((d.as_nanos() / 100).max(1) as i64);
+            // SAFETY : handle valide tant que self existe ; l'attente est bornée à 1 s.
+            unsafe {
+                if SetWaitableTimer(self.timer, &due, 0, None, std::ptr::null(), 0) != 0
+                    && WaitForSingleObject(self.timer, 1000) == WAIT_OBJECT_0
+                {
+                    return;
+                }
+            }
+        }
+        std::thread::sleep(d);
+    }
+}
+
+impl Drop for Ticker {
+    fn drop(&mut self) {
+        if !self.timer.is_null() {
+            // SAFETY : handle créé par cette structure.
+            unsafe { CloseHandle(self.timer) };
+        }
+    }
+}
+
+/// Priorité légèrement relevée pour le seul fil appelant.
+pub fn raise_thread_priority() {
+    // SAFETY : pseudo-handle du fil courant.
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ServiceState {
+    Absent,
+    Stopped,
+    Running,
+}
+
+/// État d'un service ou pilote, en lecture seule.
+pub fn service_state(name: &str) -> ServiceState {
+    let name = wide(name);
+    // SAFETY : tous les handles ouverts sont refermés ; droits de consultation uniquement.
+    unsafe {
+        let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
+        if scm.is_null() {
+            return ServiceState::Absent;
+        }
+        let svc = OpenServiceW(scm, name.as_ptr(), SERVICE_QUERY_STATUS);
+        let mut out = ServiceState::Absent;
+        if !svc.is_null() {
+            let mut st: SERVICE_STATUS = std::mem::zeroed();
+            out = if QueryServiceStatus(svc, &mut st) != 0 && st.dwCurrentState == SERVICE_RUNNING {
+                ServiceState::Running
+            } else {
+                ServiceState::Stopped
+            };
+            CloseServiceHandle(svc);
+        }
+        CloseServiceHandle(scm);
+        out
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameDevice {
+    pub vid: u16,
+    pub pid: u16,
+    pub name: String,
+    /// Périphérique HID miroir d'une manette XInput.
+    pub xinput: bool,
+}
+
+pub fn device_name(vid: u16, pid: u16) -> String {
+    match (vid, pid) {
+        (0x1532, 0x0A74) => "Razer Wolverine V4 Pro".into(),
+        (0x1532, _) => format!("Manette Razer ({pid:04X})"),
+        (0x045E, 0x028E) => "Manette Xbox 360 (réelle ou virtuelle ViGEm)".into(),
+        (0x045E, _) => format!("Manette Microsoft ({pid:04X})"),
+        (0x054C, _) => format!("Manette Sony ({pid:04X})"),
+        _ => format!("Manette {vid:04X}:{pid:04X}"),
+    }
+}
+
+fn hex_after(s: &str, key: &str) -> Option<u16> {
+    let i = s.find(key)? + key.len();
+    u16::from_str_radix(s.get(i..i + 4)?, 16).ok()
+}
+
+pub fn parse_ids(path: &str) -> Option<(u16, u16, bool)> {
+    let p = path.to_ascii_uppercase();
+    Some((
+        hex_after(&p, "VID_")?,
+        hex_after(&p, "PID_")?,
+        p.contains("IG_"),
+    ))
+}
+
+/// Manettes HID visibles (page 1, usages 4 et 5). Clavier et souris ne sont pas consultés.
+pub fn game_devices() -> Vec<GameDevice> {
+    let size = std::mem::size_of::<RAWINPUTDEVICELIST>() as u32;
+    let mut out = Vec::new();
+    // SAFETY : appels en deux temps documentés, tampons dimensionnés par l'API.
+    unsafe {
+        let mut n = 0;
+        if GetRawInputDeviceList(std::ptr::null_mut(), &mut n, size) == u32::MAX || n == 0 {
+            return out;
+        }
+        n += 8;
+        let mut list: Vec<RAWINPUTDEVICELIST> = vec![std::mem::zeroed(); n as usize];
+        let got = GetRawInputDeviceList(list.as_mut_ptr(), &mut n, size);
+        if got == u32::MAX {
+            return out;
+        }
+        for d in &list[..got as usize] {
+            if d.dwType != RIM_TYPEHID {
+                continue;
+            }
+            let mut info: RID_DEVICE_INFO = std::mem::zeroed();
+            info.cbSize = std::mem::size_of::<RID_DEVICE_INFO>() as u32;
+            let mut len = info.cbSize;
+            if GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICEINFO, (&raw mut info).cast(), &mut len)
+                == u32::MAX
+            {
+                continue;
+            }
+            let hid = info.Anonymous.hid;
+            if hid.usUsagePage != 1 || !(hid.usUsage == 4 || hid.usUsage == 5) {
+                continue;
+            }
+            let mut buf = [0u16; 512];
+            let mut len = buf.len() as u32;
+            let k = GetRawInputDeviceInfoW(
+                d.hDevice,
+                RIDI_DEVICENAME,
+                buf.as_mut_ptr().cast(),
+                &mut len,
+            );
+            if k == u32::MAX || k == 0 {
+                continue;
+            }
+            if let Some((vid, pid, xinput)) =
+                parse_ids(&String::from_utf16_lossy(&buf[..(k as usize).min(512)]))
+            {
+                out.push(GameDevice {
+                    vid,
+                    pid,
+                    name: device_name(vid, pid),
+                    xinput,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Noms des exécutables en cours, sans ouvrir aucun processus.
+pub fn running_executables() -> Vec<String> {
+    let mut out = Vec::new();
+    // SAFETY : instantané refermé en fin de parcours, structure dimensionnée.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return out;
+        }
+        let mut e: PROCESSENTRY32W = std::mem::zeroed();
+        e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut ok = Process32FirstW(snap, &mut e);
+        while ok != 0 {
+            let n = e
+                .szExeFile
+                .iter()
+                .position(|c| *c == 0)
+                .unwrap_or(e.szExeFile.len());
+            out.push(String::from_utf16_lossy(&e.szExeFile[..n]).to_lowercase());
+            ok = Process32NextW(snap, &mut e);
+        }
+        CloseHandle(snap);
+    }
+    out
+}
+
+/// Mesures issues des messages WM_INPUT de la manette.
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportStats {
+    pub active: bool,
+    pub messages: u64,
+    /// Rapports annoncés par les messages (dwCount peut dépasser 1).
+    pub reports: u64,
+    pub elapsed_s: f64,
+    pub interval_us: Option<Summary>,
+}
+
+struct Observed {
+    ring: Ring<f64>,
+    last: Option<Instant>,
+    first: Option<Instant>,
+    messages: u64,
+    reports: u64,
+}
+
+/// Fil de messages : raccourci d'urgence Ctrl+Alt+F12 et, sur demande, comptage des rapports
+/// de la manette. Le raccourci est déclaré auprès de Windows : aucune frappe n'est interceptée.
+pub struct MessageThread {
+    id: Arc<AtomicU32>,
+    active: Arc<AtomicBool>,
+    data: Arc<Mutex<Observed>>,
+    hotkey: Arc<AtomicBool>,
+    join: Option<std::thread::JoinHandle<()>>,
+}
+
+const MSG_OBSERVE: u32 = WM_APP + 1;
+
+impl MessageThread {
+    pub fn start(on_emergency: impl Fn() + Send + 'static) -> Self {
+        let id = Arc::new(AtomicU32::new(0));
+        let active = Arc::new(AtomicBool::new(false));
+        let hotkey = Arc::new(AtomicBool::new(false));
+        let data = Arc::new(Mutex::new(Observed {
+            ring: Ring::new(16_384),
+            last: None,
+            first: None,
+            messages: 0,
+            reports: 0,
+        }));
+        let (i, d, h) = (id.clone(), data.clone(), hotkey.clone());
+        let join = std::thread::Builder::new()
+            .name("vector-messages".into())
+            .spawn(move || message_loop(&i, &d, &h, &on_emergency))
+            .ok();
+        Self {
+            id,
+            active,
+            data,
+            hotkey,
+            join,
+        }
+    }
+
+    pub fn hotkey_ready(&self) -> bool {
+        self.hotkey.load(Ordering::Relaxed)
+    }
+
+    pub fn observe(&self, on: bool) {
+        if on {
+            let mut d = self.data.lock().unwrap_or_else(|e| e.into_inner());
+            *d = Observed {
+                ring: Ring::new(16_384),
+                last: None,
+                first: None,
+                messages: 0,
+                reports: 0,
+            };
+        }
+        self.active.store(on, Ordering::Relaxed);
+        let id = self.id.load(Ordering::Acquire);
+        if id != 0 {
+            // SAFETY : envoi d'un message applicatif à notre propre fil.
+            unsafe { PostThreadMessageW(id, MSG_OBSERVE, usize::from(on), 0) };
+        }
+    }
+
+    pub fn stats(&self) -> ReportStats {
+        let d = self.data.lock().unwrap_or_else(|e| e.into_inner());
+        ReportStats {
+            active: self.active.load(Ordering::Relaxed),
+            messages: d.messages,
+            reports: d.reports,
+            elapsed_s: d
+                .first
+                .zip(d.last)
+                .map_or(0.0, |(a, b)| (b - a).as_secs_f64()),
+            interval_us: Summary::of(d.ring.iter()),
+        }
+    }
+}
+
+impl Drop for MessageThread {
+    fn drop(&mut self) {
+        let id = self.id.load(Ordering::Acquire);
+        // SAFETY : WM_QUIT à notre propre fil, attendu ensuite s'il a bien été posté.
+        if id != 0 && unsafe { PostThreadMessageW(id, WM_QUIT, 0, 0) } != 0 {
+            if let Some(j) = self.join.take() {
+                let _ = j.join();
+            }
+        }
+    }
+}
+
+fn register_reports(hwnd: HWND, on: bool) {
+    let (flags, target) = if on {
+        (RIDEV_INPUTSINK, hwnd)
+    } else {
+        (RIDEV_REMOVE, std::ptr::null_mut())
+    };
+    let devs = [4u16, 5].map(|u| RAWINPUTDEVICE {
+        usUsagePage: 1,
+        usUsage: u,
+        dwFlags: flags,
+        hwndTarget: target,
+    });
+    // SAFETY : tableau local lu pendant l'appel ; usages manette uniquement.
+    unsafe {
+        RegisterRawInputDevices(
+            devs.as_ptr(),
+            2,
+            std::mem::size_of::<RAWINPUTDEVICE>() as u32,
+        )
+    };
+}
+
+fn message_loop(
+    id: &AtomicU32,
+    data: &Mutex<Observed>,
+    hotkey: &AtomicBool,
+    on_emergency: &dyn Fn(),
+) {
+    let class = wide("STATIC");
+    // Tampon aligné : RAWINPUT exige un alignement de 8 octets.
+    let mut buf = vec![0u64; 512];
+    // SAFETY : fenêtre de messages créée, utilisée et détruite dans ce seul fil.
+    unsafe {
+        let hwnd = CreateWindowExW(
+            0,
+            class.as_ptr(),
+            std::ptr::null(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            HWND_MESSAGE,
+            std::ptr::null_mut(),
+            GetModuleHandleW(std::ptr::null()),
+            std::ptr::null(),
+        );
+        let mut msg: MSG = std::mem::zeroed();
+        PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE); // crée la file de messages
+        id.store(GetCurrentThreadId(), Ordering::Release);
+        hotkey.store(
+            RegisterHotKey(
+                std::ptr::null_mut(),
+                1,
+                MOD_CONTROL | MOD_ALT | MOD_NOREPEAT,
+                u32::from(VK_F12),
+            ) != 0,
+            Ordering::Relaxed,
+        );
+        while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+            match msg.message {
+                WM_HOTKEY => on_emergency(),
+                MSG_OBSERVE => register_reports(hwnd, msg.wParam != 0),
+                WM_INPUT => {
+                    let now = Instant::now();
+                    let mut len = (buf.len() * 8) as u32;
+                    let head = std::mem::size_of::<RAWINPUTHEADER>() as u32;
+                    let got = GetRawInputData(
+                        msg.lParam as HRAWINPUT,
+                        RID_INPUT,
+                        buf.as_mut_ptr().cast(),
+                        &mut len,
+                        head,
+                    );
+                    let mut count = 1;
+                    if got != u32::MAX && got >= head + 8 {
+                        let r = &*buf.as_ptr().cast::<RAWINPUT>();
+                        if r.header.dwType == RIM_TYPEHID {
+                            count = u64::from(r.data.hid.dwCount);
+                        }
+                    }
+                    if let Ok(mut d) = data.lock() {
+                        if let Some(l) = d.last {
+                            d.ring.push((now - l).as_secs_f64() * 1e6);
+                        }
+                        d.first.get_or_insert(now);
+                        d.last = Some(now);
+                        d.messages += 1;
+                        d.reports += count;
+                    }
+                    DefWindowProcW(msg.hwnd, msg.message, msg.wParam, msg.lParam);
+                }
+                _ => {
+                    DispatchMessageW(&msg);
+                }
+            }
+        }
+        UnregisterHotKey(std::ptr::null_mut(), 1);
+        register_reports(hwnd, false);
+        DestroyWindow(hwnd);
+        id.store(0, Ordering::Release);
+    }
+}
+
+/// Empêche deux VECTOR simultanés. Renvoie None si une instance existe déjà (elle est mise au premier plan).
+pub struct SingleInstance(HANDLE);
+// SAFETY : le handle n'est que fermé, une seule fois, à l'abandon.
+unsafe impl Send for SingleInstance {}
+unsafe impl Sync for SingleInstance {}
+
+impl SingleInstance {
+    pub fn acquire(title: &str) -> Option<Self> {
+        let name = wide("Local\\VECTOR-Advanced-Controller-Studio");
+        // SAFETY : chaînes terminées par zéro, handle fermé sur tous les chemins.
+        unsafe {
+            let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+            if !h.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
+                CloseHandle(h);
+                let w = FindWindowW(std::ptr::null(), wide(title).as_ptr());
+                if !w.is_null() {
+                    ShowWindow(w, SW_RESTORE);
+                    SetForegroundWindow(w);
+                }
+                return None;
+            }
+            Some(Self(h))
+        }
+    }
+}
+impl Drop for SingleInstance {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY : handle créé par cette structure.
+            unsafe { CloseHandle(self.0) };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identifiants() {
+        assert_eq!(
+            parse_ids(r"\\?\HID#VID_1532&PID_0A74&IG_00#x"),
+            Some((0x1532, 0x0A74, true))
+        );
+        assert_eq!(
+            parse_ids(r"\\?\hid#vid_054c&pid_0ce6#x"),
+            Some((0x054C, 0x0CE6, false))
+        );
+        assert_eq!(parse_ids("VID_15"), None);
+    }
+
+    #[test]
+    fn minuteur_ne_revient_pas_trop_tot() {
+        let t = Ticker::default();
+        let s = Instant::now();
+        for _ in 0..20 {
+            t.wait(Duration::from_millis(1));
+        }
+        let e = s.elapsed().as_secs_f64();
+        assert!(e > 0.015 && e < 0.5, "{e}");
+    }
+
+    #[test]
+    fn service_inexistant() {
+        assert_eq!(
+            service_state("VectorServiceInexistant"),
+            ServiceState::Absent
+        );
+    }
+}

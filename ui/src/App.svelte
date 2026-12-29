@@ -1,0 +1,162 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { api } from './lib/api';
+  import { app, startLoop, type Page } from './lib/app.svelte';
+  import Icon, { type IconName } from './lib/Icon.svelte';
+  import { MODES, SIGNALS } from './lib/labels';
+  import Modal from './lib/Modal.svelte';
+  import OutputDialog from './lib/OutputDialog.svelte';
+  import Segmented from './lib/Segmented.svelte';
+  import { tip } from './lib/tip';
+  import type { Mode } from './lib/types';
+  import Buttons from './pages/Buttons.svelte';
+  import Calibration from './pages/Calibration.svelte';
+  import Curves from './pages/Curves.svelte';
+  import Diagnostic from './pages/Diagnostic.svelte';
+  import Home from './pages/Home.svelte';
+  import Lab from './pages/Lab.svelte';
+  import Profiles from './pages/Profiles.svelte';
+  import Settings from './pages/Settings.svelte';
+  import Triggers from './pages/Triggers.svelte';
+
+  const nav: { id: Page; label: string; icon: IconName }[] = [
+    { id: 'home', label: 'Accueil', icon: 'home' }, { id: 'lab', label: 'Stick Lab', icon: 'lab' }, { id: 'curves', label: 'Courbes', icon: 'curves' },
+    { id: 'triggers', label: 'Gâchettes', icon: 'triggers' }, { id: 'buttons', label: 'Boutons', icon: 'buttons' }, { id: 'calibration', label: 'Calibration', icon: 'calibration' },
+    { id: 'diagnostic', label: 'Diagnostic', icon: 'diagnostic' }, { id: 'profiles', label: 'Profils', icon: 'profiles' }, { id: 'settings', label: 'Paramètres', icon: 'settings' },
+  ];
+  const pages = { home: Home, lab: Lab, curves: Curves, triggers: Triggers, buttons: Buttons, calibration: Calibration, diagnostic: Diagnostic, profiles: Profiles, settings: Settings };
+  let Current = $derived(pages[app.page]);
+  let output = $state(false);
+  let naming = $state(false);
+  let name = $state('');
+  let narrow = $state(innerWidth < 1100);
+  let small = $derived(app.settings.sidebarCollapsed || narrow);
+  /** XInput ne relie pas un emplacement à un appareil : le nom n'est affiché que s'il est sans ambiguïté. */
+  let dev = $derived.by(() => {
+    const d = app.system?.devices.filter((x) => x.xinput) ?? [];
+    return d.length === 1 && d[0] ? d[0].name : 'Manette XInput';
+  });
+  const close = (quit: boolean): void => {
+    app.closing = false;
+    void api.answerClose(quit);
+  };
+
+  onMount(() => void app.boot().then(startLoop));
+  const save = (): void => {
+    if (!app.dirty || app.errors.length) return;
+    if (app.locked) {
+      name = 'Mon réglage';
+      naming = true;
+    } else void app.save();
+  };
+  const keys = (e: KeyboardEvent): void => {
+    if (!e.ctrlKey || e.altKey || !app.ready) return;
+    const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox';
+    const k = e.key.toLowerCase();
+    if (k === 's') save();
+    else if (k === 'z' && !typing) e.shiftKey ? app.redo() : app.undo();
+    else if (k === 'y' && !typing) app.redo();
+    else if (/^Digit[1-9]$/.test(e.code)) app.page = nav[Number(e.code[5]) - 1]?.id ?? app.page;
+    else if (!['r', 'p', 'f', 'g', 'j', 'u'].includes(k)) return; // raccourcis de navigateur sans objet ici
+    e.preventDefault();
+  };
+  const change = (e: Event & { currentTarget: HTMLSelectElement }): void => {
+    const id = e.currentTarget.value;
+    if (app.dirty) {
+      e.currentTarget.value = app.settings.activeProfile;
+      app.toast('warn', 'Enregistrez ou annulez d’abord les modifications en cours.');
+    } else void app.activate(id);
+  };
+</script>
+
+<svelte:window onkeydown={keys} onresize={() => (narrow = innerWidth < 1100)} oncontextmenu={(e) => e.preventDefault()} />
+
+{#if app.fatal}
+  <div class="fatal"><h1>VECTOR n’a pas pu démarrer</h1><p class="sel">{app.fatal}</p></div>
+{:else if app.ready}
+  <div class="shell" class:small>
+    <nav aria-label="Navigation principale">
+      <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 1v6M13 19v6M1 13h6M19 13h6" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 13l5-5" stroke="var(--out)" stroke-width="2" /><circle cx="18" cy="8" r="2.500" fill="var(--text)" /></svg><b>VECTOR</b></div>
+      <ul>{#each nav as n (n.id)}<li><button aria-current={app.page === n.id ? 'page' : undefined} aria-label={n.label} use:tip={small ? n.label : ''} onclick={() => (app.page = n.id)}><Icon name={n.icon} size={20} /><span>{n.label}</span></button></li>{/each}</ul>
+      {#if !narrow}<button class="fold" aria-label={small ? 'Déplier la barre' : 'Replier la barre'} onclick={() => void app.saveSettings({ sidebarCollapsed: !app.settings.sidebarCollapsed })}><Icon name="menu" size={20} /><span>Replier</span></button>{/if}
+    </nav>
+
+    <div class="top">
+      <div class="dev" class:off={!app.view?.connected}>
+        <span class="led" class:sim={app.mode === 'simulation'}></span>
+        <span><b>{app.mode === 'simulation' ? 'Simulation' : app.view?.connected ? dev : 'Aucune manette'}</b>
+          <small>{app.mode === 'simulation' ? 'Signal de test, pas de manette' : app.view?.connected ? `Connectée, emplacement ${(app.view.slot ?? 0) + 1}` : 'Recherche en cours'}</small></span>
+      </div>
+      <Segmented label="Mode" value={app.mode as Mode} options={MODES} onchange={(m) => void app.setMode(m)} />
+      {#if app.mode === 'simulation'}<select class="select" aria-label="Signal de simulation" value={app.signal} onchange={(e) => { app.signal = e.currentTarget.value as typeof app.signal; void app.run(() => api.setSignal(app.signal, 1)); }}>{#each SIGNALS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select>{/if}
+      <span class="grow"></span>
+      {#if app.dirty}
+        <div class="row dirty"><button class="btn icon" aria-label="Abandonner les modifications" use:tip={'Abandonner les modifications'} onclick={() => app.discard()}><Icon name="reset" /></button><button class="btn primary" disabled={app.errors.length > 0} onclick={save}>{app.locked ? 'Enregistrer sous' : 'Enregistrer'}</button></div>
+      {/if}
+      <label class="prof"><small>Profil actif{app.dirty ? ', modifié' : ''}</small><select class="select" value={app.settings.activeProfile} onchange={change}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
+      {#if app.mode === 'output'}<button class="btn stop" onclick={() => void app.stop()} use:tip={'Arrêt d’urgence : Ctrl+Alt+F12'}><Icon name="stop" />Arrêter la sortie</button>
+      {:else}<button class="btn out" onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>Sortie inactive</button>{/if}
+    </div>
+
+    <main>{#key app.page}<Current />{/key}</main>
+  </div>
+{/if}
+
+{#if output}<OutputDialog onclose={() => (output = false)} />{/if}
+{#if naming}<Modal title="Enregistrer sous un nouveau nom" onclose={() => (naming = false)}>
+  <p class="dim">Native est verrouillé pour rester une référence. Vos réglages iront dans un nouveau profil.</p>
+  <form class="stack" onsubmit={async (e) => { e.preventDefault(); if (await app.saveAs(name)) naming = false; }}><label class="stack" style="gap:6px">Nom<input class="input" maxlength="60" required bind:value={name} /></label>
+    <div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick={() => (naming = false)}>Annuler</button><button class="btn primary">Enregistrer</button></div></form>
+</Modal>{/if}
+
+{#if app.closing}<Modal title="Quitter sans enregistrer ?" onclose={() => close(false)}>
+  <p>Des réglages de « {app.draft.name} » ne sont pas enregistrés.</p>
+  <div class="row" style="justify-content:flex-end"><button class="btn danger" onclick={() => close(true)}>Quitter sans enregistrer</button><button class="btn primary" onclick={() => close(false)}>Rester dans VECTOR</button></div>
+</Modal>{/if}
+
+<div class="toasts" aria-live="polite">
+  {#each app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" onclick={() => app.dismiss(t.id)}><Icon name="error" size={14} /></button></div>{/each}
+</div>
+
+<style>
+  .fatal { padding: 60px; display: grid; gap: 12px; }
+  .shell { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / 204px minmax(0, 1fr); }
+  .shell.small { grid-template-columns: 60px minmax(0, 1fr); }
+  nav { grid-row: 1 / 3; display: flex; flex-direction: column; background: var(--bg2); border-right: 1px solid var(--line); padding: 14px 10px; overflow: hidden auto; }
+  .brand { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 7px; margin-bottom: 16px; }
+  .brand b { font-size: 15px; letter-spacing: 0.12em; }
+  .brand svg { flex: none; }
+  nav ul { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  nav button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 38px; padding: 0 10px; border: 0; border-radius: var(--r); background: none; color: var(--text2); cursor: pointer; text-align: left; transition: background var(--t1), color var(--t1); }
+  nav button:hover { background: var(--surface); color: var(--text); }
+  nav button[aria-current] { background: var(--raised); color: var(--text); }
+  nav button[aria-current] :global(svg) { color: var(--accent); }
+  nav button :global(svg) { flex: none; }
+  .small nav span, .small .brand b { display: none; }
+  .top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 9px 16px; background: var(--bg2); border-bottom: 1px solid var(--line); min-height: 58px; }
+  .dev { display: flex; align-items: center; gap: 10px; min-width: 170px; }
+  .dev b { display: block; font-weight: 600; line-height: 1.25; }
+  small { display: block; font-size: 12px; color: var(--text2); line-height: 1.25; }
+  .led { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); transition: background var(--t3); }
+  .off .led { background: none; border: 2px solid var(--text2); }
+  .led.sim { background: var(--warn); border-radius: 2px; }
+  .prof { display: flex; flex-direction: column; gap: 1px; }
+  .prof .select { min-height: 26px; padding: 0 4px; border-color: transparent; background: none; margin-left: -4px; font-weight: 600; width: 168px; }
+  .prof .select:hover { border-color: var(--line2); }
+  .o { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--text2); }
+  .stop { background: var(--err); border-color: var(--err); color: #22060b; font-weight: 600; }
+  .stop:hover:not(:disabled) { background: #ff93a5; border-color: #ff93a5; }
+  .dirty { gap: 6px; animation: d var(--t3) var(--ease); }
+  @keyframes d { from { opacity: 0; transform: translateX(8px); } }
+  main { min-height: 0; overflow: hidden; }
+  .toasts { position: fixed; left: 50%; translate: -50% 0; bottom: 92px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
+  .toast { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 8px 24px #0008; font-size: 13.5px; white-space: pre-line; animation: tin var(--t3) var(--ease); }
+  .toast span { flex: 1; }
+  .toast button { display: grid; padding: 2px; border: 0; background: none; color: var(--text2); cursor: pointer; }
+  .toast > :global(svg) { flex: none; margin-top: 2px; }
+  .toast.ok > :global(svg) { color: var(--ok); }
+  .toast.warn > :global(svg) { color: var(--warn); }
+  .toast.error > :global(svg) { color: var(--err); }
+  .toast.info > :global(svg) { color: var(--accent); }
+  @keyframes tin { from { opacity: 0; transform: translateY(10px); } }
+</style>

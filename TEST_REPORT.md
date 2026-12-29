@@ -1,0 +1,79 @@
+# Rapport d'essais à remplir
+
+Les essais automatiques déjà passés sont dans `PROGRESS.md`. Ce rapport couvre ce qui demande une main sur la manette
+ou un pilote. Les emplacements de `vector-verify` commencent à 0, ceux de VECTOR à 1.
+
+## Environnement
+
+| | |
+|---|---|
+| Date | |
+| PC, processeur, version de Windows | |
+| Connexion (USB ou dongle), cadence choisie dans Synapse | |
+| Synapse ouvert ? Steam ouvert ? | |
+| ViGEmBus, HidHide (versions) | |
+
+## A. Lecture, sans pilote
+
+| N° | Étape | Attendu | Observé | OK ? |
+|---|---|---|---|---|
+| A1 | Brancher la manette en mode PC, ouvrir VECTOR | « Connectée », mode Analyse | | |
+| A2 | Bouger sticks, gâchettes, boutons sur Accueil | Le dessin suit, chaque bouton au bon endroit | | |
+| A3 | `vector-verify lire --slot 0` en parallèle | Mêmes valeurs que VECTOR | | |
+| A4 | Appuyer sur M1 à M6 | Rien, sauf affectation à un bouton standard dans Synapse | | |
+| A5 | Boutons, tester les vibrations | Vibration d'une seconde au plus, puis arrêt | | |
+| A6 | Débrancher, puis rebrancher sur un autre port | Message, puis reprise automatique | | |
+| A7 | Mettre en veille, réveiller | Lecture reprise | | |
+| A8 | Diagnostic, tourner le stick 10 s | Noter cadence des paquets, médiane et P99 | | |
+| A9 | `vector-verify cadence --slot 0`, stick en rotation | Ordre de grandeur proche de A8 | | |
+
+## B. Réglage du stick gauche
+
+| N° | Étape | Attendu | Observé | OK ? |
+|---|---|---|---|---|
+| B1 | Prévisualisation, profil Native | Entrée et sortie confondues, écart 0,000 | | |
+| B2 | Rocket League Square, stick à 45° en butée | Sortie proche de (1 ; 1) | | |
+| B3 | Rocket League Hybrid 50, même geste | Sortie proche de (0,85 ; 0,85) | | |
+| B4 | Calibration complète | Centre et zone morte plausibles, annulation possible | | |
+| B5 | Diagnostic, mesurer au repos puis en rotation | Noter bruit P99 et circularité | | |
+
+## C. Sortie effective, après `docs/SORTIE.md`
+
+| N° | Étape | Attendu | Observé | OK ? |
+|---|---|---|---|---|
+| C1 | `vector-verify liste` avant activation | Une manette | | |
+| C2 | Activer la sortie avec Rocket League Square | « Sortie active » | | |
+| C3 | `vector-verify liste` | Un emplacement de plus | | |
+| C4 | Tenir le stick à 45°, `attendu --slot 1 --lx 1 --ly 1 --tol 0.05` | Conforme, code 0 | | |
+| C5 | `comparer --entree 0 --sortie 1 --duree 20` | Écart visible en diagonale, faible sur les axes | | |
+| C6 | `double --duree 10` sans masquage | Double entrée signalée, code 2 | | |
+| C7 | Masquage HidHide, puis `liste` | Une seule manette. **Sinon, arrêter ici.** | | |
+| C8 | Maintenir A et `Ctrl+Alt+F12` | A relâché, manette virtuelle retirée | | |
+| C9 | Débrancher la manette, sortie active, stick poussé | Sortie au neutre | | |
+| C10 | Terminer VECTOR par le Gestionnaire des tâches | Manette virtuelle retirée, avertissement à la relance | | |
+| C11 | Restauration de `docs/SORTIE.md`, puis `liste` | Identique à C1 | | |
+
+## D. Rocket League, hors ligne seulement
+
+| N° | Étape | Attendu | Observé | OK ? |
+|---|---|---|---|---|
+| D1 | Vérifier les règles à jour d'Epic et de Psyonix | Position écrite trouvée ou non | | |
+| D2 | Lancer depuis Epic sans anti-triche, Steam fermé, entraînement libre | Le jeu démarre | | |
+| D3 | Sortie active, conduire | Une seule entrée, pas de second joueur | | |
+| D4 | Arrêt d'urgence en jeu | Voiture au neutre | | |
+
+Un essai réussi ici ne prouve pas que la sortie est autorisée en ligne.
+
+## E. Performances sur le PC principal
+
+| Mesure | Valeur | Conditions |
+|---|---|---|
+| Processeur, fenêtre visible / réduite | | |
+| Mémoire au départ / après 2 h | | |
+| Intervalle de boucle, médiane et P99 | | |
+
+## Anomalies
+
+| N° | Description | Reproductible ? | Gravité |
+|---|---|---|---|
+| | | | |

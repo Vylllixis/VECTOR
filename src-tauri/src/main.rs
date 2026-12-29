@@ -1,0 +1,188 @@
+#![windows_subsystem = "windows"]
+//! Application de bureau : relie l'interface au moteur. Aucune logique de calcul ici.
+mod commands;
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use vector_engine::store::Store;
+use vector_engine::win::{running_executables, MessageThread, SingleInstance};
+use vector_engine::{vigem::Vigem, xinput::XInput, Engine};
+
+pub struct App {
+    pub engine: Engine,
+    pub store: Mutex<Store>,
+    pub messages: MessageThread,
+    /// Un brouillon non enregistré bloque le changement automatique de profil.
+    pub dirty: AtomicBool,
+    /// Confirmation de fermeture en attente : une seconde demande ferme sans condition.
+    pub closing: AtomicBool,
+}
+impl App {
+    pub fn store(&self) -> MutexGuard<'_, Store> {
+        self.store.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Dossier `data` à côté de l'exécutable (mode portable) ; à défaut, %LOCALAPPDATA%\VECTOR.
+fn open_store() -> Result<(Store, PathBuf), String> {
+    let mut last = String::from("Aucun dossier de données disponible.");
+    let portable = std::env::current_exe()
+        .ok()
+        .and_then(|p| Some(p.parent()?.join("data")));
+    let local = std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("VECTOR"));
+    let forced = std::env::var_os("VECTOR_DATA").map(PathBuf::from);
+    for dir in [forced, portable, local].into_iter().flatten() {
+        match Store::open(&dir) {
+            Ok(s) => return Ok((s, dir)),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
+}
+
+/// WebView2 contacte Microsoft de lui-même. VECTOR n'a besoin d'aucun réseau : ces services sont coupés
+/// et toute résolution de nom échoue. Les trois premières fonctions sont celles que wry désactive par
+/// défaut, valeur que cet appel remplace ; les suivantes chargent le compte Microsoft (OneAuth) quelques
+/// secondes après la réduction de la fenêtre et ouvraient une connexion.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,\
+    msLazyLoadOneAuthInWebView,msLoadOneAuthInBackground,msOneAuthWAM,msForceOneAuthWAM,\
+    msSingleSignOnOSForPrimaryAccountIsShared \
+    --disable-background-networking --disable-component-update --disable-domain-reliability \
+    --disable-sync --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\"";
+
+fn auto_profiles(handle: tauri::AppHandle) {
+    let mut last: Option<(String, String)> = None;
+    let mut blocked = false;
+    loop {
+        std::thread::sleep(Duration::from_secs(2));
+        let app = handle.state::<Arc<App>>();
+        let (on, rules) = {
+            let s = app.store();
+            (s.settings.auto_profiles, s.settings.rules.clone())
+        };
+        if !on || rules.is_empty() {
+            last = None;
+            continue;
+        }
+        let running = running_executables();
+        let hit = rules
+            .into_iter()
+            .find(|r| running.contains(&r.exe.to_lowercase()))
+            .map(|r| (r.exe, r.profile));
+        // Agir seulement au lancement du programme : un choix manuel ultérieur est respecté.
+        if hit == last {
+            continue;
+        }
+        if let Some((exe, id)) = &hit {
+            if app.dirty.load(Ordering::Relaxed) {
+                if !blocked {
+                    app.engine.notify("warn", format!("{exe} détecté : profil inchangé car des réglages ne sont pas enregistrés."));
+                    blocked = true;
+                }
+                continue;
+            }
+            if commands::activate_profile(&app, id).is_ok() {
+                app.engine
+                    .notify("info", format!("{exe} détecté : profil associé activé."));
+                let _ = handle.emit("profile-changed", id);
+            }
+        }
+        blocked = false;
+        last = hit;
+    }
+}
+
+fn main() {
+    const TITLE: &str = "VECTOR";
+    let Some(_instance) = SingleInstance::acquire(TITLE) else {
+        return;
+    };
+    let (store, dir) = match open_store() {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+    };
+    let engine = Engine::start(
+        Box::new(XInput),
+        Box::new(Vigem::default()),
+        store.active(),
+        store.settings.rate_hz,
+    );
+    for w in &store.warnings {
+        engine.notify("warn", w.clone());
+    }
+    if let Err(e) = engine.on_output(store.output_marker()) {
+        engine.notify("error", e);
+    }
+    let messages = MessageThread::start(engine.emergency_handle());
+    store.log("démarrage");
+    let app = Arc::new(App {
+        engine,
+        store: Mutex::new(store),
+        messages,
+        dirty: AtomicBool::new(false),
+        closing: AtomicBool::new(false),
+    });
+    let shared = app.clone();
+
+    let built = tauri::Builder::default()
+        .manage(app)
+        .invoke_handler(commands::handler())
+        .on_window_event(|w, e| match e {
+            // WebView2 continue de dessiner une fenêtre réduite : l'interface doit être prévenue.
+            tauri::WindowEvent::Resized(_) => {
+                let _ = w.emit("minimized", w.is_minimized().unwrap_or(false));
+            }
+            tauri::WindowEvent::CloseRequested { api, .. } => {
+                let app = w.state::<Arc<App>>();
+                if app.dirty.load(Ordering::Relaxed) && !app.closing.swap(true, Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = w.unminimize();
+                    let _ = w.emit("confirm-close", ());
+                }
+            }
+            _ => {}
+        })
+        .setup(move |t| {
+            // La fenêtre est créée ici pour ranger les données WebView2 avec celles de l'application.
+            WebviewWindowBuilder::new(t, "main", WebviewUrl::default())
+                .title(TITLE)
+                .inner_size(1360.0, 860.0)
+                .min_inner_size(760.0, 540.0)
+                .center()
+                .theme(Some(tauri::Theme::Dark))
+                .background_color(tauri::window::Color(9, 12, 17, 255))
+                .data_directory(dir.join("webview"))
+                .additional_browser_args(BROWSER_ARGS)
+                .on_navigation(|u| {
+                    u.host_str().is_some_and(|h| h == "tauri.localhost") || u.scheme() == "tauri"
+                })
+                .build()?;
+            let h = t.handle().clone();
+            std::thread::Builder::new()
+                .name("vector-profils".into())
+                .spawn(move || auto_profiles(h))?;
+            Ok(())
+        })
+        .build(tauri::generate_context!());
+    match built {
+        Ok(a) => a.run(move |_, e| {
+            if let tauri::RunEvent::Exit = e {
+                shared.engine.shutdown();
+                let s = shared.store();
+                s.log("arrêt");
+            }
+        }),
+        Err(e) => {
+            // WebView2 absent : aucune interface possible, le moteur est arrêté proprement.
+            shared.engine.shutdown();
+            eprintln!("Interface indisponible : {e}");
+            std::process::exit(2);
+        }
+    }
+}

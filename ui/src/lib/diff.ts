@@ -1,0 +1,30 @@
+import type { Profile } from './types';
+
+const NAMES: Record<string, string> = {
+  left: 'Stick gauche', right: 'Stick droit', lt: 'LT', rt: 'RT', buttons: 'Boutons', center: 'centre', drift: 'drift', enabled: 'actif', window: 'fenêtre', noise: 'bruit', smoothingMs: 'lissage (ms)',
+  rotationDeg: 'rotation (°)', deadzone: 'zone morte', mode: 'mode', innerX: 'intérieure X', innerY: 'intérieure Y', outerX: 'extérieure X', outerY: 'extérieure Y', custom: 'forme', limit: 'limite d’entrée',
+  curve: 'courbe', kind: 'type', strength: 'intensité', points: 'points', bezier: 'Bézier', output: 'forme de sortie', hybrid: 'part de carré', corner: 'coins', radii: 'rayons', n: 'exposant',
+  antiDeadzone: 'anti-zone morte', axial: 'par axe', ramp: 'rampe', sensitivity: 'sensibilité', global: 'globale', limits: 'limites', up: 'haut', down: 'bas', saturation: 'plafond', clamp: 'saturation',
+  invertX: 'inverser X', invertY: 'inverser Y', inner: 'zone basse', outer: 'zone haute', min: 'sortie min', max: 'sortie max', digital: 'numérique', threshold: 'seuil', x: 'X', y: 'Y', a: 'demi-axe X', b: 'demi-axe Y',
+};
+export interface Difference { path: string; a: string; b: string }
+
+const show = (v: unknown): string => {
+  if (typeof v === 'number') return String(v).replace('.', ',');
+  if (typeof v === 'boolean') return v ? 'oui' : 'non';
+  if (Array.isArray(v)) return `${v.length} valeurs`;
+  return String(v);
+};
+
+/** Liste les réglages différents. Nom, description et dates sont ignorés. */
+export function diff(p: Profile, q: Profile): Difference[] {
+  const out: Difference[] = [];
+  const walk = (a: unknown, b: unknown, path: string[]): void => {
+    if (JSON.stringify(a) === JSON.stringify(b)) return;
+    if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a)) {
+      for (const k of Object.keys(a)) walk((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], [...path, NAMES[k] ?? k]);
+    } else out.push({ path: path.join(', '), a: show(a), b: show(b) });
+  };
+  for (const k of ['left', 'right', 'lt', 'rt', 'buttons'] as const) walk(p[k], q[k], [NAMES[k] ?? k]);
+  return out;
+}

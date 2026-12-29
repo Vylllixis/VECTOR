@@ -1,0 +1,358 @@
+import { listen } from '@tauri-apps/api/event';
+import { api } from './api';
+import type { Frame, Mode, Notice, Profile, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, TrailPoint, TriggerConfig } from './types';
+
+export type Page = 'home' | 'lab' | 'curves' | 'triggers' | 'buttons' | 'calibration' | 'diagnostic' | 'profiles' | 'settings';
+export interface Toast { id: number; level: Notice['level']; text: string }
+
+const UNDO_MAX = 100;
+/** Modifications rapprochées du même réglage : une seule étape d'annulation. */
+const COALESCE_MS = 600;
+export const TRAIL_MAX = 8000;
+
+const errorText = (e: unknown): string => (Array.isArray(e) ? e.join('\n') : String(e));
+
+class AppState {
+  ready = $state(false);
+  fatal = $state('');
+  version = $state('');
+  page = $state<Page>('home');
+  side = $state<Side>('left');
+  signal = $state<Signal>('tour');
+  profiles = $state.raw<Profile[]>([]);
+  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [] });
+  /** Profil actif avec les modifications en cours. */
+  draft = $state.raw<Profile>(null as unknown as Profile);
+  defaults = $state.raw<{ stick: StickConfig; trigger: TriggerConfig }>(null as unknown as { stick: StickConfig; trigger: TriggerConfig });
+  errors = $state.raw<string[]>([]);
+  toasts = $state<Toast[]>([]);
+  system = $state.raw<SystemInfo | null>(null);
+  previews = $state.raw<Record<Side, StickPreview | null>>({ left: null, right: null });
+  comparePreview = $state.raw<StickPreview | null>(null);
+  /** Vrai pendant l'écoute du profil B. */
+  listeningB = $state(false);
+  hotkey = $state(false);
+  /** Fermeture demandée avec un brouillon non enregistré. */
+  closing = $state(false);
+  /** Emplacement choisi pour la lecture, −1 pour automatique. */
+  slot = $state(-1);
+  reducedMotion = $state(false);
+
+  /** Dernier état affichable, rafraîchi au plus 15 fois par seconde pour les textes. */
+  view = $state.raw<Frame | null>(null);
+  mode = $derived<Mode>(this.view?.mode ?? 'analysis');
+
+  private undoStack = $state.raw<Profile[]>([]);
+  private redoStack = $state.raw<Profile[]>([]);
+  private lastKey = '';
+  private lastEdit = 0;
+  private sending = false;
+  private pending = false;
+  private toastId = 0;
+
+  active = $derived(this.profiles.find((p) => p.id === this.settings.activeProfile));
+  compare = $derived(this.profiles.find((p) => p.id === this.settings.compareProfile) ?? null);
+  dirty = $derived(!!this.draft && !!this.active && JSON.stringify(this.draft) !== JSON.stringify(this.active));
+  locked = $derived(this.draft?.id === 'native');
+  canUndo = $derived(this.undoStack.length > 0);
+  canRedo = $derived(this.redoStack.length > 0);
+  stick = $derived(this.draft?.[this.side]);
+
+  async boot(): Promise<void> {
+    try {
+      const b = await api.boot();
+      this.version = b.version;
+      this.settings = b.settings;
+      this.profiles = b.profiles;
+      this.hotkey = b.hotkey;
+      this.defaults = { stick: b.defaultStick, trigger: b.defaultTrigger };
+      const p = b.profiles.find((q) => q.id === b.settings.activeProfile) ?? b.profiles[0];
+      if (!p) throw new Error('Aucun profil disponible.');
+      this.draft = p;
+      const mq = matchMedia('(prefers-reduced-motion: reduce)');
+      mq.addEventListener('change', () => this.applyLook());
+      this.applyLook();
+      await this.refreshPreviews();
+      await api.setSignal(this.signal, 1);
+      this.ready = true;
+      await listen<string>('profile-changed', (e) => void this.reload(e.payload));
+      await listen('confirm-close', () => (this.closing = true));
+      void this.refreshSystem();
+    } catch (e) {
+      this.fatal = errorText(e);
+    }
+  }
+
+  applyLook(): void {
+    const s = this.settings;
+    this.reducedMotion = s.motion === 'reduced' || (s.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const root = document.documentElement;
+    root.dataset.motion = this.reducedMotion ? 'reduced' : 'full';
+    root.style.setProperty('--accent', s.accent);
+  }
+
+  toast(level: Toast['level'], text: string): void {
+    const id = ++this.toastId;
+    this.toasts = [...this.toasts.slice(-3), { id, level, text }];
+    setTimeout(() => this.dismiss(id), level === 'error' ? 9000 : level === 'warn' ? 7000 : 4000);
+  }
+  dismiss(id: number): void {
+    this.toasts = this.toasts.filter((t) => t.id !== id);
+  }
+  /** Exécute une action et montre l'erreur éventuelle. Renvoie undefined en cas d'échec. */
+  async run<T>(f: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await f();
+    } catch (e) {
+      this.toast('error', errorText(e));
+      return undefined;
+    }
+  }
+
+  async refreshSystem(): Promise<void> {
+    this.system = (await this.run(() => api.systemInfo())) ?? this.system;
+  }
+
+  /** Modifie le brouillon. `key` regroupe les petites variations d'un même réglage. */
+  edit(key: string, f: (p: Profile) => void): void {
+    const next = structuredClone(this.draft);
+    f(next);
+    const now = performance.now();
+    if (key !== this.lastKey || now - this.lastEdit > COALESCE_MS) {
+      this.undoStack = [...this.undoStack.slice(-UNDO_MAX + 1), this.draft];
+    }
+    this.lastKey = key;
+    this.lastEdit = now;
+    this.redoStack = [];
+    this.setDraft(next);
+  }
+  editStick(key: string, f: (s: StickConfig) => void): void {
+    const side = this.side;
+    this.edit(`${side}.${key}`, (p) => f(p[side]));
+  }
+  undo(): void {
+    const p = this.undoStack.at(-1);
+    if (!p) return;
+    this.undoStack = this.undoStack.slice(0, -1);
+    this.redoStack = [...this.redoStack, this.draft];
+    this.lastKey = '';
+    this.setDraft(p);
+  }
+  redo(): void {
+    const p = this.redoStack.at(-1);
+    if (!p) return;
+    this.redoStack = this.redoStack.slice(0, -1);
+    this.undoStack = [...this.undoStack, this.draft];
+    this.lastKey = '';
+    this.setDraft(p);
+  }
+  discard(): void {
+    const p = this.active;
+    if (p) this.edit('annuler', (d) => Object.assign(d, structuredClone(p)));
+  }
+  copySide(to: Side): void {
+    const from: Side = to === 'left' ? 'right' : 'left';
+    this.edit(`copie.${to}`, (p) => (p[to] = structuredClone(p[from])));
+    this.toast('ok', to === 'right' ? 'Réglages du stick gauche copiés vers le droit.' : 'Réglages du stick droit copiés vers le gauche.');
+  }
+
+  private setDraft(p: Profile): void {
+    this.draft = p;
+    this.listeningB = false;
+    void this.push();
+  }
+
+  /** Envoie toujours le dernier état, avec une seule requête en vol. */
+  private async push(): Promise<void> {
+    if (this.sending) {
+      this.pending = true;
+      return;
+    }
+    this.sending = true;
+    do {
+      this.pending = false;
+      try {
+        await api.applyDraft(this.draft, this.dirty);
+        this.errors = [];
+      } catch (e) {
+        this.errors = Array.isArray(e) ? (e as string[]) : [errorText(e)];
+      }
+      await this.refreshPreviews();
+    } while (this.pending);
+    this.sending = false;
+  }
+
+  async refreshPreviews(): Promise<void> {
+    const r = await this.run(() => Promise.all([api.previewStick(this.draft.left), api.previewStick(this.draft.right)]));
+    if (r) this.previews = { left: r[0], right: r[1] };
+    await this.refreshCompare();
+  }
+  async refreshCompare(): Promise<void> {
+    const c = this.compare;
+    this.comparePreview = c ? ((await this.run(() => api.previewStick(c[this.side]))) ?? null) : null;
+  }
+
+  async save(): Promise<void> {
+    const p = await this.run(() => api.saveProfile(this.draft));
+    if (!p) return;
+    this.profiles = this.profiles.map((q) => (q.id === p.id ? p : q));
+    this.draft = p;
+    this.listeningB = false; // l'enregistrement a remis le profil actif dans le moteur
+    this.toast('ok', `Profil « ${p.name} » enregistré.`);
+  }
+  /** Enregistre le brouillon sous un nouveau nom et l'active. */
+  async saveAs(name: string): Promise<boolean> {
+    const base = await this.run(() => api.createProfile(this.draft.id, name));
+    if (!base) return false;
+    const p = await this.run(() => api.saveProfile({ ...structuredClone(this.draft), id: base.id, name: base.name, builtin: false, description: '' }));
+    this.profiles = await api.profiles();
+    if (p) await this.activate(p.id);
+    return !!p;
+  }
+
+  async activate(id: string): Promise<void> {
+    const p = await this.run(() => api.activate(id));
+    if (p) await this.adopt(p);
+  }
+  private async adopt(p: Profile): Promise<void> {
+    this.settings = { ...this.settings, activeProfile: p.id };
+    this.profiles = this.profiles.some((q) => q.id === p.id) ? this.profiles.map((q) => (q.id === p.id ? p : q)) : [...this.profiles, p];
+    this.draft = p;
+    this.errors = [];
+    this.undoStack = [];
+    this.redoStack = [];
+    this.lastKey = '';
+    this.listeningB = false;
+    await this.refreshPreviews();
+  }
+  /** Relit la liste après une opération côté Rust. */
+  async reload(activeId?: string): Promise<void> {
+    this.profiles = await api.profiles();
+    const p = this.profiles.find((q) => q.id === (activeId ?? this.settings.activeProfile)) ?? this.profiles[0];
+    if (p) await this.adopt(p);
+  }
+
+  async saveSettings(change: Partial<Settings>): Promise<boolean> {
+    if ('compareProfile' in change) await this.leaveB();
+    const next = { ...this.settings, ...change };
+    const ok = await this.run(async () => {
+      await api.saveSettings(next);
+      return true;
+    });
+    if (ok) {
+      this.settings = next;
+      this.applyLook();
+      if ('compareProfile' in change) await this.refreshCompare();
+    }
+    return !!ok;
+  }
+
+  async setMode(m: Mode): Promise<void> {
+    await this.run(() => api.setMode(m));
+    void this.refreshSystem();
+  }
+  async stop(): Promise<void> {
+    await this.run(() => api.emergencyStop());
+  }
+
+  /** Rend le brouillon au moteur si le profil B était à l'écoute. */
+  async leaveB(): Promise<void> {
+    if (!this.listeningB) return;
+    this.listeningB = false;
+    await this.push();
+  }
+
+  /** Bascule A/B : fait entendre le profil B au moteur sans toucher au brouillon. */
+  async toggleAB(): Promise<void> {
+    const b = this.compare;
+    if (!b) return;
+    const next = !this.listeningB;
+    if ((await this.run(async () => (await api.applyDraft(next ? b : this.draft, this.dirty), true))) !== undefined) this.listeningB = next;
+  }
+}
+
+export const app = new AppState();
+
+/** Données temps réel hors réactivité : les graphiques les lisent à chaque image. */
+export const live: { frame: Frame | null; trail: TrailPoint[]; frozen: boolean } = { frame: null, trail: [], frozen: false };
+type Painter = (now: number) => void;
+const painters = new Set<Painter>();
+export function onFrame(p: Painter): () => void {
+  painters.add(p);
+  return () => painters.delete(p);
+}
+export function clearTrail(): void {
+  live.trail = [];
+}
+
+let since = 0;
+let lastSide: Side = 'left';
+let busy = false;
+let lastView = 0;
+let lastNotice = 0;
+
+async function pull(): Promise<void> {
+  busy = true;
+  try {
+    const side = app.side;
+    if (side !== lastSide) {
+      lastSide = side;
+      since = 0;
+      live.trail = [];
+    }
+    const f = await api.frame(side, since, 1000);
+    if (side !== app.side) return;
+    if (f.seq < since || (live.frame && f.mode !== live.frame.mode)) live.trail = [];
+    since = f.seq;
+    if (f.trail.length) {
+      for (const p of f.trail) live.trail.push(p);
+      if (live.trail.length > TRAIL_MAX * 1.25) live.trail = live.trail.slice(-TRAIL_MAX);
+    }
+    live.frame = f;
+    const now = performance.now();
+    if (now - lastView > 66 || f.mode !== app.view?.mode || f.connected !== app.view?.connected) {
+      if (app.view && f.connected !== app.view.connected) void app.refreshSystem();
+      lastView = now;
+      app.view = f;
+    }
+    if (f.noticeId > lastNotice) {
+      const list = await api.notices(lastNotice);
+      lastNotice = f.noticeId;
+      for (const n of list) app.toast(n.level, n.text);
+    }
+  } finally {
+    busy = false;
+  }
+}
+
+/** Sans nouvelle entrée ni action de l'utilisateur, 30 images par seconde suffisent. */
+const IDLE_AFTER_MS = 500;
+const IDLE_PERIOD_MS = 33;
+
+/** Cadencée par l'écran, suspendue quand la fenêtre est réduite : le moteur continue seul. */
+export function startLoop(): void {
+  let minimized = false;
+  let active = performance.now();
+  let lastSeq = -1;
+  let last = 0;
+  const step = (now: number): void => {
+    if (minimized) return;
+    if (live.frame && live.frame.seq !== lastSeq) {
+      lastSeq = live.frame.seq;
+      active = now;
+    }
+    if (now - active < IDLE_AFTER_MS || now - last >= IDLE_PERIOD_MS) {
+      last = now;
+      if (!busy) pull().catch((e: unknown) => console.error(e));
+      for (const p of painters) p(now);
+    }
+    requestAnimationFrame(step);
+  };
+  const wake = (): void => void (active = performance.now());
+  for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'resize']) addEventListener(e, wake, { passive: true });
+  void listen<boolean>('minimized', (e) => {
+    if (minimized && !e.payload) requestAnimationFrame(step);
+    minimized = e.payload;
+  });
+  requestAnimationFrame(step);
+}

@@ -1,0 +1,143 @@
+<script lang="ts">
+  import { app, clearTrail } from '../lib/app.svelte';
+  import { api } from '../lib/api';
+  import { angle, num, pct, signed } from '../lib/format';
+  import Icon from '../lib/Icon.svelte';
+  import { SIDE_LABEL } from '../lib/labels';
+  import Segmented from '../lib/Segmented.svelte';
+  import StickPlot, { type View } from '../lib/StickPlot.svelte';
+  import { tip } from '../lib/tip';
+  import type { Side, Vec2 } from '../lib/types';
+  import StickSettings from './StickSettings.svelte';
+
+  let view = $state<View>('overlay');
+  let polar = $state(false);
+  let trails = $state(true);
+  let frozen = $state(false);
+  let panel = $state(innerWidth >= 1000);
+  let wide = innerWidth >= 1000;
+  let chain = $state(false);
+  let v = $derived(app.view);
+  let t = $derived(v?.trace[app.side]);
+  let analysis = $derived(app.mode === 'analysis');
+  const norm = (a: Vec2): number => Math.hypot(a.x, a.y);
+  const views: { id: View; label: string; hint: string }[] = [
+    { id: 'overlay', label: 'Superposition', hint: 'Entrée et sortie sur le même graphique' },
+    { id: 'split', label: 'Côte à côte', hint: 'Deux graphiques séparés' },
+    { id: 'input', label: 'Entrée', hint: 'Position reçue de la manette' },
+    { id: 'output', label: 'Sortie', hint: 'Position calculée par VECTOR' },
+    { id: 'history', label: 'Historique', hint: 'X et Y sur 5 secondes' },
+    { id: 'density', label: 'Densité', hint: 'Zones les plus parcourues depuis la remise à zéro' },
+  ];
+  const chooseSide = (s: Side): void => {
+    app.side = s;
+    void app.refreshCompare();
+  };
+  let stages = $derived(
+    t
+      ? [
+          ['Entrée', `${signed(t.raw.x)}  ${signed(t.raw.y)}`],
+          ['Centre', `${signed(t.centered.x)}  ${signed(t.centered.y)}`],
+          ['Filtres', `${signed(t.filtered.x)}  ${signed(t.filtered.y)}`],
+          ['Rotation', `${signed(t.rotated.x)}  ${signed(t.rotated.y)}`],
+          ['Zones mortes', `m = ${num(t.magnitude)}`],
+          ['Courbe', `f = ${num(t.curved)}`],
+          ['Forme, anti-zone morte', `${signed(t.shaped.x)}  ${signed(t.shaped.y)}`],
+          ['Sensibilité', `${signed(t.scaled.x)}  ${signed(t.scaled.y)}`],
+          ['Limites, inversion', `${signed(t.output.x)}  ${signed(t.output.y)}`],
+        ]
+      : [],
+  );
+</script>
+
+<svelte:window onresize={() => { if (innerWidth < 1000 && wide) panel = false; wide = innerWidth >= 1000; }} />
+<div class="lab" class:panel>
+  <div class="bar row wrap">
+    <Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={chooseSide} />
+    <Segmented label="Affichage" value={view} options={views} onchange={(x) => (view = x)} />
+    <span class="grow"></span>
+    {#if app.compare}
+      <button class="btn" aria-pressed={app.listeningB} disabled={analysis} use:tip={`A : profil actif. B : ${app.compare.name}. Le contour B est en pointillés blancs.`} onclick={() => app.toggleAB()}>{app.listeningB ? 'B' : 'A'}<span class="dim">{app.listeningB ? app.compare.name : app.draft.name}</span></button>
+    {/if}
+    <button class="btn icon" aria-pressed={polar} aria-label="Grille polaire" use:tip={'Grille polaire'} onclick={() => (polar = !polar)}><Icon name="lab" /></button>
+    <button class="btn icon" aria-pressed={trails} aria-label="Trajectoire récente" use:tip={'Trajectoire de la dernière seconde'} onclick={() => (trails = !trails)}><Icon name="curves" /></button>
+    <button class="btn icon" aria-pressed={frozen} aria-label="Figer le graphique" use:tip={'Figer l’affichage. Le moteur continue.'} onclick={() => (frozen = !frozen)}><Icon name={frozen ? 'play' : 'pause'} /></button>
+    <button class="btn icon" aria-label="Effacer les tracés et mesures" use:tip={'Effacer trajectoire, densité et mesures'} onclick={() => { clearTrail(); void api.resetStats(); }}><Icon name="reset" /></button>
+    <button class="btn icon" aria-pressed={panel} aria-label="Panneau de réglages" use:tip={'Afficher ou masquer les réglages'} onclick={() => (panel = !panel)}><Icon name="panel" /></button>
+  </div>
+
+  <div class="plot">
+    <StickPlot {view} {polar} {trails} {frozen} />
+    {#if frozen}<span class="badge warn">Affichage figé</span>{/if}
+    {#if !v?.connected}<div class="empty"><Icon name="plug" size={26} /><p>Aucune manette détectée.</p><button class="btn" onclick={() => app.setMode('simulation')}>Lancer la simulation</button></div>{/if}
+    <ul class="legend" class:line={view === 'history'} aria-label="Légende">
+      {#if view !== 'density'}<li><svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="none" stroke="var(--accent)" stroke-width="2" /></svg>Entrée</li>
+      {#if !analysis}<li><svg width="16" height="16"><path d="M8 2l6 6-6 6-6-6z" fill="var(--out)" /></svg>Sortie calculée</li>{/if}
+      {#if v?.observed}<li><svg width="16" height="16"><path d="M8 1v14M1 8h14" stroke="var(--ok)" stroke-width="2" /></svg>Sortie observée (XInput)</li>{/if}
+      {:else}<li>Plus la teinte est vive, plus le stick est passé par là.</li>{/if}
+      {#if view !== 'history'}
+        <li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--accent)" stroke-dasharray="4 3" stroke-width="1.5" /></svg>Limite d’entrée</li>
+        <li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--out)" stroke-width="2" /></svg>Contour cible</li>
+        {#if app.compare}<li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--text)" stroke-dasharray="2 4" stroke-width="1.5" /></svg>Contour B</li>{/if}
+        {#if app.stick && app.stick.deadzone.mode !== 'none' && app.stick.deadzone.innerX > 0}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#fbbf2433" stroke="var(--warn)" /></svg>Zone morte</li>{/if}
+      {/if}
+    </ul>
+  </div>
+
+  {#if panel}<aside aria-label="Réglages du {SIDE_LABEL[app.side].toLowerCase()}">
+    {#if analysis}<div class="hintbar">Mode Analyse : les réglages ne sont pas appliqués. <button class="btn" onclick={() => app.setMode('preview')}>Prévisualiser</button></div>{/if}
+    <StickSettings />
+  </aside>{/if}
+
+  <div class="readout">
+    {#if t && v}
+      <dl>
+        <div class="in"><dt>Entrée X</dt><dd>{signed(t.raw.x)}</dd></div>
+        <div class="in"><dt>Entrée Y</dt><dd>{signed(t.raw.y)}</dd></div>
+        <div><dt>Norme</dt><dd>{num(norm(t.raw))}</dd></div>
+        <div><dt>Angle</dt><dd>{num(angle(t.raw.x, t.raw.y), 1)}°</dd></div>
+        <div class="out"><dt>Sortie X</dt><dd>{signed(t.output.x)}</dd></div>
+        <div class="out"><dt>Sortie Y</dt><dd>{signed(t.output.y)}</dd></div>
+        <div><dt>Norme</dt><dd>{num(norm(t.output))}</dd></div>
+        <div><dt>Angle</dt><dd>{num(angle(t.output.x, t.output.y), 1)}°</dd></div>
+        <div><dt>Écart</dt><dd>{num(Math.hypot(t.output.x - t.raw.x, t.output.y - t.raw.y))}</dd></div>
+        <div><dt>Course utile</dt><dd>{pct(Math.min(t.magnitude, 1), 0)}</dd></div>
+        <div class:sat={t.saturated}><dt>Saturation</dt><dd>{t.saturated ? 'Oui' : 'Non'}</dd></div>
+      </dl>
+      <button class="btn ghost" aria-expanded={chain} onclick={() => (chain = !chain)}>{chain ? 'Masquer' : 'Voir'} les étapes</button>
+      {#if chain}<ol class="chain">{#each stages as s, i (s[0])}<li><span class="dim small">{i + 1}. {s[0]}</span><span class="mono">{s[1]}</span></li>{/each}</ol>{/if}
+    {/if}
+  </div>
+</div>
+
+<style>
+  .lab { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); animation: page var(--t4) var(--ease); }
+  .lab.panel { grid-template-columns: minmax(0, 1fr) 348px; }
+  .bar { grid-column: 1 / -1; padding: 10px 16px; border-bottom: 1px solid var(--line); gap: 8px; }
+  .plot { position: relative; min-height: 0; background: var(--bg); }
+  aside { grid-row: 2 / 4; grid-column: 2; overflow-y: auto; background: var(--bg2); border-left: 1px solid var(--line); animation: side var(--t3) var(--ease); }
+  @keyframes side { from { opacity: 0; transform: translateX(12px); } }
+  .hintbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; font-size: 13px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .legend { position: absolute; left: 14px; bottom: 10px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text2); pointer-events: none; }
+  .legend li { display: flex; align-items: center; gap: 7px; }
+  .legend.line { left: 34px; bottom: auto; top: 6px; flex-direction: row; gap: 16px; }
+  .badge { position: absolute; top: 12px; left: 14px; color: var(--warn); font-size: 13px; }
+  .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text2); background: #090c11c0; }
+  .readout { border-top: 1px solid var(--line); padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; background: var(--bg2); min-height: 58px; }
+  dl { display: flex; flex-wrap: wrap; gap: 4px 20px; flex: 1; }
+  dt { font-size: 12px; color: var(--text2); }
+  dd { font: 500 15px var(--mono); font-variant-numeric: tabular-nums; white-space: pre; }
+  .in dd { color: var(--accent); }
+  .out dd { color: var(--out); }
+  .sat dd { color: var(--warn); }
+  .chain { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; padding: 4px 0 6px; animation: page var(--t3) var(--ease); }
+  .chain li { display: flex; flex-direction: column; border-left: 2px solid var(--line2); padding-left: 8px; }
+  .chain .mono { font-size: 12.5px; white-space: pre; }
+  @media (max-width: 999px) {
+    .lab.panel { grid-template-columns: minmax(0, 1fr); }
+    aside { grid-row: 2 / 4; grid-column: 1; z-index: 2; justify-self: end; width: min(348px, 100%); box-shadow: -12px 0 30px #0009; }
+    .plot, .readout { grid-column: 1; }
+    .plot { grid-row: 2; }
+    .readout { grid-row: 3; }
+  }
+</style>

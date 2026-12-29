@@ -1,0 +1,72 @@
+// Pilote la vraie application par le protocole de débogage de WebView2, activé pour ce seul lancement.
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function launch(exe, { port = 9333, data, extra = '' } = {}) {
+  const dir = data ?? mkdtempSync(join(tmpdir(), 'vector-e2e-'));
+  const child = spawn(exe, [], { env: { ...process.env, VECTOR_DATA: dir, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} ${extra}` }, stdio: 'ignore' });
+  let page;
+  for (let i = 0; i < 80 && !page; i++) {
+    await sleep(150);
+    page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page' && t.url.includes('tauri'))).catch(() => undefined);
+  }
+  if (!page) throw new Error('Application non joignable');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  let id = 0;
+  const wait = new Map();
+  const logs = [];
+  const requests = [];
+  ws.onmessage = ({ data: d }) => {
+    const m = JSON.parse(d);
+    if (m.id) wait.get(m.id)?.(m);
+    else if (m.method === 'Runtime.exceptionThrown') logs.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') logs.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+    else if (m.method === 'Network.requestWillBeSent') requests.push(m.params.request.url);
+  };
+  const cmd = (method, params = {}) => new Promise((ok, ko) => {
+    const n = ++id;
+    wait.set(n, (m) => { wait.delete(n); m.error ? ko(new Error(m.error.message)) : ok(m.result); });
+    ws.send(JSON.stringify({ id: n, method, params }));
+  });
+  await cmd('Runtime.enable');
+  await cmd('Network.enable');
+  const ev = async (js) => {
+    const r = await cmd('Runtime.evaluate', { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? String(r.exceptionDetails.exception?.value ?? 'erreur'));
+    return r.result.value;
+  };
+  const until = async (what, js, ms = 6000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = await ev(js);
+      if (v) return v;
+      if (Date.now() > end) throw new Error(`Délai dépassé : ${what}`);
+      await sleep(50);
+    }
+  };
+  return {
+    child, dir, logs, requests, cmd, ev, until,
+    inv: (name, args = {}) => ev(`return await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(name)}, ${JSON.stringify(args)})`),
+    /** Clique sur le premier élément interactif visible portant ce libellé. */
+    click: (label) => ev(`const l=${JSON.stringify(label)};const e=[...document.querySelectorAll('button,summary,[role=button]')].find(b=>b.offsetParent!==null||b instanceof SVGElement?(b.getAttribute('aria-label')===l||b.textContent.trim()===l):false);if(!e)throw new Error('introuvable : '+l);e.dispatchEvent(new MouseEvent('click',{bubbles:true}));`),
+    key: async (key, code, modifiers = 0) => { for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key, code, modifiers, windowsVirtualKeyCode: key === 'Tab' ? 9 : key.toUpperCase().charCodeAt(0) }); },
+    size: (width, height, scale = 1) => cmd('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false }),
+    shot: async (file) => { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64')); },
+    /** Demande de fermeture normale, sans forcer. */
+    askClose: () => spawn('taskkill', ['/PID', String(child.pid)], { stdio: 'ignore' }),
+    close: async () => {
+      const done = new Promise((r) => child.once('exit', r));
+      spawn('taskkill', ['/PID', String(child.pid)], { stdio: 'ignore' }); // sans /F : demande de fermeture normale
+      const ok = await Promise.race([done.then(() => true), sleep(6000).then(() => false)]);
+      if (!ok) child.kill();
+      ws.close();
+      return ok;
+    },
+    clean: async () => { for (let i = 0; i < 20; i++) { try { rmSync(dir, { recursive: true, force: true }); return; } catch { await sleep(200); } } },
+  };
+}

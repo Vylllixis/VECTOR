@@ -1,0 +1,20 @@
+[package]
+name = "vector"
+description = "VECTOR, studio de réponse pour manettes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+vector-core = { path = "../crates/vector-core" }
+vector-engine = { path = "../crates/vector-engine" }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2.13", default-features = false, features = ["wry", "compression", "common-controls-v6"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

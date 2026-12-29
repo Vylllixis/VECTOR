@@ -1,0 +1,139 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { app } from '../lib/app.svelte';
+  import { api } from '../lib/api';
+  import { num, pct, signed } from '../lib/format';
+  import Icon from '../lib/Icon.svelte';
+  import { CALIB, SIDE_LABEL } from '../lib/labels';
+  import Polar from '../lib/Polar.svelte';
+  import Segmented from '../lib/Segmented.svelte';
+  import StickPlot from '../lib/StickPlot.svelte';
+  import type { CalibReport } from '../lib/types';
+
+  /** -1 : pas commencé. 0 à 4 : captures. 5 : résultats. */
+  let step = $state(-1);
+  let left = $state(0);
+  let running = $state(false);
+  let report = $state.raw<CalibReport | null>(null);
+  let failure = $state('');
+  let before = $state(false);
+  let timer = 0;
+  let cur = $derived(CALIB[step]);
+
+  const stop = (): void => {
+    clearInterval(timer);
+    running = false;
+  };
+  onDestroy(() => {
+    stop();
+    void api.stopRecording();
+  });
+  async function begin(): Promise<void> {
+    if (!app.view?.connected) return app.toast('warn', 'Branchez une manette ou lancez la simulation.');
+    before = app.mode === 'preview';
+    report = null;
+    failure = '';
+    await app.run(() => api.calibBegin());
+    step = 0;
+  }
+  async function capture(): Promise<void> {
+    const c = cur;
+    if (!c || running) return;
+    failure = '';
+    await app.run(() => api.calibStep(app.side, c.id));
+    running = true;
+    const end = performance.now() + c.seconds * 1000;
+    left = c.seconds;
+    timer = window.setInterval(async () => {
+      left = Math.max(0, (end - performance.now()) / 1000);
+      if (!app.view?.connected) {
+        stop();
+        failure = 'Manette déconnectée. Rebranchez-la puis recommencez cette étape.';
+        return;
+      }
+      if (left > 0) return;
+      stop();
+      await app.run(() => api.stopRecording());
+      step += 1;
+      if (step === 5) await finish();
+    }, 50);
+  }
+  async function finish(): Promise<void> {
+    try {
+      report = await api.calibReport(app.draft[app.side]);
+    } catch (e) {
+      failure = String(e);
+      step = failure.includes('rotation') ? 1 : 0;
+    }
+  }
+  function apply(): void {
+    const r = report;
+    if (!r) return;
+    app.editStick('calibration', (s) => Object.assign(s, structuredClone(r.proposal)));
+    if (app.mode === 'analysis' && !before) void app.setMode('preview');
+    app.toast('ok', 'Correction appliquée au brouillon. Annuler reste possible avec Ctrl+Z.');
+  }
+</script>
+
+<div class="page">
+  <header>
+    <div class="grow"><h1>Calibration</h1><p>Cinq captures puis une analyse. La correction est logicielle, facultative et annulable : la manette n’est pas modifiée.</p></div>
+    {#if step < 0 || step === 5}<Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => { app.side = s; report = null; step = -1; }} />{/if}
+  </header>
+
+  <ol class="steps">
+    {#each [...CALIB.map((c) => c.title), 'Analyse'] as t, i (t)}<li class:done={i < step} class:now={i === step} aria-current={i === step ? 'step' : undefined}><span>{#if i < step}<Icon name="ok" size={13} />{:else}{i + 1}{/if}</span>{t}</li>{/each}
+  </ol>
+
+  <div class="cols">
+    <div class="plot"><StickPlot view="input" seconds={cur?.id === 'rest' ? 0.3 : 4} /></div>
+    <div class="stack">
+      {#if step === -1}
+        <h2>{SIDE_LABEL[app.side]}</h2>
+        <p class="dim">Comptez environ une minute. Commencez manette posée, sans toucher le stick.</p>
+        <button class="btn primary" onclick={begin}>Commencer</button>
+      {:else if cur}
+        <h2>{cur.title}</h2>
+        <p class="big">{cur.text}</p>
+        <div class="count"><div class="fill" style="transform:scaleX({running ? 1 - left / cur.seconds : 0})"></div></div>
+        <p class="mono dim">{running ? `${num(left, 1)} s, ${app.view?.recorded ?? 0} lectures` : `${cur.seconds} s de capture`}</p>
+        <div class="row"><button class="btn primary" disabled={running} onclick={capture}>{running ? 'Capture en cours' : 'Démarrer la capture'}</button>
+          <button class="btn ghost" onclick={() => { stop(); void api.stopRecording(); step = -1; }}>Abandonner</button></div>
+      {:else if report}
+        {@const r = report}
+        <h2>Résultats, {SIDE_LABEL[app.side].toLowerCase()}</h2>
+        <table><tbody>
+          <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>
+          <tr><td>Bruit au repos, P99</td><td class="mono">{pct(r.rest.p99, 2)}</td></tr>
+          <tr><td>Erreur de retour</td><td class="mono">{pct(r.releaseError, 2)}</td></tr>
+          <tr><td>Dispersion du rayon</td><td class="mono">{num(r.circularityError, 2)} %</td></tr>
+          <tr><td>Droite, haut, gauche, bas</td><td class="mono">{r.cardinals.map((v) => num(v, 2)).join('  ')}</td></tr>
+          <tr><td>NE, NO, SO, SE (norme)</td><td class="mono">{r.diagonals.map((v) => num(v, 2)).join('  ')}</td></tr>
+          <tr><td>Échantillons au repos</td><td class="mono">{r.rest.count}</td></tr>
+        </tbody></table>
+        <div style="height:210px"><Polar sectors={r.sectors} /></div>
+        <ul class="notes">{#each r.notes as n (n)}<li>{n}</li>{/each}</ul>
+        <div class="row wrap"><button class="btn primary" onclick={apply}>Appliquer au brouillon</button><button class="btn" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" />Annuler</button><button class="btn ghost" onclick={() => (step = -1)}>Recommencer</button></div>
+        <p class="dim small">Ces valeurs portent sur les données fournies par Windows. Un réglage déjà actif dans Synapse, comme une zone morte, y est inclus.</p>
+      {/if}
+      {#if failure}<div class="note error" role="alert"><Icon name="error" /><span>{failure}</span></div>{/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  .steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 20px; color: var(--text2); }
+  .steps li { display: flex; align-items: center; gap: 8px; transition: color var(--t3); }
+  .steps span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line2); font: 12px var(--mono); }
+  .steps .now { color: var(--text); font-weight: 600; }
+  .steps .now span { border-color: var(--accent); color: var(--accent); }
+  .steps .done span { background: var(--ok); border-color: var(--ok); color: #04130d; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); gap: 32px; }
+  .plot { height: min(62vh, 560px); }
+  .big { font-size: 17px; }
+  .count { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .fill { height: 100%; background: var(--accent); transform-origin: left; }
+  .notes { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .stack > .btn { align-self: flex-start; }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .plot { height: 320px; } }
+</style>

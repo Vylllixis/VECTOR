@@ -1,0 +1,158 @@
+<script lang="ts">
+  import { app } from '../lib/app.svelte';
+  import { api } from '../lib/api';
+  import { diff } from '../lib/diff';
+  import { date } from '../lib/format';
+  import Icon from '../lib/Icon.svelte';
+  import Modal from '../lib/Modal.svelte';
+  import Toggle from '../lib/Toggle.svelte';
+  import type { Profile, Rule } from '../lib/types';
+
+  let dialog = $state<{ kind: 'new' | 'rename' | 'delete' | 'history' | 'compare'; p: Profile } | null>(null);
+  let name = $state('');
+  let revs = $state.raw<{ rev: string; savedAt: number }[]>([]);
+  let exe = $state('');
+  let target = $state('native');
+  let file: HTMLInputElement;
+  const open = async (kind: NonNullable<typeof dialog>['kind'], p: Profile): Promise<void> => {
+    name = kind === 'new' ? `${p.name} (copie)`.slice(0, 60) : p.name;
+    if (kind === 'history') revs = (await app.run(() => api.history(p.id))) ?? [];
+    dialog = { kind, p };
+  };
+  /** Un changement de profil abandonne le brouillon : l'utilisateur choisit d'abord. */
+  const guard = (): boolean => {
+    if (app.dirty) app.toast('warn', 'Enregistrez ou annulez d’abord les modifications en cours.');
+    return !app.dirty;
+  };
+  async function submit(): Promise<void> {
+    const d = dialog;
+    if (!d) return;
+    await app.leaveB();
+    const done = await app.run(async () => {
+      if (d.kind === 'new') await api.createProfile(d.p.id, name);
+      else if (d.kind === 'rename') await api.saveProfile({ ...d.p, name });
+      else await api.deleteProfile(d.p.id);
+      return true;
+    });
+    if (!done) return;
+    app.toast('ok', d.kind === 'new' ? 'Profil créé.' : d.kind === 'rename' ? 'Profil renommé.' : 'Profil supprimé. Sa dernière version reste dans l’historique.');
+    dialog = null;
+    if (d.kind === 'delete') {
+      // La suppression retire aussi les règles et le profil B associés.
+      const wasActive = d.p.id === app.settings.activeProfile;
+      app.settings = (await api.boot()).settings;
+      if (wasActive) return void (await app.reload());
+    }
+    await refresh(d.p.id);
+  }
+  /** Relit la liste sans toucher au brouillon, sauf si le profil actif a changé. */
+  async function refresh(id: string): Promise<void> {
+    if (id === app.settings.activeProfile) await app.reload();
+    else {
+      app.profiles = await api.profiles();
+      await app.refreshCompare();
+    }
+  }
+  /** Restaure une version de l'historique, ou la version fournie. */
+  async function restore(p: Profile, rev: string | null): Promise<void> {
+    if (p.id === app.settings.activeProfile && !guard()) return;
+    await app.leaveB();
+    if (!(await app.run(() => (rev ? api.restore(p.id, rev) : api.resetBuiltin(p.id))))) return;
+    dialog = null;
+    await refresh(p.id);
+    app.toast('ok', 'Version restaurée. L’état précédent est conservé dans l’historique.');
+  }
+  async function importFile(): Promise<void> {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    if (f.size > 262144) return app.toast('error', 'Fichier trop volumineux pour un profil.');
+    const p = await app.run(async () => api.importProfile(await f.text()));
+    if (p) {
+      app.profiles = await api.profiles();
+      app.toast('ok', `Profil « ${p.name} » importé.`);
+    }
+  }
+  const rules = async (r: Rule[]): Promise<boolean> => app.saveSettings({ rules: r });
+</script>
+
+<div class="page">
+  <header><div class="grow"><h1>Profils</h1><p>Enregistrés sur ce PC uniquement. Les profils fournis sont des points de départ expérimentaux, sans avantage mesuré.</p></div>
+    <input type="file" accept=".json,application/json" bind:this={file} onchange={importFile} hidden />
+    <button class="btn" onclick={() => file.click()}>Importer un JSON</button></header>
+  <ul class="list">
+    {#each app.profiles as p (p.id)}
+      {@const on = p.id === app.settings.activeProfile}
+      <li class:on>
+        <button class="pick" aria-pressed={on} aria-label="Activer {p.name}" onclick={() => { if (!on && guard()) void app.activate(p.id); }}><span class="dot"></span></button>
+        <div class="grow">
+          <b>{p.name}</b>{#if on}<span class="tag act">Actif{app.dirty ? ', modifié' : ''}</span>{/if}{#if p.id === app.settings.compareProfile}<span class="tag">Profil B</span>{/if}{#if p.id === 'native'}<span class="tag">Verrouillé</span>{/if}
+          <p class="dim small">{p.description || `Modifié le ${date(p.updatedAt)}`}</p>
+        </div>
+        <div class="row acts">
+          <button class="btn ghost" onclick={() => open('new', p)}>Dupliquer</button>
+          <button class="btn ghost" onclick={() => open('compare', p)} disabled={on}>Comparer</button>
+          <button class="btn ghost" aria-pressed={p.id === app.settings.compareProfile} onclick={() => app.saveSettings({ compareProfile: p.id === app.settings.compareProfile ? null : p.id })}>Choisir en B</button>
+          <button class="btn ghost" disabled={p.id === 'native'} onclick={() => { if (!on || guard()) void open('rename', p); }}>Renommer</button>
+          <button class="btn ghost" disabled={p.id === 'native'} onclick={() => open('history', p)}>Historique</button>
+          <button class="btn ghost" onclick={() => app.run(async () => app.toast('ok', `Exporté : ${await api.exportProfile(p.id)}`))}>Exporter</button>
+          <button class="btn ghost icon danger" aria-label="Supprimer {p.name}" disabled={p.builtin} onclick={() => open('delete', p)}><Icon name="trash" /></button>
+        </div>
+      </li>
+    {/each}
+  </ul>
+
+  <section class="section">
+    <h2>Activation automatique</h2>
+    <p>Active un profil au lancement d’un programme. VECTOR lit seulement la liste des noms d’exécutables, toutes les deux secondes, sans ouvrir ces programmes. La sortie n’est jamais activée automatiquement.</p>
+    <div style="max-width:560px">
+      <Toggle label="Suivre les programmes lancés" checked={app.settings.autoProfiles} onchange={(v) => void app.saveSettings({ autoProfiles: v })} />
+      {#each app.settings.rules as r, i (r.exe)}<div class="row rule"><span class="mono grow">{r.exe}</span><Icon name="right" size={14} /><span class="grow">{app.profiles.find((p) => p.id === r.profile)?.name ?? r.profile}</span><button class="btn ghost icon" aria-label="Supprimer la règle {r.exe}" onclick={() => rules(app.settings.rules.filter((_, k) => k !== i))}><Icon name="trash" size={16} /></button></div>{/each}
+      <form class="row wrap" onsubmit={async (e) => { e.preventDefault(); const x = exe.trim(); if (app.settings.rules.some((r) => r.exe.toLowerCase() === x.toLowerCase())) return app.toast('warn', 'Une règle existe déjà pour ce programme.'); if (await rules([...app.settings.rules, { exe: x, profile: target }])) exe = ''; }}>
+        <input class="input grow" placeholder="RocketLeague.exe" aria-label="Nom de l’exécutable" bind:value={exe} required />
+        <select class="select" aria-label="Profil associé" bind:value={target}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select>
+        <button class="btn"><Icon name="plus" />Ajouter</button></form>
+    </div>
+  </section>
+</div>
+
+{#if dialog}
+  {@const d = dialog}
+  {#key d.kind}
+  <Modal title={{ new: 'Dupliquer le profil', rename: 'Renommer le profil', delete: 'Supprimer le profil ?', history: `Historique de « ${d.p.name} »`, compare: `« ${app.draft.name} » et « ${d.p.name} »` }[d.kind]} onclose={() => (dialog = null)}>
+    {#if d.kind === 'history'}
+      {#if revs.length}<ul class="revs">{#each revs as r (r.rev)}<li class="row"><span class="grow">{date(r.savedAt)}</span><button class="btn" onclick={() => restore(d.p, r.rev)}>Restaurer</button></li>{/each}</ul>
+      {:else}<p class="dim">Aucune version antérieure. L’historique garde les 20 derniers enregistrements.</p>{/if}
+      {#if d.p.builtin}<button class="btn" onclick={() => restore(d.p, null)}><Icon name="reset" />Revenir à la version fournie</button>{/if}
+    {:else if d.kind === 'compare'}
+      {@const rows = diff(app.draft, d.p)}
+      {#if rows.length}<table><thead><tr><th>Réglage</th><th>Actif</th><th>{d.p.name}</th></tr></thead><tbody>{#each rows as r (r.path)}<tr><td>{r.path}</td><td class="mono">{r.a}</td><td class="mono">{r.b}</td></tr>{/each}</tbody></table>
+      {:else}<p class="dim">Les réglages sont identiques.</p>{/if}
+    {:else}
+      <form class="stack" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
+        {#if d.kind === 'delete'}<p>« {d.p.name} » sera retiré de la liste. Sa dernière version restera dans le dossier historique.</p>
+        {:else}<label class="stack" style="gap:6px">Nom<input class="input" maxlength="60" required bind:value={name} /></label>{/if}
+        <div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick={() => (dialog = null)}>Annuler</button><button class="btn" class:primary={d.kind !== 'delete'} class:danger={d.kind === 'delete'}>{d.kind === 'delete' ? 'Supprimer' : d.kind === 'new' ? 'Créer' : 'Renommer'}</button></div>
+      </form>
+    {/if}
+  </Modal>
+  {/key}
+{/if}
+
+<style>
+  .list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); transition: background var(--t1); }
+  .list li:hover { background: var(--bg2); }
+  .list .grow { min-width: 240px; }
+  .pick { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line2); transition: border var(--t2) var(--ease); }
+  .pick:hover .dot { border-color: var(--text2); }
+  .on .dot { border: 5px solid var(--accent); }
+  .tag { margin-left: 9px; font-size: 12px; color: var(--text2); }
+  .tag.act { color: var(--accent); }
+  .acts { gap: 0; flex-wrap: wrap; }
+  .acts .btn { padding: 0 9px; font-size: 13px; }
+  .acts .btn.icon { width: 32px; padding: 0; }
+  .rule { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  form.row { padding-top: 10px; }
+  .revs li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+</style>

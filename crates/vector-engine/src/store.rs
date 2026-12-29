@@ -1,0 +1,443 @@
+//! Stockage local versionné : profils, historique et paramètres. Écritures atomiques.
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+use vector_core::profile::{builtin_profiles, valid_id, NATIVE_ID};
+use vector_core::Profile;
+
+pub const HISTORY: usize = 20;
+pub const MAX_PROFILES: usize = 200;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub version: u32,
+    pub active_profile: String,
+    pub compare_profile: Option<String>,
+    pub rate_hz: u32,
+    pub accent: String,
+    /// "system", "full" ou "reduced".
+    pub motion: String,
+    pub sidebar_collapsed: bool,
+    pub logging: bool,
+    pub auto_profiles: bool,
+    /// Règles : premier exécutable en cours d'exécution trouvé, dans l'ordre.
+    pub rules: Vec<Rule>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rule {
+    pub exe: String,
+    pub profile: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            active_profile: NATIVE_ID.into(),
+            compare_profile: None,
+            rate_hz: 1000,
+            accent: "#54D6FF".into(),
+            motion: "system".into(),
+            sidebar_collapsed: false,
+            logging: false,
+            auto_profiles: false,
+            rules: Vec::new(),
+        }
+    }
+}
+
+impl Settings {
+    pub fn validate(&self) -> Result<(), String> {
+        let hex = self.accent.len() == 7
+            && self.accent.starts_with('#')
+            && self.accent[1..].bytes().all(|b| b.is_ascii_hexdigit());
+        if !hex {
+            return Err("Couleur d’accent invalide.".into());
+        }
+        if !crate::engine::RATES.contains(&self.rate_hz) {
+            return Err("Fréquence de lecture non prise en charge.".into());
+        }
+        if !["system", "full", "reduced"].contains(&self.motion.as_str()) {
+            return Err("Réglage d’animation invalide.".into());
+        }
+        let name = |s: &str| {
+            (5..=100).contains(&s.len())
+                && s.to_lowercase().ends_with(".exe")
+                && !s.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
+        };
+        if self.rules.len() > 50
+            || self
+                .rules
+                .iter()
+                .any(|r| !name(&r.exe) || !valid_id(&r.profile))
+        {
+            return Err(
+                "Règle invalide : indiquez un nom d’exécutable sans chemin, par exemple jeu.exe."
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Revision {
+    pub rev: String,
+    pub saved_at: u64,
+}
+
+pub struct Store {
+    root: PathBuf,
+    pub settings: Settings,
+    pub profiles: Vec<Profile>,
+    /// Messages à montrer au démarrage (fichier corrompu, fermeture inattendue).
+    pub warnings: Vec<String>,
+}
+
+pub fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Écrit à côté puis renomme : une coupure laisse l'ancien ou le nouveau fichier, jamais un mélange.
+fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    let run = || -> std::io::Result<()> {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(text.as_bytes())?;
+        f.sync_all()?;
+        drop(f);
+        fs::rename(&tmp, path)
+    };
+    run().map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        format!("Enregistrement impossible : {e}")
+    })
+}
+
+impl Store {
+    pub fn open(root: &Path) -> Result<Self, String> {
+        for d in ["profils", "historique", "exports"] {
+            fs::create_dir_all(root.join(d))
+                .map_err(|e| format!("Dossier de données inaccessible : {e}"))?;
+        }
+        let mut s = Self {
+            root: root.into(),
+            settings: Settings::default(),
+            profiles: Vec::new(),
+            warnings: Vec::new(),
+        };
+        let path = root.join("parametres.json");
+        if let Ok(text) = fs::read_to_string(&path) {
+            match serde_json::from_str::<Settings>(&text)
+                .map_err(|e| e.to_string())
+                .and_then(|v| v.validate().map(|()| v))
+            {
+                Ok(v) => s.settings = v,
+                Err(_) => s.quarantine(&path, "Les paramètres étaient illisibles"),
+            }
+        }
+        s.load_profiles();
+        if s.get(&s.settings.active_profile).is_none() {
+            s.settings.active_profile = NATIVE_ID.into();
+        }
+        if s.session_flag().exists() {
+            s.warnings.push("VECTOR s’est fermé alors que la sortie était active. La manette virtuelle a été retirée par Windows et l’application redémarre en lecture seule. Si un masquage HidHide était configuré, consultez la restauration dans Diagnostic.".into());
+            let _ = fs::remove_file(s.session_flag());
+        }
+        Ok(s)
+    }
+
+    /// Met de côté un fichier illisible au lieu de le supprimer.
+    fn quarantine(&mut self, path: &Path, what: &str) {
+        let name = format!(
+            "{}.illisible-{}",
+            path.file_name().unwrap_or_default().to_string_lossy(),
+            now_ms()
+        );
+        let kept = fs::rename(path, path.with_file_name(&name)).is_ok();
+        self.warnings.push(if kept {
+            format!("{what} : fichier conservé sous « {name} », valeurs par défaut appliquées.")
+        } else {
+            format!("{what} : valeurs par défaut appliquées.")
+        });
+    }
+
+    fn load_profiles(&mut self) {
+        let mut all = builtin_profiles();
+        let mut files: Vec<PathBuf> = fs::read_dir(self.root.join("profils"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .collect();
+        files.sort();
+        for f in files.into_iter().take(MAX_PROFILES) {
+            let parsed = fs::metadata(&f)
+                .ok()
+                .filter(|m| m.len() <= vector_core::profile::MAX_JSON as u64)
+                .and_then(|_| fs::read_to_string(&f).ok())
+                .and_then(|t| Profile::from_json(&t).ok());
+            match parsed {
+                Some(p) if !p.is_locked() && f.file_stem().is_some_and(|s| s == p.id.as_str()) => {
+                    match all.iter_mut().find(|q| q.id == p.id) {
+                        Some(q) => *q = p,
+                        None => all.push(p),
+                    }
+                }
+                _ => {
+                    let what = format!(
+                        "Profil « {} » illisible",
+                        f.file_stem().unwrap_or_default().to_string_lossy()
+                    );
+                    self.quarantine(&f, &what);
+                }
+            }
+        }
+        self.profiles = all;
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Profile> {
+        self.profiles.iter().find(|p| p.id == id)
+    }
+    pub fn active(&self) -> &Profile {
+        self.get(&self.settings.active_profile)
+            .unwrap_or(&self.profiles[0])
+    }
+    fn path(&self, id: &str) -> Result<PathBuf, String> {
+        if valid_id(id) {
+            Ok(self.root.join("profils").join(format!("{id}.json")))
+        } else {
+            Err("Identifiant de profil invalide.".into())
+        }
+    }
+    fn history_dir(&self, id: &str) -> Result<PathBuf, String> {
+        if valid_id(id) {
+            Ok(self.root.join("historique").join(id))
+        } else {
+            Err("Identifiant de profil invalide.".into())
+        }
+    }
+
+    pub fn save_settings(&mut self, s: Settings) -> Result<(), String> {
+        s.validate()?;
+        write_atomic(
+            &self.root.join("parametres.json"),
+            &serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?,
+        )?;
+        self.settings = s;
+        Ok(())
+    }
+
+    pub fn save(&mut self, mut p: Profile) -> Result<Profile, String> {
+        p.name = p.name.trim().into();
+        p.validate().map_err(|e| e.join("\n"))?;
+        if p.is_locked() {
+            return Err("Le profil Native est verrouillé. Dupliquez-le pour le modifier.".into());
+        }
+        let old = self.get(&p.id).cloned();
+        if let Some(o) = &old {
+            p.builtin = o.builtin;
+            self.archive(o)?;
+        }
+        p.updated_at = now_ms();
+        write_atomic(&self.path(&p.id)?, &p.to_json())?;
+        match self.profiles.iter_mut().find(|q| q.id == p.id) {
+            Some(q) => *q = p.clone(),
+            None => self.profiles.push(p.clone()),
+        }
+        Ok(p)
+    }
+
+    fn archive(&self, p: &Profile) -> Result<(), String> {
+        let dir = self.history_dir(&p.id)?;
+        fs::create_dir_all(&dir).map_err(|e| format!("Historique inaccessible : {e}"))?;
+        let mut at = now_ms();
+        while dir.join(format!("{at}.json")).exists() {
+            at += 1;
+        }
+        write_atomic(&dir.join(format!("{at}.json")), &p.to_json())?;
+        let revs = self.history(&p.id)?;
+        for r in revs.iter().skip(HISTORY) {
+            let _ = fs::remove_file(dir.join(format!("{}.json", r.rev)));
+        }
+        Ok(())
+    }
+
+    /// Révisions, de la plus récente à la plus ancienne.
+    pub fn history(&self, id: &str) -> Result<Vec<Revision>, String> {
+        let mut v: Vec<Revision> = fs::read_dir(self.history_dir(id)?)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let rev = e.path().file_stem()?.to_str()?.to_string();
+                Some(Revision {
+                    saved_at: rev.parse().ok()?,
+                    rev,
+                })
+            })
+            .collect();
+        v.sort_by_key(|r| std::cmp::Reverse(r.saved_at));
+        Ok(v)
+    }
+
+    pub fn revision(&self, id: &str, rev: &str) -> Result<Profile, String> {
+        if rev.is_empty() || !rev.bytes().all(|b| b.is_ascii_digit()) {
+            return Err("Révision invalide.".into());
+        }
+        let text = fs::read_to_string(self.history_dir(id)?.join(format!("{rev}.json")))
+            .map_err(|_| "Révision introuvable.".to_string())?;
+        Profile::from_json(&text).map_err(|e| e.join("\n"))
+    }
+
+    pub fn restore(&mut self, id: &str, rev: &str) -> Result<Profile, String> {
+        let mut p = self.revision(id, rev)?;
+        p.id = id.into();
+        self.save(p)
+    }
+
+    /// Remet un profil fourni à son état d'origine (l'état courant part dans l'historique).
+    pub fn reset_builtin(&mut self, id: &str) -> Result<Profile, String> {
+        let p = builtin_profiles()
+            .into_iter()
+            .find(|p| p.id == id)
+            .ok_or("Ce profil n’est pas fourni avec VECTOR.")?;
+        self.save(p)
+    }
+
+    fn fresh_id(&self, name: &str) -> String {
+        let base: String = name
+            .to_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let base = base
+            .split('-')
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("-");
+        // Noms réservés par Windows : « nul.json » n'est pas un vrai fichier.
+        let reserved = ["con", "prn", "aux", "nul"].contains(&base.as_str())
+            || (base.len() == 4
+                && (base.starts_with("com") || base.starts_with("lpt"))
+                && base.ends_with(|c: char| c.is_ascii_digit()));
+        let base = if reserved {
+            format!("profil-{base}")
+        } else {
+            base
+        };
+        let base: String = if base.is_empty() {
+            "profil".into()
+        } else {
+            base.chars().take(40).collect()
+        };
+        (1..)
+            .map(|i| {
+                if i == 1 {
+                    base.clone()
+                } else {
+                    format!("{base}-{i}")
+                }
+            })
+            // Un historique orphelin appartient à un profil supprimé : ne pas en hériter.
+            .find(|id| self.get(id).is_none() && !self.root.join("historique").join(id).exists())
+            .unwrap_or(base)
+    }
+
+    pub fn create(&mut self, from: &str, name: &str) -> Result<Profile, String> {
+        let p = self
+            .get(from)
+            .cloned()
+            .ok_or("Profil source introuvable.")?;
+        self.add(p, Some(name))
+    }
+
+    pub fn import(&mut self, text: &str) -> Result<Profile, String> {
+        let p = Profile::from_json(text).map_err(|e| e.join("\n"))?;
+        self.add(p, None)
+    }
+
+    fn add(&mut self, mut p: Profile, name: Option<&str>) -> Result<Profile, String> {
+        if self.profiles.len() >= MAX_PROFILES {
+            return Err("Nombre maximal de profils atteint.".into());
+        }
+        if let Some(n) = name {
+            p.name = n.trim().into();
+        }
+        p.id = self.fresh_id(&p.name);
+        p.builtin = false;
+        self.save(p)
+    }
+
+    pub fn delete(&mut self, id: &str) -> Result<(), String> {
+        let p = self.get(id).cloned().ok_or("Profil introuvable.")?;
+        if p.builtin || p.is_locked() {
+            return Err("Les profils fournis ne peuvent pas être supprimés.".into());
+        }
+        // L'historique garde la dernière version : une suppression reste récupérable à la main.
+        self.archive(&p)?;
+        fs::remove_file(self.path(id)?).map_err(|e| format!("Suppression impossible : {e}"))?;
+        self.profiles.retain(|q| q.id != id);
+        let mut s = self.settings.clone();
+        if s.active_profile == id {
+            s.active_profile = NATIVE_ID.into();
+        }
+        if s.compare_profile.as_deref() == Some(id) {
+            s.compare_profile = None;
+        }
+        s.rules.retain(|r| r.profile != id);
+        self.save_settings(s)
+    }
+
+    pub fn export(&self, id: &str) -> Result<PathBuf, String> {
+        let p = self.get(id).ok_or("Profil introuvable.")?;
+        let f = self.root.join("exports").join(format!("{id}.vector.json"));
+        write_atomic(&f, &p.to_json())?;
+        Ok(f)
+    }
+
+    pub fn export_text(&self, name: &str, text: &str) -> Result<PathBuf, String> {
+        let f = self.root.join("exports").join(name);
+        write_atomic(&f, text)?;
+        Ok(f)
+    }
+
+    fn session_flag(&self) -> PathBuf {
+        self.root.join("sortie-active")
+    }
+    /// Témoin présent tant que la sortie est active, pour détecter un plantage au lancement suivant.
+    /// Fourni sous forme de fonction : le moteur le tient à jour lui-même, quel que soit le motif d'arrêt.
+    pub fn output_marker(&self) -> impl Fn(bool) + Send + 'static {
+        let f = self.session_flag();
+        move |on| {
+            let _ = if on {
+                fs::write(&f, "1")
+            } else {
+                fs::remove_file(&f)
+            };
+        }
+    }
+
+    /// Journal local facultatif, limité à 512 Ko.
+    pub fn log(&self, line: &str) {
+        if !self.settings.logging {
+            return;
+        }
+        let f = self.root.join("vector.log");
+        if fs::metadata(&f).is_ok_and(|m| m.len() > 512 * 1024) {
+            let _ = fs::rename(&f, self.root.join("vector.ancien.log"));
+        }
+        if let Ok(mut h) = fs::OpenOptions::new().create(true).append(true).open(&f) {
+            let _ = writeln!(h, "{} {line}", now_ms());
+        }
+    }
+}

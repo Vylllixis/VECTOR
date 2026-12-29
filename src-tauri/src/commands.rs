@@ -1,0 +1,350 @@
+//! Commandes exposées à l'interface. Toute donnée reçue est validée avant usage.
+use crate::App;
+use serde::Serialize;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use tauri::ipc::Invoke;
+use tauri::State;
+use vector_core::calib::{Report, Step};
+use vector_core::measure::Measures;
+use vector_core::pipeline::{Contours, StickPipeline};
+use vector_core::sim::Signal;
+use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConfig};
+use vector_engine::engine::{EngineStats, Frame, Notice, Side};
+use vector_engine::io::SlotInfo;
+use vector_engine::store::{Revision, Settings};
+use vector_engine::win::{game_devices, service_state, GameDevice, ReportStats, ServiceState};
+use vector_engine::Mode;
+
+type A<'a> = State<'a, Arc<App>>;
+type R<T> = Result<T, String>;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Boot {
+    version: &'static str,
+    settings: Settings,
+    profiles: Vec<Profile>,
+    hotkey: bool,
+    default_stick: StickConfig,
+    default_trigger: TriggerConfig,
+}
+
+#[tauri::command]
+fn boot(app: A) -> Boot {
+    let s = app.store();
+    Boot {
+        version: env!("CARGO_PKG_VERSION"),
+        settings: s.settings.clone(),
+        profiles: s.profiles.clone(),
+        hotkey: app.messages.hotkey_ready(),
+        default_stick: StickConfig::default(),
+        default_trigger: TriggerConfig::default(),
+    }
+}
+
+#[tauri::command]
+fn frame(app: A, side: Side, since: u64, max: usize) -> Frame {
+    app.engine.frame(side, since, max)
+}
+#[tauri::command]
+fn notices(app: A, after: u64) -> Vec<Notice> {
+    app.engine.notices(after)
+}
+#[tauri::command]
+fn density(app: A, side: Side) -> (Vec<u32>, Vec<u32>) {
+    app.engine.density(side)
+}
+#[tauri::command]
+fn stats(app: A) -> EngineStats {
+    app.engine.stats()
+}
+#[tauri::command]
+fn reset_stats(app: A) {
+    app.engine.reset_stats();
+}
+#[tauri::command]
+fn observe_reports(app: A, on: bool) {
+    app.messages.observe(on);
+}
+#[tauri::command]
+fn report_stats(app: A) -> ReportStats {
+    app.messages.stats()
+}
+
+#[tauri::command(async)]
+fn set_mode(app: A, mode: Mode) -> R<()> {
+    let r = app.engine.set_mode(mode);
+    let s = app.store();
+    s.log(&format!(
+        "mode {mode:?} : {}",
+        r.as_ref().err().map_or("ok", |e| e.as_str())
+    ));
+    r
+}
+#[tauri::command]
+fn emergency_stop(app: A) {
+    app.engine.emergency_stop();
+}
+/// Réponse à la demande de confirmation envoyée quand un brouillon n'est pas enregistré.
+#[tauri::command]
+fn answer_close(app: A, handle: tauri::AppHandle, quit: bool) {
+    if quit {
+        handle.exit(0);
+    } else {
+        app.closing.store(false, Ordering::Relaxed);
+    }
+}
+#[tauri::command]
+fn set_signal(app: A, signal: Signal, seed: u64) -> R<()> {
+    app.engine.set_signal(signal, seed)
+}
+#[tauri::command]
+fn select_slot(app: A, slot: Option<u32>) -> R<()> {
+    app.engine.select_slot(slot)
+}
+
+/// Applique un brouillon au moteur sans l'enregistrer.
+#[tauri::command]
+fn apply_draft(app: A, profile: Profile, dirty: bool) -> Result<(), Vec<String>> {
+    // Avant la validation : un brouillon invalide est aussi un travail à protéger.
+    app.dirty.store(dirty, Ordering::Relaxed);
+    profile.validate()?;
+    app.engine.set_profile(&profile).map_err(|e| vec![e])
+}
+
+#[derive(Serialize)]
+pub struct StickPreview {
+    contours: Contours,
+    curve: Vec<[f64; 2]>,
+    errors: Vec<String>,
+    warnings: Vec<String>,
+}
+
+fn sampled(c: &Curve) -> Vec<[f64; 2]> {
+    let k = CompiledCurve::new(c);
+    (0..=200)
+        .map(|i| f64::from(i) / 200.0)
+        .map(|x| [x, k.eval(x)])
+        .collect()
+}
+
+#[tauri::command]
+fn preview_stick(config: StickConfig) -> StickPreview {
+    let mut errors = Vec::new();
+    config.validate("Stick", &mut errors);
+    StickPreview {
+        contours: StickPipeline::new(&config).contours(360),
+        curve: sampled(&config.curve),
+        warnings: config.warnings(),
+        errors,
+    }
+}
+#[tauri::command]
+fn preview_curve(curve: Curve) -> (Vec<[f64; 2]>, Vec<String>) {
+    (sampled(&curve), curve.warnings())
+}
+
+pub fn activate_profile(app: &App, id: &str) -> R<Profile> {
+    let mut s = app.store();
+    let p = s.get(id).cloned().ok_or("Profil introuvable.")?;
+    let mut set = s.settings.clone();
+    set.active_profile = id.into();
+    s.save_settings(set)?;
+    app.dirty.store(false, Ordering::Relaxed);
+    app.engine.set_profile(&p)?;
+    Ok(p)
+}
+#[tauri::command]
+fn activate(app: A, id: String) -> R<Profile> {
+    activate_profile(&app, &id)
+}
+#[tauri::command]
+fn profiles(app: A) -> Vec<Profile> {
+    app.store().profiles.clone()
+}
+#[tauri::command]
+fn save_profile(app: A, profile: Profile) -> R<Profile> {
+    let mut s = app.store();
+    let p = s.save(profile)?;
+    if s.settings.active_profile == p.id {
+        app.dirty.store(false, Ordering::Relaxed);
+        app.engine.set_profile(&p)?;
+    }
+    Ok(p)
+}
+#[tauri::command]
+fn create_profile(app: A, from: String, name: String) -> R<Profile> {
+    app.store().create(&from, &name)
+}
+#[tauri::command]
+fn delete_profile(app: A, id: String) -> R<()> {
+    let mut s = app.store();
+    let was = s.settings.active_profile == id;
+    s.delete(&id)?;
+    if was {
+        app.dirty.store(false, Ordering::Relaxed);
+        app.engine.set_profile(s.active())?;
+    }
+    Ok(())
+}
+#[tauri::command]
+fn profile_history(app: A, id: String) -> R<Vec<Revision>> {
+    app.store().history(&id)
+}
+#[tauri::command]
+fn restore_profile(app: A, id: String, rev: String) -> R<Profile> {
+    let mut s = app.store();
+    let p = s.restore(&id, &rev)?;
+    if s.settings.active_profile == id {
+        app.engine.set_profile(&p)?;
+    }
+    Ok(p)
+}
+#[tauri::command]
+fn reset_builtin(app: A, id: String) -> R<Profile> {
+    let mut s = app.store();
+    let p = s.reset_builtin(&id)?;
+    if s.settings.active_profile == id {
+        app.engine.set_profile(&p)?;
+    }
+    Ok(p)
+}
+#[tauri::command]
+fn import_profile(app: A, text: String) -> R<Profile> {
+    app.store().import(&text)
+}
+#[tauri::command]
+fn export_profile(app: A, id: String) -> R<String> {
+    app.store().export(&id).map(|p| short(&p))
+}
+
+/// Chemin relatif au dossier de données : aucun nom d'utilisateur dans l'interface ou les captures.
+fn short(p: &std::path::Path) -> String {
+    let mut c: Vec<_> = p
+        .components()
+        .rev()
+        .take(2)
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    c.reverse();
+    c.join("\\")
+}
+
+#[tauri::command]
+fn save_settings(app: A, settings: Settings) -> R<()> {
+    app.engine.set_rate(settings.rate_hz)?;
+    app.store().save_settings(settings)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemInfo {
+    slots: Vec<SlotInfo>,
+    devices: Vec<GameDevice>,
+    vigem: ServiceState,
+    hidhide: ServiceState,
+    hotkey: bool,
+}
+#[tauri::command(async)]
+fn system_info(app: A) -> R<SystemInfo> {
+    Ok(SystemInfo {
+        slots: app.engine.slots()?,
+        devices: game_devices(),
+        vigem: service_state("ViGEmBus"),
+        hidhide: service_state("HidHide"),
+        hotkey: app.messages.hotkey_ready(),
+    })
+}
+
+#[tauri::command(async)]
+fn export_diagnostic(app: A) -> R<String> {
+    #[derive(Serialize)]
+    struct Diag {
+        version: &'static str,
+        mode: Mode,
+        stats: EngineStats,
+        reports: ReportStats,
+        system: SystemInfo,
+    }
+    let d = Diag {
+        version: env!("CARGO_PKG_VERSION"),
+        mode: app.engine.mode(),
+        stats: app.engine.stats(),
+        reports: app.messages.stats(),
+        system: system_info(app.clone())?,
+    };
+    let text = serde_json::to_string_pretty(&d).map_err(|e| e.to_string())?;
+    let p = app.store().export_text("diagnostic.json", &text)?;
+    Ok(short(&p))
+}
+
+#[tauri::command]
+fn calib_begin(app: A) {
+    app.engine.calib_begin();
+}
+#[tauri::command]
+fn calib_step(app: A, side: Side, step: Step) {
+    app.engine.calib_step(side, step);
+}
+#[tauri::command]
+fn stop_recording(app: A) {
+    app.engine.stop_recording();
+}
+#[tauri::command(async)]
+fn calib_report(app: A, base: StickConfig) -> R<Report> {
+    app.engine.calib_report(&base)
+}
+#[tauri::command]
+fn measure_begin(app: A, side: Side) {
+    app.engine.measure_begin(side);
+}
+#[tauri::command(async)]
+fn measure_end(app: A) -> Measures {
+    app.engine.measure_end()
+}
+#[tauri::command(async)]
+fn vibrate(app: A, low: f64, high: f64, ms: u64) -> R<bool> {
+    app.engine.vibrate(low, high, ms)
+}
+
+pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        boot,
+        frame,
+        notices,
+        density,
+        stats,
+        reset_stats,
+        observe_reports,
+        report_stats,
+        set_mode,
+        emergency_stop,
+        answer_close,
+        set_signal,
+        select_slot,
+        apply_draft,
+        preview_stick,
+        preview_curve,
+        activate,
+        profiles,
+        save_profile,
+        create_profile,
+        delete_profile,
+        profile_history,
+        restore_profile,
+        reset_builtin,
+        import_profile,
+        export_profile,
+        save_settings,
+        system_info,
+        export_diagnostic,
+        calib_begin,
+        calib_step,
+        stop_recording,
+        calib_report,
+        measure_begin,
+        measure_end,
+        vibrate
+    ]
+}

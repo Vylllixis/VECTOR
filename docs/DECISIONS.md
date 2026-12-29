@@ -1,0 +1,20 @@
+# Décisions techniques
+
+| Décision | Raison | Contrepartie |
+|---|---|---|
+| Lecture par XInput | Voie native de la Wolverine en mode PC, lue réellement ici, sans pilote | Quatre manettes, pas de M1 à M6, pas de bouton Xbox |
+| GameInput non retenu pour l'instant | Composant à redistribuer, gain non démontré sur cette manette | À mesurer si la cadence XInput déçoit |
+| Pas de SDL3 | S'appuie sur les mêmes API, dépendance de plus | Pas de noms de manettes enrichis |
+| Pas d'API Razer | Aucune API publique de réglage trouvée pour cette manette | Réglages internes à faire dans Synapse |
+| Sortie par ViGEmBus | Seul pilote signé et libre qui expose une manette XInput sans service réseau local | Archivé en 2023, donc sans correctif |
+| InputInjector écarté | Essayé : l'état injecté n'apparaît ni dans XInput ni dans Windows.Gaming.Input | Aucune sortie sans pilote |
+| HidHide jamais piloté par VECTOR | Modification du système, masquage incertain | Réglage manuel, guidé par `SORTIE.md` |
+| Tauri et Svelte | Exécutable léger, WebView2 déjà dans Windows 11, interface compilée | Un processus WebView2 consomme de la mémoire |
+| Canvas pour les tracés rapides, SVG pour l'édition | Le premier tient la cadence, le second donne focus clavier et accessibilité | Deux techniques de dessin |
+| L'interface tire les trames | Aucun rapport par rapport vers JavaScript, pas de file d'attente | L'affichage montre le dernier état |
+| Services en ligne de WebView2 coupés | Une connexion vers Microsoft a été constatée puis supprimée | Options non garanties par Microsoft d'une version à l'autre |
+| Affichage suspendu fenêtre réduite, 30 images/s au repos | WebView2 dessinait encore, plus d'un cœur logique occupé | Premier mouvement affiché avec 33 ms de retard au plus ; le moteur n'est pas concerné |
+| 1 000 Hz par défaut | Bon rapport coût et finesse ; 2 000 possible | Sous les 8 000 Hz annoncés |
+| Chaîne GNU locale | MSVC absent, aucune installation système permise | `WebView2Loader.dll` à livrer à côté |
+| Trois avertissements Svelte filtrés | Syntaxes dépréciées mais prises en charge par la version verrouillée | À migrer lors d'une montée de version |
+| Aucun avantage revendiqué pour les profils | Rien n'a été mesuré en jeu | L'utilisateur juge |

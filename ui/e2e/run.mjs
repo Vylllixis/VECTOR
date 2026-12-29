@@ -1,0 +1,263 @@
+// Test d'intégration : parcours complet dans la vraie application. Usage : node e2e/run.mjs <vector.exe> [dossier de captures]
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, sleep } from './app.mjs';
+
+const [exe, shots] = process.argv.slice(2);
+if (!exe) throw new Error('Indiquez le chemin de vector.exe');
+let a = await launch(exe);
+let failed = 0;
+const test = async (name, f) => {
+  try {
+    await f();
+    console.log(`ok   ${name}`);
+  } catch (e) {
+    failed++;
+    console.log(`ÉCHEC ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 4).join('\n     ')}`);
+  }
+};
+const shot = async (n) => shots && (await sleep(350), await a.shot(join(shots, `${n}.png`)));
+const frame = () => a.inv('frame', { side: 'left', since: 0, max: 50 });
+const text = (s) => a.ev(`return document.querySelector(${JSON.stringify(s)})?.innerText ?? ''`);
+const select = (sel, v) => a.ev(`const e=document.querySelector(${JSON.stringify(sel)});if(!e)throw new Error('absent');e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('change',{bubbles:true}))`);
+/** Vraie frappe clavier, validée par Tab. */
+const type = async (label, v) => {
+  await a.ev(`const e=document.querySelector('[aria-label=${JSON.stringify(label)}]');e.focus();e.select()`);
+  await a.cmd('Input.insertText', { text: v });
+  await a.key('Tab', 'Tab');
+};
+const CTRL = 2;
+
+try {
+  await a.size(1360, 860);
+  await a.until('démarrage', "return !!document.querySelector('.shell')");
+  await test('démarre en lecture seule, profil Native', async () => {
+    assert.equal((await frame()).mode, 'analysis');
+    assert.match(await text('.prof'), /Profil actif/);
+  });
+  await test('refuse la sortie en simulation, ou sans pilote', async () => {
+    await a.inv('set_mode', { mode: 'simulation' });
+    const sys = await a.inv('system_info');
+    if (sys.vigem === 'absent') await assert.rejects(a.inv('set_mode', { mode: 'output' }), /ViGEmBus|Branchez/);
+    await a.inv('set_mode', { mode: 'simulation' });
+    await a.inv('set_signal', { signal: 'rotation', seed: 1 });
+    await a.until('simulation', "return document.querySelector('.dev').innerText.includes('Simulation')");
+  });
+  await test('un réglage du Stick Lab modifie la sortie calculée', async () => {
+    await a.click('Stick Lab');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    await select('aside select', 'square');
+    await sleep(2300);
+    const f = await a.inv('frame', { side: 'left', since: 0, max: 2000 });
+    const max = Math.max(...f.trail.slice(-1500).map((p) => Math.hypot(p[3], p[4])));
+    assert.ok(Math.abs(max - Math.SQRT2) < 0.01, `norme maximale ${max}`);
+    await shot('lab-carre');
+  });
+  await test('annuler et rétablir', async () => {
+    await a.key('z', 'KeyZ', CTRL);
+    await a.until('annulation', "return document.querySelector('aside select').value==='native'");
+    await a.key('y', 'KeyY', CTRL);
+    await a.until('rétablissement', "return document.querySelector('aside select').value==='square'");
+  });
+  await test('Native verrouillé : enregistrement sous un nouveau nom', async () => {
+    await a.key('s', 'KeyS', CTRL);
+    await a.until('dialogue', "return !!document.querySelector('dialog form')");
+    await a.click('Enregistrer');
+    await a.until('profil actif', "return document.querySelector('.prof select').value==='mon-r-glage'");
+    const p = JSON.parse(readFileSync(join(a.dir, 'profils', 'mon-r-glage.json'), 'utf8'));
+    assert.equal(p.left.output.kind, 'square');
+    assert.equal(p.right.output.kind, 'native');
+  });
+  await test('saisie exacte et bornée, zones mortes incohérentes refusées', async () => {
+    await type('Intérieure, valeur exacte', '12,5');
+    await a.until('valeur', "return document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]').value==='12,5'");
+    await type('Intérieure, valeur exacte', '999');
+    await type('Extérieure, valeur exacte', '50');
+    await a.until('erreur', "return document.querySelector('aside .note.error')?.innerText.includes('atteint la limite')");
+    assert.equal(await a.ev("return [...document.querySelectorAll('.dirty button')].at(-1).disabled"), true);
+    await a.click('Abandonner les modifications');
+    await a.until('retour', "return !document.querySelector('aside .note.error')&&!document.querySelector('.dirty')");
+  });
+  for (const [label, n] of [['Côte à côte', 'split'], ['Historique', 'historique'], ['Densité', 'densite']]) {
+    await test(`affichage ${label}`, async () => { await a.click(label); await sleep(600); await shot(`lab-${n}`); });
+  }
+  await test('figer n’arrête pas le moteur', async () => {
+    await a.click('Superposition');
+    await a.click('Figer le graphique');
+    const s = (await a.inv('stats')).reads;
+    await sleep(300);
+    assert.ok((await a.inv('stats')).reads > s + 100);
+    await a.click('Figer le graphique');
+  });
+  await test('forme libre et symétrie', async () => {
+    await select('aside select', 'free');
+    await a.until('éditeur', "return document.querySelectorAll('aside circle.h').length===16");
+    await a.ev("const h=document.querySelectorAll('aside circle.h')[2];h.focus();for(let i=0;i<4;i++){h.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',shiftKey:true,bubbles:true}));await new Promise(r=>setTimeout(r,40))}");
+    await a.until('rayon', "return document.querySelectorAll('aside circle.h')[2].getAttribute('aria-valuenow')==='0.8'");
+    const v = await a.ev("return [...document.querySelectorAll('aside circle.h')].map(c=>c.getAttribute('aria-valuenow'))");
+    for (const i of [2, 6, 10, 14]) assert.equal(v[i], '0.8');
+    await shot('lab-libre');
+  });
+  await test('éditeur de courbe : points, clavier, suppression', async () => {
+    await a.click('Courbes');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Courbes'");
+    await select('.side select', 'points');
+    await a.until('points', "return document.querySelectorAll('circle.pt').length===3");
+    await a.click('Ajouter un point');
+    await a.until('ajout', "return document.querySelectorAll('circle.pt').length===4");
+    await type('Point 2, sortie', '0,05');
+    await a.until('saisie appliquée', "return document.querySelectorAll('circle.pt')[1].getAttribute('aria-valuenow')==='0.05'");
+    await a.ev("const p=document.querySelectorAll('circle.pt')[2];p.focus();p.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',shiftKey:true,bubbles:true}))");
+    await a.until('déplacement', "return document.querySelectorAll('circle.pt')[2].getAttribute('aria-valuenow')==='0.55'");
+    await shot('courbe-points');
+    await a.click('Supprimer le point 2');
+    await a.until('suppression', "return document.querySelectorAll('circle.pt').length===3");
+  });
+  await test('gâchettes et remappage', async () => {
+    await a.click('Gâchettes');
+    await a.until('page', "return !!document.querySelector('.bars')");
+    await a.click('Mode numérique');
+    await a.until('seuil', "return !!document.querySelector('[aria-label=\"Seuil, valeur exacte\"]')");
+    await a.click('Boutons');
+    await a.until('page', "return !!document.querySelector('[aria-label=\"A devient\"]')");
+    await select('[aria-label="A devient"]', '1');
+    await a.until('avertissement', "return document.querySelector('.note.warn')?.innerText.includes('Plus aucun bouton')");
+    await shot('boutons');
+  });
+  await test('enregistrement, historique et comparaison', async () => {
+    await a.key('s', 'KeyS', CTRL);
+    await a.until('enregistré', "return !document.querySelector('.dirty')");
+    assert.equal(readdirSync(join(a.dir, 'historique', 'mon-r-glage')).length >= 1, true);
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
+    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[1].click()");
+    await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
+    await shot('profils-comparaison');
+    await a.click('Fermer').catch(() => {});
+    await a.ev("document.querySelector('dialog').close()");
+  });
+  await test('écoute du profil B, puis retour au brouillon', async () => {
+    await a.inv('boot');
+    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[2].click()");
+    await a.until('profil B', "return document.querySelector('.list').innerText.includes('Profil B')");
+    await a.click('Stick Lab');
+    const ab = "[...document.querySelectorAll('.lab .btn[aria-pressed]')].find(b=>/^[AB]\\s*(Mon|Precision)/.test(b.innerText))";
+    await a.until('bouton A/B', `return !!${ab}`);
+    await a.ev(`${ab}.click()`);
+    await a.until('écoute de B', `return ${ab}.innerText.startsWith('B')`);
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
+    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[2].click()");
+    await a.until('profil B retiré', "return !document.querySelector('.list').innerText.includes('Profil B')");
+  });
+  await test('restaurer un autre profil garde le brouillon', async () => {
+    await a.click('Gâchettes');
+    await a.until('page', "return !!document.querySelector('.bars')");
+    await type('Seuil, valeur exacte', '40');
+    await a.until('modifié', "return !!document.querySelector('.dirty')");
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
+    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[4].click()");
+    await a.until('historique', "return document.querySelector('dialog')?.innerText.includes('Revenir à la version fournie')");
+    await a.click('Revenir à la version fournie');
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    await sleep(200);
+    assert.equal(await a.ev("return !!document.querySelector('.dirty')"), true);
+  });
+  await test('fermeture avec brouillon : confirmation, puis rester', async () => {
+    a.askClose();
+    await a.until('confirmation', "return document.querySelector('dialog')?.innerText.includes('Quitter sans enregistrer')");
+    await a.click('Rester dans VECTOR');
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    await a.click('Abandonner les modifications');
+    await a.until('propre', "return !document.querySelector('.dirty')");
+  });
+  await test('import refusé si invalide, export relisible', async () => {
+    await assert.rejects(a.inv('import_profile', { text: '{"schema":1,"id":"x"}' }), /Profil invalide/);
+    await assert.rejects(a.inv('import_profile', { text: '{"schema":2}' }), /Version/);
+    const rel = await a.inv('export_profile', { id: 'mon-r-glage' });
+    const p = await a.inv('import_profile', { text: readFileSync(join(a.dir, rel), 'utf8') });
+    assert.equal(p.id, 'mon-r-glage-2');
+  });
+  await test('mesure du stick en simulation', async () => {
+    await a.click('Diagnostic');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Diagnostic'");
+    await a.click('Démarrer la mesure');
+    await sleep(2400);
+    await a.click('Terminer et analyser');
+    await a.until('résultat', "return document.querySelector('.page').innerText.includes('Rayon maximal par secteur')");
+    await shot('diagnostic');
+  });
+  await test('calibration guidée jusqu’à la correction', async () => {
+    await a.click('Calibration');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Calibration'");
+    await a.click('Commencer');
+    const signals = ['drift', 'rotation', 'rotation', 'rotation', 'drift'];
+    for (const [i, s] of signals.entries()) {
+      await a.until(`étape ${i + 1}`, `return document.querySelectorAll('.steps .done').length===${i}`, 12000);
+      await a.inv('set_signal', { signal: s, seed: 1 });
+      await sleep(60);
+      await a.click('Démarrer la capture');
+    }
+    await a.until('résultats', "return document.querySelector('.page').innerText.includes('Centre au repos')", 12000);
+    await shot('calibration');
+    await a.click('Appliquer au brouillon');
+    await a.until('brouillon modifié', "return !!document.querySelector('.dirty')");
+    await a.key('z', 'KeyZ', CTRL);
+    await a.until('annulé', "return !document.querySelector('.dirty')");
+  });
+  await test('dialogue de sortie : prérequis affichés, activation bloquée', async () => {
+    await a.click('Sortie inactive');
+    await a.until('dialogue', "return document.querySelector('dialog')?.innerText.includes('Quittez la simulation')");
+    assert.equal(await a.ev("return [...document.querySelectorAll('dialog button')].at(-1).disabled"), true);
+    await shot('sortie');
+    await a.ev("document.querySelector('dialog').close()");
+  });
+  await test('petit écran et zoom 150 %', async () => {
+    await a.click('Stick Lab');
+    for (const [w, h, s] of [[780, 560, 1], [1024, 640, 1.5]]) {
+      await a.size(w, h, s);
+      await sleep(400);
+      assert.equal(await a.ev('return document.documentElement.scrollWidth<=innerWidth'), true, `débordement à ${w}`);
+      await shot(`lab-${w}`);
+    }
+    await a.size(1360, 860);
+  });
+  await test('animations réduites et accent', async () => {
+    const s = (await a.inv('boot')).settings;
+    await a.click('Paramètres');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Paramètres'");
+    await a.click('Réduites');
+    await a.until('réduites', "return document.documentElement.dataset.motion==='reduced'");
+    await a.click('Orange');
+    await a.until('accent', "return document.documentElement.style.getPropertyValue('--accent')==='#FFA86B'");
+    await shot('parametres');
+    await assert.rejects(a.inv('save_settings', { settings: { ...s, accent: 'red' } }), /accent/);
+  });
+  await test('aucune erreur JavaScript ni requête externe', () => {
+    assert.deepEqual(a.logs, []);
+    assert.deepEqual(a.requests.filter((u) => !/^(https?:\/\/(tauri|ipc)\.localhost|ipc:|data:|blob:)/.test(u)), []);
+  });
+  await test('fermeture normale', async () => assert.equal(await a.close(), true));
+  await test('relance : profil et réglages conservés, fichier corrompu mis de côté', async () => {
+    writeFileSync(join(a.dir, 'profils', 'casse.json'), '{');
+    writeFileSync(join(a.dir, 'sortie-active'), '1');
+    a = await launch(exe, { data: a.dir, port: 9334 });
+    await a.until('démarrage', "return !!document.querySelector('.shell')");
+    const b = await a.inv('boot');
+    assert.equal(b.settings.activeProfile, 'mon-r-glage');
+    assert.equal(b.settings.accent, '#FFA86B');
+    assert.equal((await frame()).mode, 'analysis');
+    const n = (await a.inv('notices', { after: 0 })).map((x) => x.text).join(' ');
+    assert.match(n, /illisible/);
+    assert.match(n, /redémarre en lecture seule/);
+    assert.equal(existsSync(join(a.dir, 'sortie-active')), false);
+    assert.equal(await a.close(), true);
+  });
+} finally {
+  if (a.child.exitCode === null) a.child.kill();
+  await a.clean();
+}
+console.log(failed ? `${failed} échec(s)` : 'Tout est réussi.');
+process.exit(failed ? 1 : 0);

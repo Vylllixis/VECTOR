@@ -1,0 +1,44 @@
+<script lang="ts">
+  import { app } from './app.svelte';
+  import Icon from './Icon.svelte';
+  import Modal from './Modal.svelte';
+  let { onclose }: { onclose: () => void } = $props();
+  let ok = $state(false);
+  let busy = $state(false);
+  let s = $derived(app.system);
+  let checks = $derived([
+    { ok: app.view?.connected && app.mode !== 'simulation', yes: 'Manette physique détectée', no: app.mode === 'simulation' ? 'Quittez la simulation : elle n’est jamais transmise' : 'Aucune manette physique détectée' },
+    { ok: s?.vigem === 'running', yes: 'Pilote ViGEmBus actif', no: s?.vigem === 'stopped' ? 'Pilote ViGEmBus installé mais arrêté' : 'Pilote ViGEmBus absent. VECTOR ne l’installe jamais lui-même.' },
+    { ok: s?.hidhide === 'running', yes: 'HidHide actif : vérifiez que la Wolverine est bien masquée', no: 'HidHide absent : le jeu verra sans doute deux manettes', soft: true },
+    { ok: s?.hotkey, yes: 'Arrêt d’urgence Ctrl+Alt+F12 prêt', no: 'Raccourci d’urgence indisponible, bouton Arrêter seulement', soft: true },
+  ]);
+  let ready = $derived(checks.every((c) => c.ok || c.soft));
+  async function activate(): Promise<void> {
+    busy = true;
+    await app.setMode('output');
+    busy = false;
+    onclose();
+  }
+</script>
+
+<Modal title="Sortie vers les jeux" {onclose}>
+  <p>VECTOR crée une manette Xbox 360 virtuelle et lui transmet l’état transformé. La manette disparaît dès l’arrêt. Les vibrations du jeu ne sont pas renvoyées à la Wolverine.</p>
+  <ul>{#each checks as c, i (i)}<li class:bad={!c.ok && !c.soft} class:soft={!c.ok && c.soft} class:good={c.ok}><Icon name={c.ok ? 'ok' : c.soft ? 'warn' : 'error'} size={16} />{c.ok ? c.yes : c.no}</li>{/each}</ul>
+  <div class="note warn"><Icon name="warn" /><span>Aucune position officielle d’Epic ou de Psyonix sur les manettes virtuelles n’a été trouvée. N’utilisez pas la sortie en ligne : limitez-vous à vector-verify et à l’entraînement hors ligne sans anti-triche.</span></div>
+  <p class="dim small">Installation du pilote, masquage ciblé et restauration : docs/SORTIE.md. ViGEmBus n’est plus maintenu depuis 2023.</p>
+  {#if app.mode === 'output'}
+    <div class="row end"><button class="btn" data-close onclick={onclose}>Fermer</button><button class="btn danger" onclick={() => { void app.stop(); onclose(); }}><Icon name="stop" />Arrêter la sortie</button></div>
+  {:else}
+    <label class="row"><input type="checkbox" bind:checked={ok} disabled={!ready} />J’ai compris ces limites et je veux activer la sortie.</label>
+    <div class="row end"><button class="btn" onclick={onclose}>Fermer</button><button class="btn primary" disabled={!ready || !ok || busy} onclick={activate}>Activer la sortie</button></div>
+  {/if}
+</Modal>
+
+<style>
+  ul { display: flex; flex-direction: column; gap: 7px; }
+  li { display: flex; align-items: center; gap: 9px; }
+  .good :global(svg) { color: var(--ok); }
+  .bad :global(svg) { color: var(--err); }
+  .soft :global(svg) { color: var(--warn); }
+  .end { justify-content: flex-end; }
+</style>

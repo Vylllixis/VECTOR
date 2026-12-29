@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "activeProfile": "native",
+  "compareProfile": null,
+  "rateHz": 1000,
+  "accent": "#54D6FF",
+  "motion": "system",
+  "sidebarCollapsed": false,
+  "logging": false,
+  "autoProfiles": false,
+  "rules": []
+}

@@ -1,0 +1,57 @@
+//! Contrats d'entrée et de sortie. Remplacer une API revient à écrire une nouvelle implémentation.
+use serde::Serialize;
+use vector_core::PadState;
+
+pub const SLOTS: u32 = 4;
+
+/// Un état lu, avec le compteur de rapports de l'API.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Reading {
+    pub state: PadState,
+    pub packet: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SlotInfo {
+    pub slot: u32,
+    pub wireless: bool,
+    pub vibration: bool,
+}
+
+pub trait Input: Send {
+    /// None si l'emplacement est vide.
+    fn read(&mut self, slot: u32) -> Option<Reading>;
+    fn info(&mut self, slot: u32) -> Option<SlotInfo>;
+    fn vibrate(&mut self, slot: u32, low: f64, high: f64) -> bool;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OutputError {
+    DriverMissing,
+    AccessDenied,
+    VersionMismatch,
+    Failed,
+}
+
+impl OutputError {
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::DriverMissing => {
+                "Le pilote ViGEmBus n’est pas installé. La sortie vers les jeux reste indisponible."
+            }
+            Self::AccessDenied => "Accès au pilote ViGEmBus refusé par Windows.",
+            Self::VersionMismatch => "La version installée de ViGEmBus n’est pas compatible.",
+            Self::Failed => "La manette virtuelle n’a pas pu être créée ou mise à jour.",
+        }
+    }
+}
+
+/// Manette virtuelle. `connect` crée la manette, l'abandon de l'objet doit la retirer.
+pub trait Output: Send {
+    /// Renvoie l'emplacement XInput attribué s'il est connu.
+    fn connect(&mut self) -> Result<Option<u32>, OutputError>;
+    fn send(&mut self, s: &PadState) -> Result<(), OutputError>;
+    fn disconnect(&mut self);
+}

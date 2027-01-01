@@ -191,7 +191,7 @@
   .steps span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line2); font: 12px var(--mono); }
   .steps .now { color: var(--text); font-weight: 600; }
   .steps .now span { border-color: var(--accent); color: var(--accent); }
-  .steps .done span { background: var(--ok); border-color: var(--ok); color: #04130d; }
+  .steps .done span { background: var(--ok); border-color: var(--ok); color: var(--on-ok); }
   .cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); gap: 32px; }
   .plot { height: min(62vh, 560px); }
   .big { font-size: 17px; }

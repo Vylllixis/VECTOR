@@ -114,9 +114,9 @@
         <li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--accent)" stroke-dasharray="4 3" stroke-width="1.5" /></svg>Limite d’entrée</li>
         <li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--out)" stroke-width="2" /></svg>Contour cible</li>
         {#if app.compare}<li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--text)" stroke-dasharray="2 4" stroke-width="1.5" /></svg>{app.chosenB ? 'Contour B' : 'Avant'}</li>{/if}
-        {#if app.map?.has.dead}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#fbbf2440" stroke="var(--warn)" /></svg>Zone morte : sortie nulle</li>{/if}
-        {#if app.map?.has.locked}<li><svg width="16" height="16"><path d="M6 1h4v5h5v4h-5v5H6v-5H1V6h5z" fill="#36d39933" stroke="var(--ok)" /></svg>Direction calée sur un axe</li>{/if}
-        {#if app.map?.has.saturated}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#fb718533" stroke="var(--err)" /></svg>Valeur plafonnée</li>{/if}
+        {#if app.map?.has.dead}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="var(--warn)" fill-opacity="0.25" stroke="var(--warn)" /></svg>Zone morte : sortie nulle</li>{/if}
+        {#if app.map?.has.locked}<li><svg width="16" height="16"><path d="M6 1h4v5h5v4h-5v5H6v-5H1V6h5z" fill="var(--ok)" fill-opacity="0.2" stroke="var(--ok)" /></svg>Direction calée sur un axe</li>{/if}
+        {#if app.map?.has.saturated}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="var(--err)" fill-opacity="0.2" stroke="var(--err)" /></svg>Valeur plafonnée</li>{/if}
       {/if}
     </ul>{/if}
   </div>
@@ -165,14 +165,14 @@
   }
   .legend li { display: flex; align-items: center; gap: 7px; }
   .badge { position: absolute; top: 12px; left: 14px; color: var(--text2); font-size: 13px; pointer-events: none; }
-  .inset { position: absolute; left: 12px; bottom: 12px; width: min(250px, 34%); aspect-ratio: 1; background: #090c11d9; border: 1px solid var(--line); border-radius: var(--r); }
+  .inset { position: absolute; left: 12px; bottom: 12px; width: min(250px, 34%); aspect-ratio: 1; background: color-mix(in srgb, var(--bg) 85%, transparent); border: 1px solid var(--line); border-radius: var(--r); }
   .which { position: absolute; right: 12px; top: 12px; }
   /* Largeur fixe : les repères voisins ne bougent pas quand l'état change. */
   .now { min-width: 178px; font-size: 13px; }
   .dead { color: var(--warn); }
   .locked { color: var(--ok); }
   .saturated { color: var(--err); }
-  .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text2); background: #090c11c0; }
+  .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text2); background: color-mix(in srgb, var(--bg) 75%, transparent); }
   .readout { border-top: 1px solid var(--line); padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; background: var(--bg2); min-height: 58px; }
   dl { display: flex; flex-wrap: wrap; gap: 4px 20px; flex: 1; }
   dt { font-size: 12px; color: var(--text2); }
@@ -185,7 +185,7 @@
   .chain .mono { font-size: 12.5px; white-space: pre; }
   @media (max-width: 999px) {
     .lab.panel { grid-template-columns: minmax(0, 1fr); }
-    aside { grid-row: 2 / 4; grid-column: 1; z-index: 2; justify-self: end; width: min(348px, 100%); box-shadow: -12px 0 30px #0009; }
+    aside { grid-row: 2 / 4; grid-column: 1; z-index: 2; justify-self: end; width: min(348px, 100%); box-shadow: -12px 0 30px var(--shade); }
     .plot, .readout { grid-column: 1; }
     .plot { grid-row: 2; }
     .readout { grid-row: 3; }

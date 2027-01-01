@@ -3,6 +3,7 @@ import { tick } from 'svelte';
 import { api } from './api';
 import { releasePad } from './padkeep';
 import { ResponseMap } from './response';
+import { look, wear } from './theme';
 import { stack } from './toasts';
 import type { Frame, Mode, Profile, Release, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, Toast, TrailPoint, TriggerConfig } from './types';
 
@@ -23,7 +24,7 @@ class AppState {
   side = $state<Side>('left');
   signal = $state<Signal>('tour');
   profiles = $state.raw<Profile[]>([]);
-  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [], pad3d: false, updates: true, hidePad: true });
+  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, theme: 'vector', accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [], pad3d: false, updates: true, hidePad: true, seenVersion: '' });
   /** Profil actif avec les modifications en cours. */
   draft = $state.raw<Profile>(null as unknown as Profile);
   defaults = $state.raw<{ stick: StickConfig; trigger: TriggerConfig }>(null as unknown as { stick: StickConfig; trigger: TriggerConfig });
@@ -50,6 +51,8 @@ class AppState {
   /** Emplacement choisi pour la lecture, −1 pour automatique. */
   slot = $state(-1);
   reducedMotion = $state(false);
+  /** Accent affiché, ajusté au thème. */
+  accent = $state('#54D6FF');
 
   /** Dernier état affichable, rafraîchi au plus 15 fois par seconde pour les textes. */
   view = $state.raw<Frame | null>(null);
@@ -126,8 +129,7 @@ class AppState {
       if (!p) throw new Error('Aucun profil disponible.');
       this.draft = b.draft?.id === p.id ? b.draft : p;
       this.accepted = this.draft;
-      const mq = matchMedia('(prefers-reduced-motion: reduce)');
-      mq.addEventListener('change', () => this.applyLook());
+      for (const q of ['(prefers-reduced-motion: reduce)', '(prefers-color-scheme: light)']) matchMedia(q).addEventListener('change', () => this.applyLook());
       this.applyLook();
       await this.refreshPreviews();
       await api.setSignal(this.signal, 1);
@@ -175,7 +177,9 @@ class AppState {
     this.reducedMotion = s.motion === 'reduced' || (s.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
     const root = document.documentElement;
     root.dataset.motion = this.reducedMotion ? 'reduced' : 'full';
-    root.style.setProperty('--accent', s.accent);
+    const worn = look(s.theme, s.accent, matchMedia('(prefers-color-scheme: light)').matches);
+    wear(worn);
+    this.accent = worn.accent;
   }
 
   toast(level: Toast['level'], text: string): void {
@@ -408,7 +412,7 @@ class AppState {
     const p = b.profiles.find((q) => q.id === b.settings.activeProfile) ?? b.profiles[0];
     if (p) await this.adopt(p);
   }
-  /** Un programme associé a changé le profil actif. */
+  /** Un programme associé ou Ctrl+Alt+F11 a changé le profil actif. */
   private async follow(): Promise<void> {
     const b = await this.run(() => api.boot());
     if (!b) return;
@@ -416,11 +420,14 @@ class AppState {
     if (this.dirty || this.typing) {
       const mine = this.draft.id;
       if (await this.run(() => api.activate(mine))) {
-        this.toast('warn', 'Le profil associé n’a pas été gardé : vous étiez en train de modifier un réglage.');
+        await this.saveSettings({ compareProfile: this.settings.compareProfile }); // l'échange a pu le changer
+        this.toast('warn', 'Le changement de profil n’a pas été gardé : vous étiez en train de modifier un réglage.');
         return this.push();
       }
     }
+    this.settings = { ...this.settings, compareProfile: b.settings.compareProfile };
     await this.take(b);
+    await this.refreshCompare();
   }
   /** Relit les paramètres modifiés côté Rust, à leur tour parmi les enregistrements. */
   syncSettings(): Promise<void> {

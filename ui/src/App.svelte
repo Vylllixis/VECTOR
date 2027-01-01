@@ -7,6 +7,7 @@
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { MODES, SIGNALS } from './lib/labels';
   import Modal from './lib/Modal.svelte';
+  import NewsDialog from './lib/NewsDialog.svelte';
   import OutputDialog from './lib/OutputDialog.svelte';
   import Segmented from './lib/Segmented.svelte';
   import UpdateDialog from './lib/UpdateDialog.svelte';
@@ -76,6 +77,7 @@
   });
   let toasts: HTMLElement;
   let updating = $state(false);
+  let news = $state(false);
   /** Fermé au clavier, un message passe la main au suivant, sinon au contenu. */
   const closeToast = (id: number, keyboard: boolean): void => {
     app.dismiss(id);
@@ -154,7 +156,8 @@
     <nav aria-label="Navigation principale">
       <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 1v6M13 19v6M1 13h6M19 13h6" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 13l5-5" stroke="var(--out)" stroke-width="2" /><circle cx="18" cy="8" r="2.500" fill="var(--text)" /></svg><b>VECTOR</b></div>
       <ul>{#each nav as n (n.id)}<li><button aria-current={app.page === n.id ? 'page' : undefined} aria-label={n.label} use:tip={small ? n.label : ''} onclick={(e) => (e.detail === 0 ? go(n.id) : (app.page = n.id))}><Icon name={n.icon} size={20} /><span>{n.label}</span></button></li>{/each}</ul>
-      {#if app.update}<button class="new" aria-label="Mettre à jour" use:tip={small ? `Mettre à jour vers VECTOR ${app.update.version}` : ''} onclick={() => (updating = true)}><Icon name="update" size={20} /><span>Mettre à jour</span></button>{/if}
+      {#if app.update}<button class="new" aria-label="Mettre à jour" use:tip={small ? `Mettre à jour vers VECTOR ${app.update.version}` : ''} onclick={() => (updating = true)}><Icon name="update" size={20} /><span>Mettre à jour</span></button>
+      {:else if app.settings.seenVersion !== app.version}<button class="new" aria-label="Nouveautés" use:tip={small ? `Nouveautés de VECTOR ${app.version}` : ''} onclick={() => (news = true)}><Icon name="info" size={20} /><span>Nouveautés</span></button>{/if}
       {#if !narrow}<button class="fold" aria-label={small ? 'Déplier la barre' : 'Replier la barre'} onclick={() => void app.saveSettings({ sidebarCollapsed: !app.settings.sidebarCollapsed })}><Icon name="menu" size={20} /><span>Replier</span></button>{/if}
     </nav>
 
@@ -182,6 +185,7 @@
   </div>
 {/if}
 
+{#if news}<NewsDialog onclose={() => (news = false)} />{/if}
 {#if updating}<UpdateDialog onclose={() => (updating = false)} />{/if}
 {#if output}<OutputDialog onclose={() => (output = false)} />{/if}
 {#if naming}<Modal title="Enregistrer sous un nouveau nom" onclose={() => (naming = false)}>
@@ -201,7 +205,7 @@
 </div>
 
 <style>
-  .fatal { padding: 60px; display: grid; gap: 12px; }
+  .fatal { min-height: 100%; align-content: start; background: var(--bg); padding: 60px; display: grid; gap: 12px; }
   .shell { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / 204px minmax(0, 1fr); }
   .shell.small { grid-template-columns: 60px minmax(0, 1fr); }
   nav { grid-row: 1 / 3; display: flex; flex-direction: column; background: var(--bg2); border-right: 1px solid var(--line); padding: 14px 10px; overflow: hidden auto; }
@@ -229,14 +233,14 @@
   .prof .select { min-height: 26px; padding: 0 4px; border-color: transparent; background: none; margin-left: -4px; font-weight: 600; width: 168px; }
   .prof .select:hover { border-color: var(--line2); }
   .o { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--text2); }
-  .stop { background: var(--err); border-color: var(--err); color: #22060b; font-weight: 600; }
-  .stop:hover:not(:disabled) { background: #ff93a5; border-color: #ff93a5; }
+  .stop { background: var(--err); border-color: var(--err); color: var(--on-err); font-weight: 600; }
+  .stop:hover:not(:disabled) { background: color-mix(in srgb, var(--err) 85%, var(--text)); }
   .dirty { gap: 6px; animation: d var(--t3) var(--ease); }
   @keyframes d { from { opacity: 0; transform: translateX(8px); } }
   main { min-height: 0; overflow: hidden; outline: none; }
   .toasts { position: fixed; left: 50%; translate: -50% 0; bottom: 92px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
   @media (max-height: 560px) { .toasts { bottom: 12px; max-height: calc(100vh - 24px); overflow: auto; } }
-  .toast { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 8px 24px #0008; font-size: 13.5px; white-space: pre-line; animation: tin var(--t3) var(--ease); }
+  .toast { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 8px 24px var(--shade); font-size: 13.5px; white-space: pre-line; animation: tin var(--t3) var(--ease); }
   .toast span { flex: 1; min-width: 0; max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
   .toast button { display: grid; padding: 2px; border: 0; background: none; color: var(--text2); cursor: pointer; }
   .toast > :global(svg) { flex: none; margin-top: 2px; }

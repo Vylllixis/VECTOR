@@ -33,11 +33,13 @@ export interface Profile {
 }
 export interface Rule { exe: string; profile: string }
 export interface Settings {
-  version: number; activeProfile: string; compareProfile: string | null; rateHz: number; accent: string;
+  version: number; activeProfile: string; compareProfile: string | null; rateHz: number; theme: string; accent: string;
   motion: 'system' | 'full' | 'reduced'; sidebarCollapsed: boolean; logging: boolean; autoProfiles: boolean; rules: Rule[]; pad3d: boolean; updates: boolean; hidePad: boolean;
+  /** Dernière version dont les nouveautés ont été vues. */
+  seenVersion: string;
 }
 /** Version plus récente, taille en octets. */
-export interface Release { version: string; size: number }
+export interface Release { version: string; size: number; notes: string }
 export interface Boot { version: string; settings: Settings; profiles: Profile[]; hotkey: boolean; defaultStick: StickConfig; defaultTrigger: TriggerConfig; draft: Profile | null }
 export interface Pad { left: Vec2; right: Vec2; lt: number; rt: number; buttons: number }
 export interface StickTrace { raw: Vec2; centered: Vec2; filtered: Vec2; rotated: Vec2; snapped: Vec2; magnitude: number; curved: number; shaped: Vec2; scaled: Vec2; output: Vec2; saturated: boolean }
@@ -57,7 +59,7 @@ export interface StickPreview { contours: { inner: Pt[]; limit: Pt[]; target: Pt
 /** Message bref au-dessus de la page. */
 export interface Toast { id: number; level: Notice['level']; text: string }
 export type ServiceState = 'absent' | 'stopped' | 'running' | 'unknown';
-export interface SystemInfo { slots: { slot: number; wireless: boolean; vibration: boolean }[]; devices: { vid: number; pid: number; name: string; xinput: boolean }[]; vigem: ServiceState; hidhide: ServiceState; hiding: 'off' | 'hidden' | 'unverified' | 'stuck'; hotkey: boolean }
+export interface SystemInfo { slots: { slot: number; wireless: boolean; vibration: boolean }[]; devices: { vid: number; pid: number; name: string; xinput: boolean }[]; vigem: ServiceState; hidhide: ServiceState; hiding: 'off' | 'hidden' | 'unverified' | 'stuck'; hotkey: boolean; swap: boolean }
 export type Signal = 'rotation' | 'diagonals' | 'ramp' | 'release' | 'noise' | 'drift' | 'extremes' | 'tour';
 export type CalibStep = 'rest' | 'rotation' | 'cardinals' | 'diagonals' | 'release';
 export interface CalibReport { center: Vec2; rest: Summary; sectors: number[]; dips: number[]; coverage: number; circularityError: number; cardinals: number[]; diagonals: number[]; releaseError: number; proposal: StickConfig; notes: string[] }

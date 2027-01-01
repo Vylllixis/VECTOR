@@ -38,6 +38,8 @@ Pas de manette sous la main ? Le mode **Simulation** permet de tout essayer.
 |---|---|
 | <img src="docs/images/accueil.png" alt="Accueil : la manette en 3D suit vos gestes."> | <img src="docs/images/courbes.png" alt="Éditeur de courbe à points libres."> |
 | La manette en 3D suit vos gestes | La courbe se dessine point par point |
+| <img src="docs/images/themes.png" alt="Choix du thème et de la couleur d'accent, en Nuit violette."> | <img src="docs/images/stick-lab-clair.png" alt="Le Stick Lab avec le thème Clair."> |
+| Six thèmes, et la couleur de votre choix | Le même Stick Lab, en clair |
 
 ## À savoir
 
@@ -48,7 +50,7 @@ Pas de manette sous la main ? Le mode **Simulation** permet de tout essayer.
 
 ## Aller plus loin
 
-[Installation](docs/installation.md) · [Prise en main](docs/prise-en-main.md) · [Profils](docs/profils.md) · [Sortie vers les jeux](docs/sortie.md) · [Dépannage](docs/depannage.md)
+[Installation](docs/installation.md) · [Prise en main](docs/prise-en-main.md) · [Profils](docs/profils.md) · [Apparence](docs/apparence.md) · [Sortie vers les jeux](docs/sortie.md) · [Dépannage](docs/depannage.md)
 
 Sous le capot : [Architecture](docs/architecture.md) · [Mathématiques](docs/mathematiques.md) · [Mesures](docs/mesures.md) · [Contribuer](CONTRIBUTING.md) · [Journal des versions](CHANGELOG.md)
 

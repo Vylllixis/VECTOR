@@ -2,6 +2,7 @@
 #![deny(clippy::undocumented_unsafe_blocks)]
 //! Application de bureau : relie l'interface au moteur. Aucune logique de calcul ici.
 mod commands;
+mod theme;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
@@ -58,7 +59,9 @@ pub struct App {
     pub closing: AtomicBool,
     pub update: Update,
     /// Fil d'arrière-plan, réveillé quand la copie de secours ne doit plus exister.
-    worker: OnceLock<Thread>,
+    worker: Arc<OnceLock<Thread>>,
+    /// Échange de profils demandé par Ctrl+Alt+F11, fait par ce fil : celui des messages n'attend jamais le disque.
+    swap: Arc<AtomicBool>,
 }
 impl App {
     pub fn store(&self) -> MutexGuard<'_, Store> {
@@ -149,12 +152,33 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 /// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
 const STUCK: &str = "Votre manette est encore cachée aux jeux : HidHide est occupé. Fermez « HidHide Configuration Client » : VECTOR la rendra aussitôt.";
 
+/// Ctrl+Alt+F11 : le profil B devient actif et l'actif devient B. En jeu, seule la vibration confirme.
+fn swap_profiles(handle: &tauri::AppHandle, app: &App) {
+    match commands::swap_if_clean(app) {
+        Ok(name) => {
+            // Une manette sans vibration n'empêche rien.
+            let _ = app.engine.vibrate(0.5, 0.5, 150);
+            app.engine.notify(
+                "info",
+                format!("Profil actif : « {name} ». Ctrl+Alt+F11 pour revenir au précédent."),
+            );
+            let _ = handle.emit("profile-changed", ());
+        }
+        Err(e) => app
+            .engine
+            .notify("warn", format!("Ctrl+Alt+F11 : profil inchangé. {e}")),
+    }
+}
+
 fn background(handle: &tauri::AppHandle, last: &mut Option<(String, String)>, seen: &mut u64) {
     let app = handle.state::<Arc<App>>();
     let _ = app.worker.set(std::thread::current());
     let mut stuck = false;
     loop {
         std::thread::park_timeout(Duration::from_secs(2));
+        if app.swap.swap(false, Ordering::Acquire) {
+            swap_profiles(handle, &app);
+        }
         app.flush_draft();
         // HidHide était occupé à l'arrêt de la sortie : la manette est rendue dès que possible.
         let given = app.hiding.repair();
@@ -256,6 +280,7 @@ fn main() {
         Box::new(ThisPc { trial }),
     ));
     hiding.repair();
+    let look = store.settings.theme.clone();
     let output = Masked {
         inner: Vigem::default(),
         hiding: hiding.clone(),
@@ -273,7 +298,15 @@ fn main() {
     if let Err(e) = engine.on_output(store.output_marker()) {
         engine.notify("error", e);
     }
-    let messages = MessageThread::start(engine.emergency_handle());
+    let worker = Arc::new(OnceLock::<Thread>::new());
+    let swap = Arc::new(AtomicBool::new(false));
+    let (w, s) = (worker.clone(), swap.clone());
+    let messages = MessageThread::start(engine.emergency_handle(), move || {
+        s.store(true, Ordering::Release);
+        if let Some(t) = w.get() {
+            t.unpark();
+        }
+    });
     store.log("démarrage");
     // VECTOR est relancé par l'installateur, qui occupe encore son fichier un instant.
     let old = dir.join("maj");
@@ -311,7 +344,8 @@ fn main() {
             running: AtomicBool::new(false),
             cancelled: AtomicBool::new(false),
         },
-        worker: OnceLock::new(),
+        worker,
+        swap,
     });
     let shared = app.clone();
     let (owner, late) = (app.clone(), app.clone());
@@ -323,6 +357,12 @@ fn main() {
             // WebView2 continue de dessiner une fenêtre réduite : l'interface doit être prévenue.
             tauri::WindowEvent::Resized(_) => {
                 let _ = w.emit("minimized", w.is_minimized().unwrap_or(false));
+            }
+            tauri::WindowEvent::ThemeChanged(_) => {
+                let look = w.state::<Arc<App>>().store().settings.theme.clone();
+                if let Some(w) = w.get_webview_window(w.label()) {
+                    theme::ground(&w, &look);
+                }
             }
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 let app = w.state::<Arc<App>>();
@@ -352,8 +392,8 @@ fn main() {
                 // Petit écran ou forte mise à l'échelle : la barre de titre doit rester accessible.
                 .prevent_overflow()
                 .center()
-                .theme(Some(tauri::Theme::Dark))
-                .background_color(tauri::window::Color(9, 12, 17, 255))
+                .theme(theme::of(&look, false).0)
+                .background_color(theme::of(&look, false).1)
                 .data_directory(dir.join("webview"))
                 .additional_browser_args(BROWSER_ARGS)
                 // Ctrl + molette, Ctrl + « + », « − » et 0 : indispensable pour une vue basse.
@@ -362,8 +402,10 @@ fn main() {
                     u.host_str().is_some_and(|h| h == "tauri.localhost") || u.scheme() == "tauri"
                 })
                 .build();
-            if let Err(e) = window {
-                no_window(&owner, trial, &e);
+            match window {
+                Ok(w) if look == "system" => theme::apply(&w, &look),
+                Ok(_) => {}
+                Err(e) => no_window(&owner, trial, &e),
             }
             let h = t.handle().clone();
             let thread = std::thread::Builder::new()

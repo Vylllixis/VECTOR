@@ -49,6 +49,20 @@ try {
   await a.shot(join(out, 'courbes.png'));
   await page('Profils');
   await a.shot(join(out, 'profils.png'));
+  const theme = async (id) => {
+    await page('Paramètres');
+    await a.ev(`const i=document.querySelector('input[name=theme][value=${id}]');i.click();i.closest('.section').scrollIntoView()`);
+    await a.until(id, `return document.documentElement.dataset.theme==='${id}'`);
+    await a.ev('document.activeElement?.blur()');
+    await sleep(500);
+  };
+  await theme('violet');
+  await a.shot(join(out, 'themes.png'));
+  await theme('light');
+  await page('Stick Lab');
+  await sleep(1500);
+  await stick('x>0.75&&y>0.4');
+  await a.shot(join(out, 'stick-lab-clair.png'));
 } finally {
   await a.close();
   await a.clean();

@@ -16,6 +16,8 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
   reçoit la version choisie. Quitter le Stick Lab rend la main à vos réglages.
 - **Comparer** superpose la forme et la courbe de chaque stick qui diffère, puis liste les réglages qui diffèrent du profil actif.
 - **Essayer en B** ajoute au Stick Lab un bouton marqué **A** ou **B** pour passer d'un profil à l'autre en direct.
+- **`Ctrl+Alt+F11`** échange ensuite les deux sans quitter le jeu : B devient actif, et l'actif devient B. Une courte vibration le confirme.
+  Rien ne change si des réglages ne sont pas enregistrés.
 
 ## Revenir en arrière
 

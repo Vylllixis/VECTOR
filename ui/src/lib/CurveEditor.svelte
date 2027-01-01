@@ -115,7 +115,7 @@
 
 <style>
   svg { display: block; width: 100%; height: 100%; touch-action: none; }
-  .grid { stroke: #1b2430; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .grid { stroke: var(--grid); stroke-width: 1; vector-effect: non-scaling-stroke; }
   .ref { stroke: var(--line2); stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
   .cmp { fill: none; stroke: var(--text); stroke-dasharray: 2 5; vector-effect: non-scaling-stroke; }
   .curve { fill: none; stroke: var(--out); stroke-width: 2.25; vector-effect: non-scaling-stroke; }

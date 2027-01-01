@@ -12,6 +12,10 @@ use vector_core::Profile;
 
 pub const HISTORY: usize = 20;
 pub const MAX_PROFILES: usize = 200;
+/// Le premier est celui de départ ; « system » suit Windows.
+pub const THEMES: [&str; 7] = [
+    "vector", "black", "graphite", "violet", "light", "sand", "system",
+];
 
 // Fichiers de profil en cause au démarrage, par ce qu'il y a à en faire.
 const LATER: &str = "Bloqués, à retrouver en relançant VECTOR";
@@ -28,6 +32,8 @@ pub struct Settings {
     pub active_profile: String,
     pub compare_profile: Option<String>,
     pub rate_hz: u32,
+    /// Un des `THEMES`. Les couleurs sont dans `ui/src/lib/themes.json`.
+    pub theme: String,
     pub accent: String,
     /// "system", "full" ou "reduced".
     pub motion: String,
@@ -42,6 +48,9 @@ pub struct Settings {
     pub hide_pad: bool,
     /// Demander à GitHub, au démarrage, s'il existe une version plus récente.
     pub updates: bool,
+    /// Dernière version dont les nouveautés ont été vues. Vide dans un fichier écrit avant la 0.10 : VECTOR vient d'être mis à jour.
+    #[serde(default)]
+    pub seen_version: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +67,7 @@ impl Default for Settings {
             active_profile: NATIVE_ID.into(),
             compare_profile: None,
             rate_hz: 1000,
+            theme: THEMES[0].into(),
             accent: "#54D6FF".into(),
             motion: "system".into(),
             sidebar_collapsed: false,
@@ -67,6 +77,7 @@ impl Default for Settings {
             pad_3d: false,
             hide_pad: true,
             updates: true,
+            seen_version: env!("CARGO_PKG_VERSION").into(),
         }
     }
 }
@@ -78,6 +89,12 @@ impl Settings {
             && self.accent[1..].bytes().all(|b| b.is_ascii_hexdigit());
         if !hex {
             return Err("Couleur d’accent invalide.".into());
+        }
+        if self.seen_version.len() > 20 {
+            return Err("Version vue invalide.".into());
+        }
+        if !THEMES.contains(&self.theme.as_str()) {
+            return Err("Thème inconnu.".into());
         }
         if !crate::engine::RATES.contains(&self.rate_hz) {
             return Err("Fréquence de lecture non prise en charge.".into());
@@ -207,6 +224,9 @@ fn read_settings(text: &str) -> Option<(Settings, Vec<&'static str>)> {
     }
     let mut good = serde_json::to_value(Settings::default()).ok()?;
     let mut bad = Vec::new();
+    if v.get("seenVersion").is_none() {
+        good["seenVersion"] = "".into();
+    }
     for (key, val) in v.as_object()? {
         if good.get(key).is_none() {
             continue;
@@ -236,6 +256,7 @@ fn read_settings(text: &str) -> Option<(Settings, Vec<&'static str>)> {
                 "activeProfile" => "profil actif",
                 "compareProfile" => "profil B",
                 "rateHz" => "fréquence de lecture",
+                "theme" => "thème",
                 "accent" => "couleur",
                 "motion" => "animations",
                 "rules" => "règles d’activation",
@@ -662,6 +683,22 @@ impl Store {
         let mut s = self.settings.clone();
         s.active_profile = id.into();
         self.save_settings(s).inspect_err(|_| self.wanted = before)
+    }
+
+    /// Le profil B devient actif et l'actif devient B, en une seule écriture : jamais l'un sans l'autre.
+    pub fn swap(&mut self) -> Result<Profile, String> {
+        const NONE: &str = "Choisissez d’abord un profil B : page Profils, « Essayer en B ».";
+        let now = self.settings.active_profile.clone();
+        let b = self.settings.compare_profile.as_ref();
+        let b = b.filter(|b| **b != now).and_then(|b| self.get(b));
+        let b = b.cloned().ok_or(NONE)?;
+        let before = self.wanted.take();
+        let mut s = self.settings.clone();
+        s.active_profile.clone_from(&b.id);
+        s.compare_profile = Some(now);
+        self.save_settings(s)
+            .inspect_err(|_| self.wanted = before)?;
+        Ok(b)
     }
 
     pub fn save(&mut self, mut p: Profile) -> Result<Profile, String> {

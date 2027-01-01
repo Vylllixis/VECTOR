@@ -11,7 +11,7 @@
   let down = { x: 0, y: 0 };
   const cams: { id: Camera; label: string }[] = [{ id: 'front', label: 'Face' }, { id: 'top', label: 'Tranche' }, { id: 'back', label: 'Dos' }];
 
-  $effect(() => pad?.setAccent(app.settings.accent));
+  $effect(() => pad?.setAccent(app.accent));
 
   onMount(() => {
     let off = (): void => {};

@@ -7,7 +7,7 @@ const [version, sum] = process.argv.slice(2);
 const log = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'CHANGELOG.md'), 'utf8').replace(/\r/g, '');
 const start = log.indexOf(`## [${version}]`);
 if (start < 0) throw new Error(`CHANGELOG.md n'a pas de section ${version}`);
-const body = log.slice(log.indexOf('\n', start) + 1).split(/\n(?=## \[|\[[^\]]+\]: )/)[0].trim();
+const body = log.slice(log.indexOf('\n', start) + 1).split(/\n(?=## \[|\[[^\]]+\]: )/)[0].trim().replace(/\n  (?=\S)/g, ' '); // GitHub garderait les retours à la ligne
 if (!body) throw new Error(`La section ${version} est vide`);
 console.log(`${body}
 

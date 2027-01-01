@@ -6,7 +6,7 @@
 
 ## À savoir avant
 
-- **Ne l'utilisez pas en ligne.** Aucune position officielle d'Epic ou de Psyonix sur les manettes virtuelles n'a été trouvée.
+- **Ne l'utilisez pas en ligne.** Aucune position officielle d'Epic ou de Psyonix, éditeurs de Rocket League, sur les manettes virtuelles n'a été trouvée.
   Limitez-vous à `vector-verify` et à l'entraînement hors ligne, sans anti-triche.
 - **Il faut un pilote, ViGEmBus**, que VECTOR n'installe jamais. Il est signé et répandu, mais archivé depuis novembre 2023 : une
   faille future ne serait pas corrigée. Il s'installe avec les droits administrateur.
@@ -22,15 +22,23 @@ Sans pilote, les réglages de Synapse et du jeu restent la voie la plus simple.
    ailleurs. Le domaine `vigem.org` n'appartient plus à l'auteur.
 3. Clic droit, Propriétés, Signatures numériques : le signataire doit être Nefarius Software Solutions.
 4. Installer, redémarrer si demandé.
-5. Dans VECTOR, **Diagnostic** doit indiquer ViGEmBus « Présent ».
+5. Dans VECTOR, **Diagnostic** doit indiquer ViGEmBus « Actif ».
 
 ## 2. Premier essai, sans jeu
 
-1. `vector-verify liste` : noter l'emplacement de la manette.
+`vector-verify` est un petit outil installé avec VECTOR : il lit les manettes comme le ferait un jeu. Ouvrez **Terminal** et placez-vous
+dans son dossier :
+
+```powershell
+cd $env:LOCALAPPDATA\Programs\VECTOR
+```
+
+1. `.\vector-verify liste` : noter le numéro de la manette. L'outil compte à partir de 0, VECTOR à partir de 1.
 2. Dans VECTOR : **Prévisualisation**, profil `Rocket League Square`, puis « Sortie inactive » et activer.
-3. `vector-verify liste` : un second emplacement est apparu.
-4. `vector-verify comparer --entree 0 --sortie 1 --duree 20`, en tenant plusieurs directions.
-5. `Ctrl+Alt+F12`, puis `vector-verify liste` : l'état initial est revenu.
+3. `.\vector-verify liste` : un second emplacement est apparu.
+4. `.\vector-verify comparer --entree 0 --sortie 1 --duree 20`, en tenant plusieurs directions. Remplacez 0 et 1 par les numéros
+   relevés aux étapes 1 et 3.
+5. `Ctrl+Alt+F12`, puis `.\vector-verify liste` : l'état initial est revenu.
 
 ## 3. Masquer la manette aux jeux
 
@@ -65,6 +73,6 @@ Après un arrêt anormal en sortie active, VECTOR redémarre en lecture seule et
 Windows attribue un emplacement à chaque manette. Si VECTOR ne sait pas lequel est le sien, il pourrait relire sa propre sortie
 comme si c'était votre geste : il préfère ne pas démarrer. Le cas a été vu sur un PC avec ViGEmBus 1.22.0 et sans HidHide.
 
-Depuis la 0.3.0, VECTOR attend jusqu'à 5 secondes, redemande l'emplacement au pilote et, en dernier recours, envoie deux positions
-minuscules du stick (moins de 1 %) pour reconnaître sa manette. Ces cas passent en simulation, mais l'effet sur le PC concerné n'est
-pas vérifié sur matériel réel. Le diagnostic exporté détaille désormais chaque essai. Un [signalement](https://github.com/Vylllixis/VECTOR/issues/new/choose) avec votre `diagnostic.json` aide à le comprendre.
+La 0.3.0 cherche plus longtemps et de plusieurs façons. C'est vérifié en simulation, **pas encore sur le PC concerné**. Si le message
+revient, réessayez une fois, puis **Diagnostic**, **Exporter**, et joignez `diagnostic.json` à un
+[signalement](https://github.com/Vylllixis/VECTOR/issues/new/choose).

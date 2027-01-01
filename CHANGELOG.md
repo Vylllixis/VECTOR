@@ -4,24 +4,25 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.3.0] - 2027-01-01
+
+Première version avec installateur.
+
 ### Ajouté
 - Installateur Windows : un seul fichier à ouvrir, sans droits administrateur, avec raccourcis et désinstallation.
-- Liens vers l'aide, la page officielle du pilote et les dossiers de VECTOR, ouverts par Windows à votre demande.
-- Si VECTOR ne peut pas démarrer, un message explique pourquoi au lieu de ne rien afficher.
+- Liens vers l'aide, la page officielle du pilote et les dossiers de VECTOR. Un message explique un démarrage impossible.
 
 ### Modifié
-- Profils, historique et réglages vont toujours dans `%LOCALAPPDATA%\VECTOR`. Un ancien dossier `data`, placé à côté
-  de l'exécutable, est copié au premier lancement ; l'original n'est pas touché.
-- Sortie vers les jeux : VECTOR cherche plus longtemps l'emplacement de la manette virtuelle et le reconnaît de trois façons. Le
-  diagnostic exporté détaille l'essai. Vérifié en simulation, pas encore sur le PC où le problème a été vu.
+- Profils et réglages vont toujours dans `%LOCALAPPDATA%\VECTOR`. Un ancien dossier `data`, placé à côté de l'exécutable, est
+  copié au premier lancement ; l'original n'est pas touché.
+- Sortie vers les jeux : l'emplacement de la manette virtuelle est cherché plus longtemps et vérifié. Le diagnostic exporté
+  détaille l'essai. Vérifié en simulation, pas encore sur le PC où le problème a été vu.
 - La manette 3D porte des marquages propres à VECTOR, sans logo de fabricant.
 
 ### Corrigé
-- Un fichier de réglages ou de profil tenu un instant par un antivirus était cru absent, puis pouvait être remplacé par les
-  valeurs par défaut. VECTOR le relit, et ne démarre pas plutôt que d'écraser des réglages bloqués.
-- Stick Lab : les zones colorées ont des bords nets au lieu de marches d'escalier.
-- La comparaison de profils affichait des identifiants internes en anglais.
-- Relancer VECTOR pouvait afficher un dossier de l'Explorateur nommé « VECTOR » au lieu de l'application.
+- Des réglages ou un profil bloqués un instant par un autre programme ne sont plus remplacés par les valeurs par défaut.
+- Stick Lab : bords nets autour des zones. Comparaison de profils entièrement en français.
+- Relancer VECTOR pouvait afficher un dossier nommé « VECTOR » au lieu de l'application.
 
 ## [0.2.0] - 2026-12-29
 
@@ -38,4 +39,5 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/commits/develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.3.0...develop
+[0.3.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.3.0

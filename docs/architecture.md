@@ -1,7 +1,7 @@
 # Architecture
 
 VECTOR lit la manette mille fois par seconde, transforme chaque lecture, l'affiche et, si vous l'avez demandé, la transmet.
-L'affichage ne peut jamais ralentir ce trajet.
+La lecture tourne dans son propre fil, prioritaire : elle est conçue pour ne pas attendre l'affichage.
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,7 @@ Chaque stick traverse les mêmes étapes, dans cet ordre : centrage, filtre, rot
 sensibilité, limites. Le détail et les formules sont dans [Mathématiques](mathematiques.md).
 
 Deux garanties sont testées : le profil Native rend **exactement** l'entrée, et le fond du Stick Lab est calculé par le même code
-que la sortie. L'aperçu ne peut donc pas mentir.
+que la sortie, pour une position tenue. Bruit, lissage et dérive, qui dépendent du temps, n'y figurent pas.
 
 ## Les morceaux
 
@@ -55,8 +55,8 @@ tout dans des tampons bornés ; seul l'affichage est allégé.
 
 | Risque | Réponse |
 |---|---|
-| Relire sa propre sortie | L'emplacement virtuel est exclu de la lecture ; s'il est inconnu, la sortie ne démarre pas |
 | Bouton resté enfoncé | Neutre envoyé à la perte de la manette, au changement d'emplacement ou de mode, à l'arrêt |
+| Relire sa propre sortie | L'emplacement virtuel est exclu de la lecture. L'activation exige l'accord du pilote et de Windows sur l'emplacement ; sinon VECTOR envoie deux positions minuscules du stick, moins de 1 %, et les relit. Sans certitude après 5 s, la sortie ne démarre pas |
 | Mauvaise manette reprise | Après une perte, les emplacements déjà occupés ne sont pas repris d'office |
 | Erreur d'envoi ou erreur interne | Manette virtuelle retirée, retour en lecture seule, message |
 | Activation trop lente | Après 10 s, l'échec est annoncé et la sortie ne démarre plus |
@@ -66,7 +66,7 @@ tout dans des tampons bornés ; seul l'affichage est allégé.
 
 ## Données
 
-JSON versionné, 256 Kio au plus, champs inconnus refusés. Chaque écriture passe par un fichier temporaire puis un remplacement :
+JSON versionné, 256 Kio au plus pour un profil, dont les champs inconnus sont refusés. Chaque écriture passe par un fichier temporaire puis un remplacement :
 une coupure laisse l'ancien ou le nouveau, jamais un mélange. Un fichier illisible est mis de côté, jamais supprimé.
 
 ## Vie privée

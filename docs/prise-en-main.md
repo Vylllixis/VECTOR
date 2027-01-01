@@ -27,7 +27,7 @@ Passez en **Prévisualisation** et ouvrez **Stick Lab**. Le cercle bleu est votr
 | Plus de finesse près du centre | **Courbes**, type progressive ou points libres |
 | Des diagonales qui vont plus loin | **Forme de sortie**, cercle-carré ou carré |
 | Aller parfaitement droit | **Aimant d'angle** : près d'un axe, le stick se cale dessus |
-| Ignorer aussi les petits écarts en butée | **Zones mortes**, mode axial |
+| Garder l'autre axe à zéro, même stick poussé à fond | **Zones mortes**, mode axial |
 
 Le fond du graphique montre l'effet réel du réglage : il est calculé par le même moteur que la sortie.
 

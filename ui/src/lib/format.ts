@@ -15,6 +15,8 @@ export const parse = (s: string): number | null => {
   const v = Number(t);
   return t !== '' && Number.isFinite(v) ? v : null;
 };
+/** Lissage du moteur entre deux points d'une forme libre. */
+export const smooth = (t: number): number => t * t * (3 - 2 * t);
 export const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 export const roundTo = (v: number, step: number): number => Number((Math.round(v / step) * step).toFixed(6));
 export const date = (ms: number): string => (ms ? new Date(ms).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'medium' }) : 'jamais modifié');

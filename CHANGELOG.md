@@ -14,6 +14,9 @@ Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie mane
 - Calibration : elle ne se dit plus appliquée quand un autre réglage la bloque.
 - Stick Lab : pendant un refus, le fond montre ce qui agit vraiment.
 - Un profil créé ou renommé avec un nom déjà pris reçoit un numéro, et VECTOR le dit.
+- Le contour de sortie dessiné est exactement celui atteint, même avec une courbe qui s'arrête avant 100 % ou une anti-zone morte par axe.
+- Changer le nombre de points d'une forme libre suit le même lissage que le moteur.
+- Un geste sans effet n'efface plus « Rétablir ». Dans les tableaux de points, une valeur trop grande est ramenée à la limite.
 - Messages d'erreur qui disent quoi changer, et limites « gauche » et « droite » bien nommées dans les comparaisons.
 
 ## [0.8.1] - 2027-01-01

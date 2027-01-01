@@ -27,7 +27,7 @@
   });
   const marker = () => {
     const f = live.frame;
-    if (!f?.connected) return null;
+    if (!f?.connected || f.mode === 'analysis') return null;
     const m = Math.max(0, Math.min(1, (f.raw[which] - c.inner) / Math.max(1e-6, 1 - c.outer - c.inner)));
     return { x: m, y: samples[Math.round(m * 200)]?.[1] ?? m };
   };

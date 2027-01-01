@@ -1,17 +1,17 @@
 <script lang="ts">
   import type CurveEditor from './CurveEditor.svelte';
+  import Cell from './Cell.svelte';
   import Field from './Field.svelte';
-  import { num, parse } from './format';
+  import { clamp, roundTo } from './format';
   import Icon from './Icon.svelte';
   import { CURVES } from './labels';
   import type { Curve, CurveKind } from './types';
 
   let { curve, editor, onedit }: { curve: Curve; editor: CurveEditor | undefined; onedit: (key: string, f: (c: Curve) => void) => void } = $props();
   let preset = $derived(!['linear', 'points', 'bezier'].includes(curve.kind));
-  const coord = (i: number, axis: 'x' | 'y', s: string): void => {
-    const v = parse(s);
+  const coord = (i: number, axis: 'x' | 'y', v: number): void => {
     const p = curve.points[i];
-    if (v !== null && p) editor?.move(i, axis === 'x' ? v : p.x, axis === 'y' ? v : p.y);
+    if (p) editor?.move(i, axis === 'x' ? v : p.x, axis === 'y' ? v : p.y);
   };
   /** Ajoute un point au milieu du plus grand intervalle. */
   const addMid = (): void => {
@@ -33,7 +33,7 @@
 {:else if curve.kind === 'bezier'}
   <p class="dim small">Déplacez les deux poignées, à la souris ou aux flèches.</p>
   <table><tbody>{#each [0, 1] as i (i)}<tr><td>Poignée {i + 1}</td>
-    {#each [0, 1] as a (a)}<td><input class="input mono" aria-label="Poignée {i + 1}, {a ? 'y' : 'x'}" value={num(curve.bezier[i * 2 + a] ?? 0)} onchange={(e) => { const v = parse(e.currentTarget.value); if (v !== null && v >= 0 && v <= 1) onedit(`bz${i}${a}`, (c) => (c.bezier[i * 2 + a] = v)); e.currentTarget.value = num(curve.bezier[i * 2 + a] ?? 0); }} /></td>{/each}</tr>{/each}</tbody></table>
+    {#each [0, 1] as a (a)}<td><Cell label="Poignée {i + 1}, {a ? 'y' : 'x'}" value={curve.bezier[i * 2 + a] ?? 0} onset={(v) => onedit(`bz${i}${a}`, (c) => (c.bezier[i * 2 + a] = roundTo(clamp(v, 0, 1), 0.001)))} /></td>{/each}</tr>{/each}</tbody></table>
 {:else if curve.kind === 'points'}
   <p class="dim small">Double-clic pour ajouter ou supprimer un point. Flèches pour déplacer, Suppr pour effacer.</p>
   <table>
@@ -41,8 +41,8 @@
     <tbody>{#each curve.points as p, i (i)}
       {@const end = i === 0 || i === curve.points.length - 1}
       <tr><td>{i + 1}</td>
-        <td><input class="input mono" aria-label="Point {i + 1}, entrée" disabled={end} value={num(p.x)} onchange={(e) => { coord(i, 'x', e.currentTarget.value); e.currentTarget.value = num(curve.points[i]?.x ?? 0); }} /></td>
-        <td><input class="input mono" aria-label="Point {i + 1}, sortie" value={num(p.y)} onchange={(e) => { coord(i, 'y', e.currentTarget.value); e.currentTarget.value = num(curve.points[i]?.y ?? 0); }} /></td>
+        <td><Cell label="Point {i + 1}, entrée" disabled={end} value={p.x} onset={(v) => coord(i, 'x', v)} /></td>
+        <td><Cell label="Point {i + 1}, sortie" value={p.y} onset={(v) => coord(i, 'y', v)} /></td>
         <td>{#if !end}<button class="btn ghost icon" aria-label="Supprimer le point {i + 1}" onclick={() => editor?.remove(i)}><Icon name="trash" size={16} /></button>{/if}</td></tr>
     {/each}</tbody>
   </table>
@@ -52,6 +52,5 @@
 
 <style>
   .pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .input { width: 74px; }
   td { padding: 4px 8px 4px 0; vertical-align: middle; }
 </style>

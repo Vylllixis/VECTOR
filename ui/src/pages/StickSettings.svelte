@@ -120,13 +120,14 @@
   <Field label="Centre X" value={c.center.x} def={0} min={-0.3} max={0.3} tech="Position de repos mesurée. Elle est soustraite, puis chaque demi-axe est étiré pour que la butée reste à 1. La page Calibration propose cette valeur." onchange={(v) => app.editStick('cx', (s) => (s.center.x = v))} />
   <Field label="Centre Y" value={c.center.y} def={0} min={-0.3} max={0.3} onchange={(v) => app.editStick('cy', (s) => (s.center.y = v))} />
   <Toggle label="Compensation de drift" checked={c.drift.enabled} hint="Suit lentement le centre au repos." tech="Près du centre, l’estimation se rapproche de la position lue avec une constante de temps de 2 s, limitée à ±10 %. Aucune latence. Risque : un petit appui maintenu plusieurs secondes finit par être pris pour du drift, puis donne une légère sortie opposée au relâchement." onchange={(v) => app.editStick('dr', (s) => (s.drift.enabled = v))} />
-  {#if c.drift.enabled}<Field label="Fenêtre de drift" value={c.drift.window} def={d.drift.window} min={0} max={0.2} onchange={(v) => app.editStick('dw', (s) => (s.drift.window = v))} />{/if}
+  {#if c.drift.enabled}<Field label="Fenêtre de drift" value={c.drift.window} def={d.drift.window} min={0.005} max={0.2} onchange={(v) => app.editStick('dw', (s) => (s.drift.window = v))} />{/if}
   <Field label="Filtre de bruit" value={c.noise} def={0} min={0} max={0.05} hint="Désactivé par défaut." tech="Ignore les variations plus petites que ce seuil. Aucune latence, mais la résolution fine diminue d’autant et la sortie avance par petits pas." onchange={(v) => app.editStick('no', (s) => (s.noise = v))} />
   <Field label="Lissage" value={c.smoothingMs} def={0} min={0} max={50} step={0.1} unit="ms" hint="Désactivé par défaut. Ajoute un retard." tech="Filtre passe-bas du premier ordre : 63 % d’un changement est transmis après cette durée. Un mouvement continu est retardé d’autant. À éviter pour un jeu rapide." onchange={(v) => app.editStick('sm', (s) => (s.smoothingMs = v))} />
 </Section>
 
 <Section title="Limite d’entrée" summary={shapeLabel(c.limit)}>
   <p class="dim small">Contour physique considéré comme 100 % de course. Le cercle convient à un stick dont la butée est ronde.</p>
+  {#if c.output.kind === 'native'}<p class="note"><Icon name="info" /><span>Avec la forme de sortie Native, la course n’est pas étirée jusqu’à 100 % : ce contour change peu la sortie. Pour un stick qui n’atteint plus le bord, réglez la zone morte extérieure ou choisissez une autre forme de sortie.</span></p>{/if}
   <ShapeEditor label="Contour d’entrée" shape={c.limit} def={d.limit} only={['circle', 'native', 'square', 'roundedSquare', 'octagon', 'superellipse', 'hybrid', 'free']} onedit={(k, f) => app.editStick(`limit.${k}`, (s) => f(s.limit))} />
 </Section>
 

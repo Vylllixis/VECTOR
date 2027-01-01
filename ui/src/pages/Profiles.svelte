@@ -25,6 +25,10 @@
   const now = (p: Profile): Profile => (p.id === app.settings.activeProfile ? app.draft : p);
   let exe = $state('');
   let target = $state('native');
+  /** Le profil choisi pour une règle a pu être supprimé entre-temps. */
+  $effect(() => {
+    if (!app.profiles.some((p) => p.id === target)) target = 'native';
+  });
   let file: HTMLInputElement;
   const open = async (kind: NonNullable<typeof dialog>['kind'], p: Profile): Promise<void> => {
     name = kind === 'new' ? `${[...p.name].slice(0, 52).join('')} (copie)` : p.name;

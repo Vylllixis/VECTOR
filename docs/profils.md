@@ -11,12 +11,15 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 
 ## Comparer
 
-- **Comparer** affiche les réglages qui diffèrent du profil actif.
+- **Avant / après**, dans le Stick Lab, apparaît dès qu'un réglage change, sauf si un profil B est choisi : il fait réécouter
+  la version enregistrée. Quitter le Stick Lab rend la main à vos réglages.
+- **Comparer** superpose la forme et la courbe de chaque stick qui diffère, puis liste les réglages qui diffèrent du profil actif.
 - **Essayer en B** ajoute un bouton dans le Stick Lab pour passer d'un profil à l'autre en direct.
 
 ## Revenir en arrière
 
-**Historique** garde les vingt dernières versions enregistrées de chaque profil. Restaurer une version n'efface pas la plus récente.
+**Historique** garde les vingt dernières versions enregistrées de chaque profil. **Différences** montre ce que
+chacune changerait. Restaurer une version n'efface pas la plus récente.
 Un profil fourni peut toujours revenir à son état d'origine.
 
 Un réglage non enregistré n'est pas perdu si VECTOR ou Windows s'arrête brutalement : VECTOR le propose au lancement suivant.
@@ -25,6 +28,11 @@ Un réglage non enregistré n'est pas perdu si VECTOR ou Windows s'arrête bruta
 
 **Exporter** crée un fichier `.vector.json` dans `%LOCALAPPDATA%\VECTOR\exports`. Votre ami utilise le bouton d'import de la
 page Profils. Un fichier invalide est refusé, et un profil existant n'est jamais remplacé.
+
+- Seule la version **enregistrée** part dans le fichier. VECTOR le dit si des réglages sont encore en cours.
+- **Nom et note** permet d'expliquer un réglage : la note part avec le fichier.
+- Un profil calibré contient le centre corrigé de la manette de son auteur. À l'import, VECTOR propose de le remettre à zéro.
+  Ses zones mortes sont gardées : vérifiez-les, ou faites votre propre **Calibration**.
 
 ## Changer de profil selon le jeu
 

@@ -3,20 +3,33 @@
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
   import { diff } from '../lib/diff';
-  import { date } from '../lib/format';
+  import Ext from '../lib/Ext.svelte';
+  import { date, pct } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
+  import Shapes from '../lib/Shapes.svelte';
   import Toggle from '../lib/Toggle.svelte';
   import type { Profile, Rule } from '../lib/types';
 
-  let dialog = $state<{ kind: 'new' | 'rename' | 'delete' | 'history' | 'compare'; p: Profile } | null>(null);
+  let dialog = $state<{ kind: 'new' | 'rename' | 'delete' | 'history' | 'compare' | 'center'; p: Profile } | null>(null);
   let name = $state('');
+  let note = $state('');
   let revs = $state.raw<{ rev: string; savedAt: number }[]>([]);
+  /** Version de l'historique dont les différences sont affichées. */
+  let seen = $state.raw<{ rev: string; p: Profile } | null>(null);
+  const see = async (p: Profile, rev: string): Promise<void> => {
+    const v = seen?.rev === rev ? null : await app.run(() => api.revision(p.id, rev));
+    seen = v ? { rev, p: v } : null;
+  };
+  /** Le profil actif se compare avec ses modifications en cours. */
+  const now = (p: Profile): Profile => (p.id === app.settings.activeProfile ? app.draft : p);
   let exe = $state('');
   let target = $state('native');
   let file: HTMLInputElement;
   const open = async (kind: NonNullable<typeof dialog>['kind'], p: Profile): Promise<void> => {
     name = kind === 'new' ? `${p.name} (copie)`.slice(0, 60) : p.name;
+    note = p.description;
+    seen = null;
     if (kind === 'history') revs = (await app.run(() => api.history(p.id))) ?? [];
     dialog = { kind, p };
   };
@@ -26,18 +39,27 @@
     return !app.dirty;
   };
   const submit = (): Promise<void> => app.once(apply);
+  /** Fermer sans choisir garde le centre : cela se dit, avec l'endroit où le changer. */
+  const keepCenter = (): void => {
+    dialog = null;
+    app.toast('ok', 'Centre conservé. Il se modifie dans le Stick Lab, section Centre et filtres.');
+  };
   async function apply(): Promise<void> {
     const d = dialog;
     if (!d) return;
+    // Rien de changé : une version de plus chasserait un vrai réglage de l'historique.
+    if (d.kind === 'rename' && name.trim() === d.p.name && note.trim() === d.p.description) return void (dialog = null);
     await app.leaveB();
     const done = await app.run(async () => {
       if (d.kind === 'new') await api.createProfile(d.p.id, name);
-      else if (d.kind === 'rename') await api.saveProfile({ ...d.p, name });
+      else if (d.kind === 'rename') await api.saveProfile({ ...d.p, name, description: note.trim() });
+      else if (d.kind === 'center') await api.saveProfile({ ...d.p, left: { ...d.p.left, center: { x: 0, y: 0 } }, right: { ...d.p.right, center: { x: 0, y: 0 } } });
       else await api.deleteProfile(d.p.id);
       return true;
     });
     if (!done) return;
-    app.toast('ok', d.kind === 'new' ? 'Profil créé.' : d.kind === 'rename' ? 'Profil renommé.' : 'Profil supprimé. Sa dernière version reste dans l’historique.');
+    const said = { new: 'Profil créé.', rename: 'Nom et note enregistrés.', center: 'Centre remis à zéro. Vérifiez les zones mortes, ou calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Sa dernière version reste dans l’historique.' };
+    app.toast('ok', said[d.kind as keyof typeof said]);
     dialog = null;
     if (d.kind === 'delete') {
       // La suppression retire aussi les règles et le profil B associés.
@@ -74,8 +96,18 @@
     if (p) {
       app.profiles = await api.profiles();
       app.toast('ok', `Profil « ${p.name} » importé.`);
+      if ([p.left, p.right].some((s) => s.center.x || s.center.y)) void open('center', p);
     }
   }
+  /** L'export lit la version enregistrée : des réglages en cours n'y sont pas, et cela se dit. */
+  const exportFile = (p: Profile): Promise<unknown> => {
+    const partial = p.id === app.settings.activeProfile && app.dirty;
+    return app.run(async () => {
+      const at = await api.exportProfile(p.id);
+      if (partial) app.toast('warn', `Exporté sans vos modifications en cours : ${at}. ${p.id === 'native' ? 'Enregistrez-les sous un nouveau nom, puis exportez ce nouveau profil.' : 'Enregistrez puis exportez de nouveau pour les inclure.'}`);
+      else app.toast('ok', `Exporté : ${at}`);
+    });
+  };
   let removed = 0;
   /** La règle suivante remonte sous le curseur : un double clic ne doit pas la supprimer aussi. */
   const removeRule = (r: Rule): void => {
@@ -87,7 +119,8 @@
 </script>
 
 <div class="page">
-  <header><div class="grow"><h1>Profils</h1><p>Enregistrés sur ce PC uniquement. Les profils fournis sont des points de départ expérimentaux, sans avantage mesuré.</p></div>
+  <header><div class="grow"><h1>Profils</h1><p>Enregistrés sur ce PC uniquement. Les profils fournis sont des points de départ expérimentaux, sans avantage mesuré.</p>
+      <p class="small"><Ext to="exports">Ouvrir le dossier des exports</Ext></p></div>
     <input type="file" accept=".json,application/json" bind:this={file} onchange={importFile} hidden />
     <button class="btn" onclick={() => file.click()}>Importer un profil</button></header>
   <ul class="list">
@@ -97,15 +130,15 @@
         <button class="pick" aria-pressed={on} aria-label="Activer {p.name}" onclick={() => { if (!on && guard()) void app.activate(p.id); }}><span class="dot"></span></button>
         <div class="grow">
           <b>{p.name}</b>{#if on}<span class="tag act">Actif{app.dirty ? ', modifié' : ''}</span>{/if}{#if p.id === app.settings.compareProfile}<span class="tag">Profil B</span>{/if}{#if p.id === 'native'}<span class="tag">Verrouillé</span>{/if}
-          <p class="dim small">{p.description || `Modifié le ${date(p.updatedAt)}`}</p>
+          <p class="dim small note-text">{p.description || `Modifié le ${date(p.updatedAt)}`}</p>
         </div>
         <div class="row acts">
           <button class="btn ghost" onclick={() => open('new', p)}>Dupliquer</button>
           <Act kind="ghost" why={on && 'C’est le profil actif : choisissez-en un autre à lui comparer.'} onclick={() => void open('compare', p)}>Comparer</Act>
-          <Act kind="ghost" hint="Ajoute au Stick Lab un bouton pour passer du profil actif à celui-ci" pressed={p.id === app.settings.compareProfile} onclick={() => void app.saveSettings({ compareProfile: p.id === app.settings.compareProfile ? null : p.id })}>Essayer en B</Act>
-          <Act kind="ghost" why={p.id === 'native' && LOCKED} onclick={() => { if (!on || guard()) void open('rename', p); }}>Renommer</Act>
+          <Act kind="ghost" why={on && p.id !== app.settings.compareProfile && 'Ce profil est déjà actif. Après un réglage, « Avant / Après » du Stick Lab fait réécouter sa version enregistrée.'} hint="Ajoute au Stick Lab un bouton pour passer du profil actif à celui-ci" pressed={p.id === app.settings.compareProfile} onclick={() => void app.saveSettings({ compareProfile: p.id === app.settings.compareProfile ? null : p.id })}>Essayer en B</Act>
+          <Act kind="ghost" why={p.id === 'native' && LOCKED} onclick={() => { if (!on || guard()) void open('rename', p); }}>Nom et note</Act>
           <Act kind="ghost" why={p.id === 'native' && 'Native ne change jamais : il n’a pas d’historique.'} onclick={() => void open('history', p)}>Historique</Act>
-          <button class="btn ghost" onclick={() => app.run(async () => app.toast('ok', `Exporté : ${await api.exportProfile(p.id)}`))}>Exporter</button>
+          <button class="btn ghost" onclick={() => exportFile(p)}>Exporter</button>
           <Act kind="ghost icon danger" label="Supprimer {p.name}" why={p.builtin && 'Profil fourni avec VECTOR : il ne peut pas être supprimé.'} onclick={() => void open('delete', p)}><Icon name="trash" /></Act>
         </div>
       </li>
@@ -126,23 +159,36 @@
   </section>
 </div>
 
+{#snippet table(a: Profile, b: Profile, title: string)}
+  {@const rows = diff(a, b)}
+  {#if rows.length}<Shapes {a} {b} {title} /><table><thead><tr><th>Réglage</th><th>Actuel</th><th>{title}</th></tr></thead><tbody>{#each rows as r (r.path)}<tr><td>{r.path}</td><td class="mono">{r.a}</td><td class="mono">{r.b}</td></tr>{/each}</tbody></table>
+  {:else}<p class="dim">Les réglages sont identiques.</p>{/if}
+{/snippet}
+
 {#if dialog}
   {@const d = dialog}
   {#key d.kind}
-  <Modal title={{ new: 'Dupliquer le profil', rename: 'Renommer le profil', delete: 'Supprimer le profil ?', history: `Historique de « ${d.p.name} »`, compare: `« ${app.draft.name} » et « ${d.p.name} »` }[d.kind]} onclose={() => (dialog = null)}>
+  <Modal title={{ new: 'Dupliquer le profil', rename: 'Nom et note du profil', center: 'Ce profil contient un centre corrigé', delete: 'Supprimer le profil ?', history: `Historique de « ${d.p.name} »`, compare: `« ${app.draft.name} » et « ${d.p.name} »` }[d.kind]} onclose={d.kind === 'center' ? keepCenter : () => (dialog = null)}>
     {#if d.kind === 'history'}
-      {#if revs.length}<ul class="revs">{#each revs as r (r.rev)}<li class="row"><span class="grow">{date(r.savedAt)}</span><button class="btn" onclick={() => restore(d.p, r.rev)}>Restaurer</button></li>{/each}</ul>
+      {#if revs.length}<ul class="revs">{#each revs as r (r.rev)}<li class="row"><span class="grow">{date(r.savedAt)}</span><button class="btn ghost" aria-expanded={seen?.rev === r.rev} aria-label="Voir les différences avec la version du {date(r.savedAt)}" onclick={() => see(d.p, r.rev)}>Différences</button><button class="btn" onclick={() => restore(d.p, r.rev)}>Restaurer</button></li>
+        {#if seen?.rev === r.rev}<li>{#if seen.p.name !== d.p.name || seen.p.description !== d.p.description}<p>Restaurer ramène aussi son nom, « {seen.p.name} », et sa note{seen.p.description ? ` : ${seen.p.description}` : ', vide'}.</p>{/if}{@render table(now(d.p), seen.p, 'Cette version')}</li>{/if}{/each}</ul>
       {:else}<p class="dim">Aucune version antérieure. L’historique garde les 20 derniers enregistrements.</p>{/if}
       {#if d.p.builtin}<button class="btn" onclick={() => restore(d.p, null)}><Icon name="reset" />Revenir à la version fournie</button>{/if}
     {:else if d.kind === 'compare'}
-      {@const rows = diff(app.draft, d.p)}
-      {#if rows.length}<table><thead><tr><th>Réglage</th><th>Actif</th><th>{d.p.name}</th></tr></thead><tbody>{#each rows as r (r.path)}<tr><td>{r.path}</td><td class="mono">{r.a}</td><td class="mono">{r.b}</td></tr>{/each}</tbody></table>
-      {:else}<p class="dim">Les réglages sont identiques.</p>{/if}
+      {@render table(app.draft, d.p, d.p.name)}
+    {:else if d.kind === 'center'}
+      <div class="stack">
+        <p>« {d.p.name} » décale le centre : {#each [['gauche', d.p.left.center], ['droit', d.p.right.center]] as const as [side, c] (side)}{#if c.x || c.y}<span class="mono"> {pct(Math.hypot(c.x, c.y))}</span> sur le stick {side}.{/if}{/each}</p>
+        <p><b>Vient-il de votre propre manette ?</b> Cette correction ne vaut que pour la manette qui l’a mesurée. Sur une autre, elle fausse le repos du stick.</p>
+        <p class="dim small">Les zones mortes peuvent aussi venir de l’autre manette. VECTOR les garde : vérifiez-les dans le Stick Lab.</p>
+        <div class="row wrap"><button class="btn primary" onclick={() => void submit()}>Non, remettre à zéro</button><button class="btn" onclick={keepCenter}>Oui, garder ce centre</button></div>
+      </div>
     {:else}
       <form class="stack" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
         {#if d.kind === 'delete'}<p>« {d.p.name} » sera retiré de la liste. Sa dernière version restera dans le dossier historique.</p>
         {:else}<label class="stack" style="gap:6px">Nom<input class="input" maxlength="60" required bind:value={name} /></label>{/if}
-        <div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick={() => (dialog = null)}>Annuler</button><button class="btn" class:primary={d.kind !== 'delete'} class:danger={d.kind === 'delete'}>{d.kind === 'delete' ? 'Supprimer' : d.kind === 'new' ? 'Créer' : 'Renommer'}</button></div>
+        {#if d.kind === 'rename'}<label class="stack" style="gap:6px">Note, facultative<textarea class="input" rows="3" maxlength="500" style="height:auto;padding-block:8px;resize:vertical" bind:value={note}></textarea></label><p class="dim small">Elle s’affiche dans la liste et part avec le fichier exporté.</p>{/if}
+        <div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick={() => (dialog = null)}>Annuler</button><button class="btn" class:primary={d.kind !== 'delete'} class:danger={d.kind === 'delete'}>{d.kind === 'delete' ? 'Supprimer' : d.kind === 'new' ? 'Créer' : 'Enregistrer'}</button></div>
       </form>
     {/if}
   </Modal>
@@ -157,6 +203,7 @@
   .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ctl); transition: border var(--t2) var(--ease); }
   .pick:hover .dot { border-color: var(--text2); }
   .on .dot { border: 5px solid var(--accent); }
+  .note-text { white-space: pre-line; overflow-wrap: anywhere; }
   .tag { margin-left: 9px; font-size: 12px; color: var(--text2); }
   .tag.act { color: var(--accent); }
   .acts { gap: 0; flex-wrap: wrap; }

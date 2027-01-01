@@ -1,5 +1,7 @@
 import { listen } from '@tauri-apps/api/event';
+import { tick } from 'svelte';
 import { api } from './api';
+import { releasePad } from './padkeep';
 import { ResponseMap } from './response';
 import type { Frame, Mode, Notice, Profile, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, TrailPoint, TriggerConfig } from './types';
 
@@ -32,6 +34,7 @@ class AppState {
   private comparePreviews = $state.raw<Record<Side, StickPreview> | null>(null);
   comparePreview = $derived(this.comparePreviews?.[this.side] ?? null);
   private compareTurn = 0;
+  private compared: Profile | null = null;
   /** Carte de réponse du stick affiché, pour le réglage que le moteur applique (B compris). */
   map = $state.raw<ResponseMap | null>(null);
   private mapTurn = 0;
@@ -61,8 +64,11 @@ class AppState {
   private toastId = 0;
 
   active = $derived(this.profiles.find((p) => p.id === this.settings.activeProfile));
-  compare = $derived(this.profiles.find((p) => p.id === this.settings.compareProfile) ?? null);
   dirty = $derived(!!this.draft && !!this.active && JSON.stringify(this.draft) !== JSON.stringify(this.active));
+  /** Profil B choisi par la personne. Le profil actif ne se compare pas à lui-même : « Avant » s'en charge. */
+  chosenB = $derived(this.profiles.find((p) => p.id === this.settings.compareProfile && p.id !== this.settings.activeProfile) ?? null);
+  /** À comparer au brouillon : le profil B, sinon la version enregistrée tant qu'elle diffère. */
+  compare = $derived(this.chosenB ?? (this.dirty ? (this.active ?? null) : null));
   /** Manette branchée que XInput ne voit pas : elle n'est pas lisible, mais elle n'est pas absente. */
   unread = $derived(this.view?.connected || this.system?.slots.some((s) => s.slot !== this.view?.virtualSlot) ? undefined : this.system?.devices.find((d) => !d.xinput));
   /** XInput ne relie pas un emplacement à un appareil : le nom n'est affiché que s'il est sans ambiguïté. */
@@ -242,6 +248,7 @@ class AppState {
     this.sending = true;
     do {
       this.pending = false;
+      if (!this.compare) this.listeningB = false; // plus rien à écouter
       // Seul chemin vers le moteur : le profil B passe aussi par ici, sinon un envoi en cours l'effacerait.
       // Un réglage encore en attente part d'abord : la copie de secours doit contenir le dernier.
       const b = this.listeningB && this.sent === this.draft ? this.compare : null;
@@ -270,8 +277,12 @@ class AppState {
   async refreshCompare(): Promise<void> {
     const turn = ++this.compareTurn;
     const c = this.compare;
+    if (c && c === this.compared) return; // même version qu'au réglage précédent
+    this.compared = null;
     const r = c ? await this.run(() => Promise.all([api.previewStick(c.left), api.previewStick(c.right)])) : null;
-    if (turn === this.compareTurn) this.comparePreviews = r ? { left: r[0], right: r[1] } : null;
+    if (turn !== this.compareTurn) return;
+    this.comparePreviews = r ? { left: r[0], right: r[1] } : null;
+    if (r) this.compared = c;
   }
 
   /** Demande la carte du réglage en cours. Un réglage invalide garde la dernière carte, comme le moteur. */
@@ -396,6 +407,7 @@ class AppState {
     if (ok) {
       this.settings = { ...this.settings, ...change }; // le profil actif a pu changer pendant l'écriture
       this.applyLook();
+      if (change.pad3d === false) void tick().then(releasePad); // après le retrait de la vue
       if ('compareProfile' in change) await this.refreshCompare();
     }
     return !!ok;

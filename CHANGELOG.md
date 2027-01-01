@@ -4,23 +4,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
-Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
+## [0.8.2] - 2027-01-01
+
+Une calibration qui ne propose plus de correction fausse. Vérifié en simulation et sur machine virtuelle, pas encore avec une
+vraie manette.
 
 ### Corrigé
-- Calibration : une capture douteuse est refusée ou signalée, au lieu de proposer une correction fausse. Sont concernés un stick lâché trop tard, jamais poussé ou effleuré au repos, et un tour mal appuyé.
-- Diagnostic : plus de cadence de manette en simulation, ni d'attente de la manette comptée comme un intervalle. Un stick décalé mais immobile est reconnu comme au repos, et les relâchements rapprochés sont tous comptés.
-- Historique : le tracé s'interrompt quand la manette est débranchée, au lieu de prolonger la dernière valeur.
-- Un réglage refusé bloque tout le profil : VECTOR le dit maintenant sur toutes les pages, et `Ctrl+S` explique pourquoi il n'enregistre pas.
-- Gâchettes : les curseurs ne mènent plus à un réglage refusé. Ceux que le mode numérique ignore sont grisés.
+- Calibration : un stick lâché trop tard, jamais poussé ou effleuré au repos faussait la zone morte proposée. Ces captures sont
+  maintenant refusées ou signalées, avec la raison. Un tour mal appuyé ne passe plus pour une butée usée.
+- Diagnostic : plus de cadence de manette affichée en simulation, relâchements rapprochés tous comptés, et tracé interrompu quand
+  la manette est débranchée.
+- Réglage refusé : la raison s'affiche sur toutes les pages, et `Ctrl+S` explique pourquoi rien n'est enregistré.
+- Gâchettes : les curseurs ne mènent plus à un réglage refusé, et ceux que le mode numérique ignore sont grisés.
 - Zones mortes différentes en horizontal et en vertical : les deux restent visibles, et un curseur n'en écrase plus une.
-- Copier un stick vers l'autre garde le centre de chacun, qui corrige un défaut propre à chaque stick.
-- Calibration : elle ne se dit plus appliquée quand un autre réglage la bloque.
-- Stick Lab : pendant un refus, le fond montre ce qui agit vraiment.
-- Un profil créé ou renommé avec un nom déjà pris reçoit un numéro, et VECTOR le dit.
-- Le contour de sortie dessiné tient compte d'une courbe qui s'arrête avant 100 % et d'une anti-zone morte par axe.
-- Changer le nombre de points d'une forme libre suit le même lissage que le moteur.
-- Un geste sans effet n'efface plus « Rétablir ». Dans les tableaux de points, une valeur trop grande est ramenée à la limite.
-- Messages d'erreur qui disent quoi changer, et limites « gauche » et « droite » bien nommées dans les comparaisons.
+- Copier un stick vers l'autre garde le centre de chacun. Un nom de profil déjà pris reçoit un numéro.
+- Le contour de sortie dessiné suit la courbe et l'anti-zone morte par axe. Un geste sans effet n'efface plus « Rétablir ».
 
 ## [0.8.1] - 2027-01-01
 

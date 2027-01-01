@@ -4,6 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
+
+### Ajouté
+- Le diagnostic exporté garde la cause d'une panne : dernière coupure de la sortie, dernière erreur interne, versions de Windows et de WebView2. Il ne contient aucun nom d'utilisateur, de profil ou de programme.
+- Une erreur interne est notée sur ce PC et signalée au lancement suivant. Si la fenêtre reste vide, un message dit quoi faire.
+- Guide de dépannage : chaque message important de l'écran y a sa ligne.
+
+### Corrigé
+- Exporter fonctionne même quand le moteur est arrêté ou ne répond plus.
+- Si le pilote provoque lui-même une erreur interne, la manette virtuelle est retirée et l'arrêt s'affiche.
+- Deux messages d'erreur montraient le nom d'utilisateur Windows dans un chemin.
+
 ## [0.8.2] - 2027-01-01
 
 Une calibration qui ne propose plus de correction fausse. Vérifié en simulation et sur machine virtuelle, pas encore avec une

@@ -486,6 +486,31 @@ fn nouveautes_proposees_apres_une_mise_a_jour_seulement() {
 }
 
 #[test]
+fn echange_du_profil_actif_et_du_profil_b() {
+    let d = Dir::new("echange");
+    let mut s = Store::open(&d.0).unwrap();
+    assert!(s.swap().unwrap_err().contains("profil B"), "sans profil B");
+    let p = s.create("native", "Duel").unwrap();
+    let mut set = s.settings.clone();
+    set.compare_profile = Some(p.id.clone());
+    s.save_settings(set).unwrap();
+    for (active, other) in [(p.id.as_str(), "native"), ("native", p.id.as_str())] {
+        assert_eq!(s.swap().unwrap().id, active);
+        let kept = Store::open(&d.0).unwrap().settings;
+        assert_eq!(kept.active_profile, active);
+        assert_eq!(kept.compare_profile.as_deref(), Some(other));
+    }
+    // B supprimé, ou égal à l'actif : rien ne change.
+    for b in ["native", "disparu"] {
+        let mut set = s.settings.clone();
+        set.compare_profile = Some(b.into());
+        s.save_settings(set).unwrap();
+        assert!(s.swap().is_err());
+        assert_eq!(s.settings.active_profile, "native");
+    }
+}
+
+#[test]
 fn profil_actif_bloque_reste_choisi() {
     let d = Dir::new("choix");
     let mut s = Store::open(&d.0).unwrap();

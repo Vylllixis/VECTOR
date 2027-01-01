@@ -8,6 +8,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Thèmes : VECTOR, Noir, Graphite, Nuit violette, Clair, Sable, ou selon Windows. Les graphiques et la barre de titre suivent.
 - Couleur d'accent au choix, en plus des six proposées. Elle est ajustée à l'écran si elle se lit mal sur le thème.
 - Les nouveautés se lisent dans VECTOR : avant d'installer une mise à jour, dans le menu juste après, et à tout moment dans Paramètres, même sans connexion.
+- `Ctrl+Alt+F11` échange le profil actif et le profil B sans quitter le jeu, avec une courte vibration pour confirmer.
 
 ### Corrigé
 - Accueil : les noms LB et RB ne disparaissent plus quand on appuie dessus.

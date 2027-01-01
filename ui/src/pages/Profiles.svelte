@@ -141,7 +141,7 @@
         <div class="row acts">
           <button class="btn ghost" onclick={() => open('new', p)}>Dupliquer</button>
           <Act kind="ghost" why={on && 'C’est le profil actif : choisissez-en un autre à lui comparer.'} onclick={() => void open('compare', p)}>Comparer</Act>
-          <Act kind="ghost" why={on && p.id !== app.settings.compareProfile && 'Ce profil est déjà actif. Après un réglage, le bouton « Après » du Stick Lab fait réécouter sa version enregistrée.'} hint="Ajoute au Stick Lab un bouton pour passer du profil actif à celui-ci" pressed={p.id === app.settings.compareProfile} onclick={() => void app.saveSettings({ compareProfile: p.id === app.settings.compareProfile ? null : p.id })}>Essayer en B</Act>
+          <Act kind="ghost" why={on && p.id !== app.settings.compareProfile && 'Ce profil est déjà actif. Après un réglage, le bouton « Après » du Stick Lab fait réécouter sa version enregistrée.'} hint="Pour passer du profil actif à celui-ci : bouton du Stick Lab, ou Ctrl+Alt+F11 même en jeu" pressed={p.id === app.settings.compareProfile} onclick={() => void app.saveSettings({ compareProfile: p.id === app.settings.compareProfile ? null : p.id })}>Essayer en B</Act>
           <Act kind="ghost" why={p.id === 'native' && LOCKED} onclick={() => { if (!on || guard()) void open('rename', p); }}>Nom et note</Act>
           <Act kind="ghost" why={p.id === 'native' && 'Native ne change jamais : il n’a pas d’historique.'} onclick={() => void open('history', p)}>Historique</Act>
           <button class="btn ghost" onclick={() => exportFile(p)}>Exporter</button>

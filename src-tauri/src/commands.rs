@@ -207,6 +207,17 @@ pub fn activate_if_clean(app: &App, id: &str) -> R<bool> {
     }
     activate_locked(app, s, id).map(|_| true)
 }
+/// Échange le profil actif et le profil B. Renvoie le nom du nouveau profil actif.
+pub fn swap_if_clean(app: &App) -> R<String> {
+    let mut s = app.store();
+    if app.dirty.load(Ordering::Relaxed) || app.current_draft().is_some() {
+        return Err("Des réglages ne sont pas enregistrés.".into());
+    }
+    let p = s.swap()?;
+    app.clean();
+    app.engine.set_profile(&p)?;
+    Ok(p.name)
+}
 fn activate_locked(app: &App, mut s: MutexGuard<'_, Store>, id: &str) -> R<Profile> {
     let p = s.get(id).cloned().ok_or("Profil introuvable.")?;
     s.choose(id)?;
@@ -325,6 +336,7 @@ pub struct SystemInfo {
     hidhide: ServiceState,
     hiding: HideState,
     hotkey: bool,
+    swap: bool,
 }
 #[tauri::command(async)]
 fn system_info(app: A) -> R<SystemInfo> {
@@ -335,6 +347,7 @@ fn system_info(app: A) -> R<SystemInfo> {
         hidhide: service_state("HidHide"),
         hiding: app.hiding.state(),
         hotkey: app.messages.hotkey_ready(),
+        swap: app.messages.swap_ready(),
     })
 }
 

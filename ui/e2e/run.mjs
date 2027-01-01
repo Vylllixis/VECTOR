@@ -1,5 +1,6 @@
 // Test d'intégration : parcours complet dans la vraie application. Usage : node e2e/run.mjs <vector.exe> [dossier de captures]
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -533,6 +534,41 @@ try {
     await a.until('autre stick', "return [...document.querySelectorAll('.page button')].some(b=>b.innerText==='Droit'&&(b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true'))");
     assert.match(await text('.page'), /Stick gauche : \d/);
     await a.click('Gauche');
+  });
+  await test('Ctrl+Alt+F11 : échange les profils A et B, jamais avec un réglage en cours', async () => {
+    const was = (await a.inv('boot')).settings;
+    const b = await a.inv('create_profile', { from: 'native', name: 'Essai B' });
+    await a.inv('activate', { id: 'native' });
+    await a.inv('save_settings', { settings: { ...was, compareProfile: b.id } });
+    await a.ev('location.reload()').catch(() => {});
+    await sleep(1500);
+    await a.until('interface rechargée', "return !!document.querySelector('.prof select')", 20000);
+    assert.equal((await a.inv('system_info')).swap, true, 'raccourci refusé par Windows');
+    // Vraies touches, hors de la page : le raccourci doit marcher quand un jeu a le focus.
+    const press = () => execFileSync('powershell', ['-NoProfile', '-Command', "$k=Add-Type -PassThru -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);';foreach($f in 0,2){foreach($c in 0x11,0x12,0x7A){$k::keybd_event($c,0,$f,[UIntPtr]::Zero)}}"]);
+    const now = async (active, other) => {
+      await a.until(`${active} actif`, `return document.querySelector('.prof select').value==='${active}'`);
+      const s = (await a.inv('boot')).settings;
+      assert.deepEqual([s.activeProfile, s.compareProfile], [active, other]);
+    };
+    press();
+    await now(b.id, 'native');
+    press();
+    await now('native', b.id);
+    const p = structuredClone((await a.inv('boot')).profiles.find((x) => x.id === 'native'));
+    p.left.curve.strength = 0.321;
+    await a.inv('apply_draft', { profile: p, dirty: true });
+    press();
+    await a.until('refus', "return document.querySelector('.toasts').innerText.includes('profil inchangé')");
+    await now('native', b.id);
+    await a.inv('apply_draft', { profile: (await a.inv('boot')).profiles.find((x) => x.id === 'native'), dirty: false });
+    await a.inv('activate', { id: was.activeProfile });
+    await a.inv('save_settings', { settings: was });
+    await a.inv('delete_profile', { id: b.id });
+    await a.ev('location.reload()').catch(() => {});
+    await sleep(1500);
+    await a.until('retour', `return document.querySelector('.prof select')?.value==='${was.activeProfile}'`, 20000);
+    await a.click('Simulation');
   });
   await test('mise à jour : proposée, refusée si elle est douteuse, annulable, puis vérifiée', async () => {
     const maj = join(a.dir, 'maj');

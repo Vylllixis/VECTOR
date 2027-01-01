@@ -412,7 +412,7 @@ class AppState {
     const p = b.profiles.find((q) => q.id === b.settings.activeProfile) ?? b.profiles[0];
     if (p) await this.adopt(p);
   }
-  /** Un programme associé a changé le profil actif. */
+  /** Un programme associé ou Ctrl+Alt+F11 a changé le profil actif. */
   private async follow(): Promise<void> {
     const b = await this.run(() => api.boot());
     if (!b) return;
@@ -420,11 +420,14 @@ class AppState {
     if (this.dirty || this.typing) {
       const mine = this.draft.id;
       if (await this.run(() => api.activate(mine))) {
-        this.toast('warn', 'Le profil associé n’a pas été gardé : vous étiez en train de modifier un réglage.');
+        await this.saveSettings({ compareProfile: this.settings.compareProfile }); // l'échange a pu le changer
+        this.toast('warn', 'Le changement de profil n’a pas été gardé : vous étiez en train de modifier un réglage.');
         return this.push();
       }
     }
+    this.settings = { ...this.settings, compareProfile: b.settings.compareProfile };
     await this.take(b);
+    await this.refreshCompare();
   }
   /** Relit les paramètres modifiés côté Rust, à leur tour parmi les enregistrements. */
   syncSettings(): Promise<void> {

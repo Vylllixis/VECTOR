@@ -685,6 +685,22 @@ impl Store {
         self.save_settings(s).inspect_err(|_| self.wanted = before)
     }
 
+    /// Le profil B devient actif et l'actif devient B, en une seule écriture : jamais l'un sans l'autre.
+    pub fn swap(&mut self) -> Result<Profile, String> {
+        const NONE: &str = "Choisissez d’abord un profil B : page Profils, « Essayer en B ».";
+        let now = self.settings.active_profile.clone();
+        let b = self.settings.compare_profile.as_ref();
+        let b = b.filter(|b| **b != now).and_then(|b| self.get(b));
+        let b = b.cloned().ok_or(NONE)?;
+        let before = self.wanted.take();
+        let mut s = self.settings.clone();
+        s.active_profile.clone_from(&b.id);
+        s.compare_profile = Some(now);
+        self.save_settings(s)
+            .inspect_err(|_| self.wanted = before)?;
+        Ok(b)
+    }
+
     pub fn save(&mut self, mut p: Profile) -> Result<Profile, String> {
         p.name = p.name.trim().into();
         p.validate().map_err(|e| e.join("\n"))?;

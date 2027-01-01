@@ -71,6 +71,7 @@
       <h2>Raccourcis</h2>
       <table><tbody>
         <tr><td><code>Ctrl+Alt+F12</code></td><td>Arrêt d’urgence de la sortie, même en jeu{app.hotkey ? '' : ' (indisponible : déjà utilisé par un autre logiciel)'}</td></tr>
+        <tr><td><code>Ctrl+Alt+F11</code></td><td>Échanger le profil actif et le profil B, même en jeu. Une courte vibration confirme.{app.system?.swap === false ? ' (indisponible : déjà utilisé par un autre logiciel)' : ''}</td></tr>
         <tr><td><code>Ctrl+Z</code> <code>Ctrl+Y</code></td><td>Annuler, rétablir un réglage</td></tr>
         <tr><td><code>Ctrl+S</code></td><td>Enregistrer le profil</td></tr>
         <tr><td><code>Ctrl+plus</code> <code>Ctrl+moins</code> <code>Ctrl+0</code></td><td>Agrandir, réduire ou rétablir la taille de l’interface. <code>Ctrl+molette</code> aussi.</td></tr>

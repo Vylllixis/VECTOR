@@ -280,11 +280,12 @@ try {
     await a.until('refus', "return /bouge|est enfoncée/.test(document.querySelector('.cols [role=status]').innerText)");
     await reads('Zone morte haute', '0,0');
     // Gâchette raccourcie par une butée, jouée à la place du moteur : 2 % au repos, 45 % à fond.
-    await a.ev("const k=window.__TAURI_INTERNALS__,real=k.invoke;k.real=real;const t0=performance.now();k.invoke=async(n,...r)=>{const f=await real(n,...r);if(n==='frame')f.raw.lt=performance.now()-t0<2500?0.02:0.45;return f}");
+    await a.ev("const real=window.fetch,t0=performance.now();window.realFetch=real;window.fetch=async(u,...r)=>{const got=await real.call(window,u,...r);if(!String(u).endsWith('/frame')||!got.ok)return got;const f=await got.json();f.raw.lt=performance.now()-t0<4000?0.02:0.45;return new Response(JSON.stringify(f),{status:got.status,headers:got.headers})}");
+    await a.until('gâchette simulée', "return document.querySelector('.bars .mono').innerText.startsWith('2')");
     await a.click('Régler sur ma gâchette');
     await shot('gachette-mesure');
-    await a.until('mesurée', "return document.querySelector('.toasts').innerText.includes('réglée sur sa course réelle')", 8000);
-    await a.ev('const k=window.__TAURI_INTERNALS__;k.invoke=k.real;delete k.real');
+    await a.until('mesurée', "return document.querySelector('.toasts').innerText.includes('réglée sur sa course réelle')", 12000);
+    await a.ev('window.fetch=window.realFetch;delete window.realFetch');
     await reads('Zone morte basse', '3,0');
     await reads('Zone morte haute', '55,5');
     await type('Zone morte basse, valeur exacte', '0');

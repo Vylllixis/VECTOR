@@ -26,6 +26,9 @@ depuis cette page.
 ## Mettre à jour
 
 Ouvrez le nouvel installateur : il ferme VECTOR, qui demande d'abord quoi faire de réglages non enregistrés, et remplace l'ancienne version. Vos données sont conservées.
+
+Vers la 0.8.0 ou une version plus ancienne, l'installateur conseille « Désinstaller avant d'installer ». Choisissez **Ne pas désinstaller** :
+c'est suffisant. Si vous désinstallez quand même, ne cochez pas la suppression des données.
 VECTOR ne cherche jamais de mise à jour tout seul, puisqu'il n'utilise pas le réseau.
 
 ## Où sont mes données ?

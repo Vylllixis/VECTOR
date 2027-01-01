@@ -29,11 +29,16 @@ Un réglage non enregistré n'est pas perdu si VECTOR ou Windows s'arrête bruta
 
 ## Partager
 
-**Exporter** crée un fichier `.vector.json` dans `%LOCALAPPDATA%\VECTOR\exports` : le lien **Ouvrir le dossier des exports**
-vous y mène. Votre ami utilise **Importer un profil**, page Profils. Un fichier invalide est refusé, et un profil existant n'est jamais remplacé.
+**Partager** donne un code à copier dans une conversation, sur Discord par exemple. Votre ami le colle dans **Importer un profil**, page Profils :
+il peut coller le message entier, VECTOR y trouve le code. Un code incomplet ou invalide est refusé, et un profil existant n'est jamais remplacé.
 
-- Seule la version **enregistrée** part dans le fichier. VECTOR le dit si des réglages sont encore en cours.
-- **Nom et note** permet d'expliquer un réglage : la note part avec le fichier.
+**Créer un fichier**, au même endroit, range le profil en `.vector.json` dans `%LOCALAPPDATA%\VECTOR\exports` : le lien **Ouvrir le dossier des exports**
+vous y mène. Utile comme sauvegarde, ou si le code est trop long pour un message. Il s'importe avec **Choisir un fichier…**.
+
+Lire un code demande VECTOR 0.11.0 ou plus récent ; le fichier marche avec les versions précédentes.
+
+- Seule la version **enregistrée** est partagée. VECTOR le dit si des réglages sont encore en cours.
+- **Nom et note** permet d'expliquer un réglage : la note part avec le profil.
 - Un profil calibré contient le centre corrigé de la manette de son auteur. À l'import, VECTOR propose de le remettre à zéro.
   Ses zones mortes sont gardées : vérifiez-les, ou faites votre propre **Calibration**.
 
@@ -55,4 +60,4 @@ VECTOR n'efface jamais un fichier de profil qu'il ne comprend pas. Dans `%LOCALA
 
 VECTOR l'annonce à chaque fois. Un profil supprimé reste récupérable : **Paramètres**, **Ouvrir le dossier des données**, `historique`,
 puis le dossier qui ressemble au nom qu'il avait à sa création, accents et espaces remplacés par des tirets (« Mon réglage » :
-`mon-r-glage`). Importez le fichier au plus grand nombre avec **Importer un profil**.
+`mon-r-glage`). Importez le fichier au plus grand nombre avec **Importer un profil**, **Choisir un fichier…**.

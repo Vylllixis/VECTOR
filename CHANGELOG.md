@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Partager un profil par un code à coller dans une conversation : page Profils, **Partager**. **Importer un profil** accepte ce code, même au milieu d'un message,
+  ou un fichier.
+
 ## [0.10.0] - 2027-01-01
 
 Des thèmes, les nouveautés lisibles dans VECTOR, et un raccourci pour comparer deux profils en jeu.

@@ -1,4 +1,5 @@
 // Captures de la documentation, avec des données de démonstration. Usage : node ui/e2e/captures.mjs <vector.exe> [dossier]
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sleep } from './app.mjs';
 
@@ -63,6 +64,14 @@ try {
   await a.shot(join(out, 'comparer.png'));
   await a.click('Fermer');
   await a.until('fermé', "return !document.querySelector('dialog')");
+  // Deux mesures d'exemple : la doc le dit.
+  const day = 86400000;
+  const e = (ago, x) => ({ at: Date.now() - ago * day, side: 'left', pad: 'Manette d’exemple', center: { x, y: 0 }, noise: 0.004, release: 0.006 });
+  writeFileSync(join(a.dir, 'calibrations.json'), JSON.stringify([e(90, 0.01), e(1, 0.04)]));
+  await page('Calibration');
+  await a.until('suivi', "return document.querySelectorAll('.past tbody tr').length===2");
+  await sleep(500);
+  await a.shot(join(out, 'suivi.png'));
   await page('Boutons');
   await a.shot(join(out, 'boutons.png'));
   const theme = async (id) => {

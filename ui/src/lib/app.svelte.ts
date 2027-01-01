@@ -223,6 +223,12 @@ class AppState {
     }
   }
 
+  /** Fenêtre gardée devant les autres, jusqu'à la fermeture : jamais au lancement sans l'avoir demandé. */
+  onTop = $state(false);
+  async toggleOnTop(): Promise<void> {
+    this.onTop = (await this.run(() => api.keepOnTop(!this.onTop))) ?? this.onTop;
+  }
+
   async refreshSystem(): Promise<void> {
     this.setSystem(await this.run(() => api.systemInfo()));
   }

@@ -4,6 +4,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Stick Lab, **Garder au-dessus** : VECTOR reste visible devant un jeu en mode fenêtré. Désactivé à chaque lancement.
+
 ## [0.14.0] - 2027-01-01
 
 Voir si un stick se décale avec le temps, et garder tous ses profils en lieu sûr.

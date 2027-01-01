@@ -88,6 +88,7 @@
     <button class="btn icon" aria-pressed={polar} aria-label="Grille polaire" use:tip={'Grille polaire'} onclick={() => (polar = !polar)}><Icon name="lab" /></button>
     <button class="btn icon" aria-pressed={trails} aria-label="Trajectoire récente" use:tip={'Trajectoire de la dernière seconde'} onclick={() => (trails = !trails)}><Icon name="curves" /></button>
     <button class="btn icon" aria-pressed={frozen} aria-label="Figer le graphique" use:tip={'Figer l’affichage. Le moteur continue.'} onclick={() => (frozen = !frozen)}><Icon name={frozen ? 'play' : 'pause'} /></button>
+    <button class="btn icon" aria-pressed={app.onTop} aria-label="Garder au-dessus" use:tip={'Garder VECTOR devant les autres fenêtres, par exemple un jeu en mode fenêtré'} onclick={() => void app.once(() => app.toggleOnTop())}><Icon name="pin" /></button>
     <button class="btn icon" aria-label="Effacer les tracés et mesures" use:tip={'Effacer trajectoire, densité et mesures'} onclick={() => { clearTrail(); void api.resetStats(); }}><Icon name="reset" /></button>
     <button class="btn icon" bind:this={toggle} aria-pressed={panel} aria-label="Panneau de réglages" use:tip={'Afficher ou masquer les réglages'} onclick={() => (panel = !panel)}><Icon name="panel" /></button>
   </div>

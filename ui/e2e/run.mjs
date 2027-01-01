@@ -508,6 +508,15 @@ try {
     const p = await a.inv('import_profile', { text: readFileSync(join(a.dir, rel), 'utf8') });
     assert.equal(p.id, 'mon-r-glage-2');
   });
+  await test('fenêtre gardée au-dessus, puis relâchée', async () => {
+    await a.click('Stick Lab');
+    for (const on of ['true', 'false']) {
+      await a.until('épingle', "return !!document.querySelector('[aria-label=\"Garder au-dessus\"]')");
+      await a.click('Garder au-dessus');
+      // L'état affiché est celui que Windows renvoie.
+      await a.until(`au-dessus : ${on}`, `return document.querySelector('[aria-label="Garder au-dessus"]').getAttribute('aria-pressed')==='${on}'`);
+    }
+  });
   await test('tout sauvegarder, puis retrouver un profil supprimé', async () => {
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");

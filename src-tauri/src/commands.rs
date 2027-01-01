@@ -354,6 +354,13 @@ fn save_settings(app: A, window: tauri::WebviewWindow, mut settings: Settings) -
     app.engine.set_rate(rate)
 }
 
+/// Garde la fenêtre devant les autres. Renvoie l'état réel, que Windows peut refuser de changer.
+#[tauri::command(async)]
+fn keep_on_top(window: tauri::WebviewWindow, on: bool) -> R<bool> {
+    window.set_always_on_top(on).map_err(|e| e.to_string())?;
+    window.is_always_on_top().map_err(|e| e.to_string())
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemInfo {
@@ -693,6 +700,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         restore_backup,
         save_settings,
         system_info,
+        keep_on_top,
         export_diagnostic,
         diagnostic_text,
         check_update,

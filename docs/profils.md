@@ -32,7 +32,7 @@ page Profils. Un fichier invalide est refusé, et un profil existant n'est jamai
 - Seule la version **enregistrée** part dans le fichier. VECTOR le dit si des réglages sont encore en cours.
 - **Nom et note** permet d'expliquer un réglage : la note part avec le fichier.
 - Un profil calibré contient le centre corrigé de la manette de son auteur. À l'import, VECTOR propose de le remettre à zéro.
-  Faites ensuite votre propre **Calibration**.
+  Ses zones mortes sont gardées : vérifiez-les, ou faites votre propre **Calibration**.
 
 ## Changer de profil selon le jeu
 

@@ -39,9 +39,16 @@
     return !app.dirty;
   };
   const submit = (): Promise<void> => app.once(apply);
+  /** Fermer sans choisir garde le centre : cela se dit, avec l'endroit où le changer. */
+  const keepCenter = (): void => {
+    dialog = null;
+    app.toast('ok', 'Centre conservé. Il se modifie dans le Stick Lab, section Centre et filtres.');
+  };
   async function apply(): Promise<void> {
     const d = dialog;
     if (!d) return;
+    // Rien de changé : une version de plus chasserait un vrai réglage de l'historique.
+    if (d.kind === 'rename' && name.trim() === d.p.name && note.trim() === d.p.description) return void (dialog = null);
     await app.leaveB();
     const done = await app.run(async () => {
       if (d.kind === 'new') await api.createProfile(d.p.id, name);
@@ -51,7 +58,7 @@
       return true;
     });
     if (!done) return;
-    const said = { new: 'Profil créé.', rename: 'Nom et note enregistrés.', center: 'Centre remis à zéro. Calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Sa dernière version reste dans l’historique.' };
+    const said = { new: 'Profil créé.', rename: 'Nom et note enregistrés.', center: 'Centre remis à zéro. Vérifiez les zones mortes, ou calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Sa dernière version reste dans l’historique.' };
     app.toast('ok', said[d.kind as keyof typeof said]);
     dialog = null;
     if (d.kind === 'delete') {
@@ -97,7 +104,7 @@
     const partial = p.id === app.settings.activeProfile && app.dirty;
     return app.run(async () => {
       const at = await api.exportProfile(p.id);
-      if (partial) app.toast('warn', `Exporté sans vos modifications en cours : ${at}. Enregistrez puis exportez de nouveau pour les inclure.`);
+      if (partial) app.toast('warn', `Exporté sans vos modifications en cours : ${at}. ${p.id === 'native' ? 'Enregistrez-les sous un nouveau nom, puis exportez ce nouveau profil.' : 'Enregistrez puis exportez de nouveau pour les inclure.'}`);
       else app.toast('ok', `Exporté : ${at}`);
     });
   };
@@ -123,7 +130,7 @@
         <button class="pick" aria-pressed={on} aria-label="Activer {p.name}" onclick={() => { if (!on && guard()) void app.activate(p.id); }}><span class="dot"></span></button>
         <div class="grow">
           <b>{p.name}</b>{#if on}<span class="tag act">Actif{app.dirty ? ', modifié' : ''}</span>{/if}{#if p.id === app.settings.compareProfile}<span class="tag">Profil B</span>{/if}{#if p.id === 'native'}<span class="tag">Verrouillé</span>{/if}
-          <p class="dim small">{p.description || `Modifié le ${date(p.updatedAt)}`}</p>
+          <p class="dim small note-text">{p.description || `Modifié le ${date(p.updatedAt)}`}</p>
         </div>
         <div class="row acts">
           <button class="btn ghost" onclick={() => open('new', p)}>Dupliquer</button>
@@ -161,19 +168,20 @@
 {#if dialog}
   {@const d = dialog}
   {#key d.kind}
-  <Modal title={{ new: 'Dupliquer le profil', rename: 'Nom et note du profil', center: 'Ce profil corrige une autre manette', delete: 'Supprimer le profil ?', history: `Historique de « ${d.p.name} »`, compare: `« ${app.draft.name} » et « ${d.p.name} »` }[d.kind]} onclose={() => (dialog = null)}>
+  <Modal title={{ new: 'Dupliquer le profil', rename: 'Nom et note du profil', center: 'Ce profil contient un centre corrigé', delete: 'Supprimer le profil ?', history: `Historique de « ${d.p.name} »`, compare: `« ${app.draft.name} » et « ${d.p.name} »` }[d.kind]} onclose={d.kind === 'center' ? keepCenter : () => (dialog = null)}>
     {#if d.kind === 'history'}
       {#if revs.length}<ul class="revs">{#each revs as r (r.rev)}<li class="row"><span class="grow">{date(r.savedAt)}</span><button class="btn ghost" aria-expanded={seen?.rev === r.rev} aria-label="Voir les différences avec la version du {date(r.savedAt)}" onclick={() => see(d.p, r.rev)}>Différences</button><button class="btn" onclick={() => restore(d.p, r.rev)}>Restaurer</button></li>
-        {#if seen?.rev === r.rev}<li>{@render table(now(d.p), seen.p, 'Cette version')}</li>{/if}{/each}</ul>
+        {#if seen?.rev === r.rev}<li>{#if seen.p.name !== d.p.name || seen.p.description !== d.p.description}<p>Restaurer ramène aussi son nom, « {seen.p.name} », et sa note{seen.p.description ? ` : ${seen.p.description}` : ', vide'}.</p>{/if}{@render table(now(d.p), seen.p, 'Cette version')}</li>{/if}{/each}</ul>
       {:else}<p class="dim">Aucune version antérieure. L’historique garde les 20 derniers enregistrements.</p>{/if}
       {#if d.p.builtin}<button class="btn" onclick={() => restore(d.p, null)}><Icon name="reset" />Revenir à la version fournie</button>{/if}
     {:else if d.kind === 'compare'}
       {@render table(app.draft, d.p, d.p.name)}
     {:else if d.kind === 'center'}
       <div class="stack">
-        <p>« {d.p.name} » contient un centre corrigé : {#each [['gauche', d.p.left.center], ['droit', d.p.right.center]] as const as [side, c] (side)}{#if c.x || c.y}<span class="mono"> {pct(Math.hypot(c.x, c.y))}</span> sur le stick {side}.{/if}{/each}</p>
-        <p>Cette correction vaut pour la manette qui l’a mesurée. Sur une autre, elle décale le stick au repos. Gardez-la seulement si ce profil vient de votre propre manette.</p>
-        <div class="row wrap" style="justify-content:flex-end"><button class="btn" onclick={() => (dialog = null)}>Garder ce centre</button><button class="btn primary" onclick={() => void submit()}>Remettre à zéro</button></div>
+        <p>« {d.p.name} » décale le centre : {#each [['gauche', d.p.left.center], ['droit', d.p.right.center]] as const as [side, c] (side)}{#if c.x || c.y}<span class="mono"> {pct(Math.hypot(c.x, c.y))}</span> sur le stick {side}.{/if}{/each}</p>
+        <p><b>Vient-il de votre propre manette ?</b> Cette correction ne vaut que pour la manette qui l’a mesurée. Sur une autre, elle fausse le repos du stick.</p>
+        <p class="dim small">Les zones mortes peuvent aussi venir de l’autre manette. VECTOR les garde : vérifiez-les dans le Stick Lab.</p>
+        <div class="row wrap"><button class="btn primary" onclick={() => void submit()}>Non, remettre à zéro</button><button class="btn" onclick={keepCenter}>Oui, garder ce centre</button></div>
       </div>
     {:else}
       <form class="stack" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
@@ -195,6 +203,7 @@
   .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ctl); transition: border var(--t2) var(--ease); }
   .pick:hover .dot { border-color: var(--text2); }
   .on .dot { border: 5px solid var(--accent); }
+  .note-text { white-space: pre-line; overflow-wrap: anywhere; }
   .tag { margin-left: 9px; font-size: 12px; color: var(--text2); }
   .tag.act { color: var(--accent); }
   .acts { gap: 0; flex-wrap: wrap; }

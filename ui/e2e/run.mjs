@@ -388,7 +388,7 @@ try {
     await give();
     await a.until('question', "return document.querySelector('dialog')?.innerText.includes('5,0')");
     await shot('profils-centre');
-    await a.click('Remettre à zéro');
+    await a.click('Non, remettre à zéro');
     await a.until('fermé', "return !document.querySelector('dialog')");
     const [first] = await friends();
     assert.deepEqual(first.left.center, { x: 0, y: 0 });
@@ -396,7 +396,7 @@ try {
     assert.equal(first.description, 'Pour les aériens');
     await give();
     await a.until('question', "return !!document.querySelector('dialog')");
-    await a.click('Garder ce centre');
+    await a.click('Oui, garder ce centre');
     await a.until('fermé', "return !document.querySelector('dialog')");
     assert.equal((await friends()).filter((x) => x.left.center.x === 0.04).length, 1);
     // Note modifiée, puis relue dans le fichier exporté.
@@ -407,8 +407,15 @@ try {
     await a.ev("document.querySelector('dialog form').requestSubmit()");
     await a.until('liste', "return !document.querySelector('dialog')&&document.querySelector('.list').innerText.includes('Essai 2')");
     assert.equal(JSON.parse(readFileSync(join(a.dir, await a.inv('export_profile', { id: first.id })), 'utf8')).description, 'Essai 2');
-    for (const x of await friends()) await a.inv('delete_profile', { id: x.id });
-    // Réglage en cours : l'export le laisse de côté, et le dit.
+    // Supprimés par la page : sa liste doit rester juste pour les tests suivants.
+    for (let left = (await friends()).length; left; left--) {
+      await a.click('Supprimer Ami');
+      await a.until('confirmation', "return !!document.querySelector('dialog form')");
+      await a.ev("document.querySelector('dialog form').requestSubmit()");
+      await a.until('supprimé', `return !document.querySelector('dialog')&&[...document.querySelectorAll('.list li b')].filter(b=>b.innerText==='Ami').length===${left - 1}`);
+    }
+  });
+  await test('export pendant un réglage : laissé de côté, et dit', async () => {
     await a.click('Stick Lab');
     await a.until('champ', "return !!document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]')");
     await type('Intérieure, valeur exacte', '33');
@@ -417,9 +424,8 @@ try {
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
     await a.ev("[...document.querySelectorAll('.list li.on .acts button')].find(b=>b.innerText.trim()==='Exporter').click()");
     await a.until('avertissement', "return document.querySelector('.toasts').innerText.includes('sans vos modifications en cours')");
-    await a.click('Abandonner les modifications');
-    await a.until('propre', "return !document.querySelector('.dirty')");
   });
+  await abandon();
   await test('mesure du stick en simulation', async () => {
     await a.click('Diagnostic');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Diagnostic'");
@@ -526,7 +532,7 @@ try {
     await a.until('liste', "return !!document.querySelector('.list li.on')");
     await a.ev("[...document.querySelectorAll('.list li.on button')].find(b=>b.textContent.trim()==='Historique').click()");
     await a.until('versions', "return !!document.querySelector('dialog .revs button')");
-    await a.ev("document.querySelector('dialog .revs button').click()");
+    await a.ev("[...document.querySelectorAll('dialog .revs button')].find(b=>b.textContent.trim()==='Restaurer').click()");
     await a.until('refus', "return !!document.querySelector('dialog .note.warn')");
     await closeDialog();
     await a.click('Abandonner les modifications');
@@ -572,7 +578,7 @@ try {
     await a.ev("[...document.querySelectorAll('.list button')].filter(b=>b.textContent.trim()==='Dupliquer').at(-1).click()");
     await a.until('dialogue', "return !!document.querySelector('dialog input')");
     await a.ev("const e=document.querySelector('dialog input');e.value='   ';e.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog form').requestSubmit()");
-    await a.until('erreur', "return !!document.querySelector('dialog [role=alert]')?.innerText");
+    await a.until('erreur', "return !!document.querySelector('dialog [role=alert]')?.innerText.includes('entre 1 et 60')");
     await shot('dialogue-erreur');
     await closeDialog();
   });

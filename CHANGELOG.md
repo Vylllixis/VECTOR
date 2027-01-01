@@ -12,7 +12,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - « Je veux… » en haut du Stick Lab : cinq buts courants, chacun ouvre le réglage qui convient sans rien changer.
 - **Comparer** et **Différences** superposent le contour et la courbe des deux versions, au-dessus de la liste.
 - Partage de profils : note modifiable, lien vers le dossier des exports, et avertissement si l'export laisse de côté des
-  réglages en cours. Un profil importé qui corrige le centre d'une autre manette peut être remis à zéro.
+  réglages en cours. À l'import, le centre corrigé d'une autre manette peut être remis à zéro.
 - Historique d'un profil : « Différences » montre ce qu'une version changerait avant de la restaurer.
 
 ### Modifié

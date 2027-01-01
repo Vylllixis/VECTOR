@@ -211,6 +211,19 @@ try {
     await a.until('points', "return document.querySelectorAll('circle.pt').length===3");
     await a.click('Ajouter un point');
     await a.until('ajout', "return document.querySelectorAll('circle.pt').length===4");
+    // Une frappe s'annule avec Échap, une valeur trop grande est ramenée à la limite.
+    const cell = '[aria-label="Point 2, sortie"]';
+    const was = await a.ev(`return document.querySelector('${cell}').value`);
+    await a.ev(`const e=document.querySelector('${cell}');e.focus();e.select()`);
+    await a.cmd('Input.insertText', { text: '0,9' });
+    await a.key('Escape', 'Escape');
+    await a.until('frappe annulée', `return document.querySelector('${cell}').value==='${was}'`);
+    await type('Point 2, sortie', '7');
+    await a.until('ramenée', `return document.querySelector('${cell}').value==='1,000'`);
+    // Validée, puis annulée depuis le champ lui-même.
+    await a.ev(`document.querySelector('${cell}').focus()`);
+    await a.key('z', 'KeyZ', CTRL);
+    await a.until('annulée', `return document.querySelector('${cell}').value==='${was}'`);
     await type('Point 2, sortie', '0,05');
     await a.until('saisie appliquée', "return document.querySelectorAll('circle.pt')[1].getAttribute('aria-valuenow')==='0.05'");
     await a.ev("const p=document.querySelectorAll('circle.pt')[2];p.focus();p.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',shiftKey:true,bubbles:true}))");

@@ -346,7 +346,8 @@ impl StickPipeline {
                 let (a, b) = self.zone(co, s);
                 (Vec2::new(co * a, s * a), Vec2::new(co * b, s * b))
             };
-            // Stick à fond : le même calcul que la sortie, courbe et anti-zone morte comprises.
+            // À 100 % de course : le même calcul que la sortie, courbe et anti-zone morte comprises.
+            // La forme native laisse passer ce qui dépasse : sa sortie peut sortir de ce contour.
             let end = self.shape(co, s, 1.0, full);
             let mut o = self
                 .limit_output(Vec2::new(

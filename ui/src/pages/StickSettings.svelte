@@ -127,7 +127,7 @@
 
 <Section title="Limite d’entrée" summary={shapeLabel(c.limit)}>
   <p class="dim small">Contour physique considéré comme 100 % de course. Le cercle convient à un stick dont la butée est ronde.</p>
-  {#if c.output.kind === 'native'}<p class="note"><Icon name="info" /><span>Avec la forme de sortie Native, la course n’est pas étirée jusqu’à 100 % : ce contour change peu la sortie. Pour un stick qui n’atteint plus le bord, réglez la zone morte extérieure ou choisissez une autre forme de sortie.</span></p>{/if}
+  {#if c.output.kind === 'native'}<p class="note"><Icon name="info" /><span>Avec la forme de sortie Native, la course n’est pas étirée jusqu’à 100 %. Avec une courbe linéaire, ce contour change peu la sortie ; avec une autre courbe, il change surtout les diagonales. Pour un stick qui n’atteint plus le bord, réglez la zone morte extérieure ou choisissez une autre forme de sortie.</span></p>{/if}
   <ShapeEditor label="Contour d’entrée" shape={c.limit} def={d.limit} only={['circle', 'native', 'square', 'roundedSquare', 'octagon', 'superellipse', 'hybrid', 'free']} onedit={(k, f) => app.editStick(`limit.${k}`, (s) => f(s.limit))} />
 </Section>
 

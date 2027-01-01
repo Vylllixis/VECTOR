@@ -558,7 +558,7 @@ fn contours_dans_le_repere_de_l_entree() {
 
 #[test]
 fn contour_cible_atteint_par_la_sortie() {
-    // Le contour dessiné est la sortie du stick à fond, dans chaque direction et pour chaque réglage.
+    // Le contour dessiné est la sortie à 100 % de course, dans chaque direction.
     let end = |y: f64| vec![Point { x: 0.0, y: 0.0 }, Point { x: 1.0, y }];
     for (axial, last) in [(false, 1.0), (true, 1.0), (false, 0.8), (true, 0.8)] {
         let c = cfg(|c| {
@@ -568,6 +568,13 @@ fn contour_cible_atteint_par_la_sortie() {
             c.curve.kind = CurveKind::Points;
             c.curve.points = end(last);
             c.sensitivity.x = 0.9;
+            if last < 1.0 {
+                c.output.kind = ShapeKind::Square;
+                c.sensitivity.global = 1.5;
+                c.invert_x = true;
+                c.limits.left = 0.8;
+                c.clamp = ClampMode::PreserveAngle;
+            }
         });
         for (i, q) in StickPipeline::new(&c)
             .contours(72)

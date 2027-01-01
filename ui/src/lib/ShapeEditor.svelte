@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from './app.svelte';
   import Field from './Field.svelte';
-  import { clamp, num, pct, roundTo } from './format';
+  import { clamp, num, pct, roundTo, smooth } from './format';
   import { SHAPES } from './labels';
   import type { Shape, ShapeKind } from './types';
 
@@ -33,7 +33,7 @@
       const i = Math.floor(k / 8);
       const t = (k % 8) / 8;
       const a = shape.radii[i] ?? 1;
-      return `${k ? 'L' : 'M'}${pos(k / 8, a + ((shape.radii[(i + 1) % n] ?? 1) - a) * t * t * (3 - 2 * t)).map((v) => v.toFixed(1)).join(' ')}`;
+      return `${k ? 'L' : 'M'}${pos(k / 8, a + ((shape.radii[(i + 1) % n] ?? 1) - a) * smooth(t)).map((v) => v.toFixed(1)).join(' ')}`;
     }).join('') + 'Z',
   );
   /** Indices liés par symétrie : axes = gauche/droite et haut/bas ; full = également les diagonales. */
@@ -55,7 +55,7 @@
         const x = (i / m) * old.length;
         const a = old[Math.floor(x) % old.length] ?? 1;
         const b = old[(Math.floor(x) + 1) % old.length] ?? 1;
-        return roundTo(a + (b - a) * (x % 1), 0.001);
+        return roundTo(a + (b - a) * smooth(x % 1), 0.001);
       });
       sel = 0;
     });
@@ -79,7 +79,7 @@
 
 <label class="pick">{label}
   <select class="select" value={shape.kind} onchange={(e) => { const k = e.currentTarget.value as ShapeKind; onedit('kind', (s) => (s.kind = k)); }}>
-    {#each SHAPES.filter((s) => !only || only.includes(s.id)) as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+    {#each SHAPES.filter((s) => !only || only.includes(s.id) || s.id === shape.kind) as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
   </select>
 </label>
 <p class="dim small">{info?.hint}.</p>

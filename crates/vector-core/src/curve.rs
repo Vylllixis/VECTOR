@@ -98,7 +98,7 @@ impl Curve {
         let mut out = Vec::new();
         if self.kind == CurveKind::Points {
             if self.points.windows(2).any(|w| w[1].y < w[0].y) {
-                out.push("La courbe redescend : pousser davantage le stick réduira la sortie sur une partie de la course.".into());
+                out.push("La courbe redescend : pousser davantage réduira la sortie sur une partie de la course.".into());
             }
             if self.points.first().is_some_and(|p| p.y > 0.0) {
                 out.push("La courbe ne part pas de zéro : la sortie sautera dès la sortie de la zone morte.".into());

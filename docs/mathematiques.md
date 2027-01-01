@@ -84,6 +84,8 @@ Sortie nulle sous 10⁻¹² ; dénominateurs bornés ; NaN et infinis remplacés
 
 - Centre : médiane par axe. Zone morte proposée : max(P99 du bruit, erreur de retour) × 1,25.
 - Circularité : écart-type / moyenne des rayons maximaux sur 36 secteurs de 10°. Au moins 90 % doivent être parcourus.
+- Un secteur plus court de 15 % que ses voisins des deux côtés est signalé comme un creux (40° au plus) et n'entre pas dans la zone morte extérieure proposée.
+- Erreur de retour : médiane du dernier quart de la capture. Une capture encore en mouvement, ou sans poussée, est refusée.
 - Écart-type de population ; percentiles par interpolation linéaire.
 - « États non lus » : sauts du compteur XInput. Ce compteur n'avance que si l'état change.
 - Aucune de ces valeurs n'est une latence physique : il faudrait filmer ou instrumenter la manette.

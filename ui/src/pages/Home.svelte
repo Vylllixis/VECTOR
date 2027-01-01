@@ -8,7 +8,7 @@
   import Pad from '../lib/Pad.svelte';
   import PadView from '../lib/PadView.svelte';
   import Segmented from '../lib/Segmented.svelte';
-  import { pct } from '../lib/format';
+  import { inner, pct } from '../lib/format';
 
   /** 3D interrompue pour cette fois : le choix enregistré ne change pas. */
   let lost = $state(false);
@@ -19,7 +19,7 @@
   const sum = (s: typeof l): string => {
     const shape = SHAPES.find((x) => x.id === s.output.kind)?.label ?? '';
     const curve = CURVES.find((x) => x.id === s.curve.kind)?.label ?? '';
-    return `${s.output.kind === 'free' ? 'Forme libre' : `Forme ${shape.toLowerCase()}`}${s.output.kind === 'hybrid' ? ` ${pct(s.output.hybrid, 0)}` : ''}, courbe ${curve.toLowerCase()}, zone morte ${s.deadzone.mode === 'none' ? 'nulle' : pct(s.deadzone.innerX)}`;
+    return `${s.output.kind === 'free' ? 'Forme libre' : `Forme ${shape.toLowerCase()}`}${s.output.kind === 'hybrid' ? ` ${pct(s.output.hybrid, 0)}` : ''}, courbe ${curve.toLowerCase()}, zone morte ${s.deadzone.mode === 'none' ? 'nulle' : inner(s.deadzone)}`;
   };
 </script>
 

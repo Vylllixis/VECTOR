@@ -160,6 +160,10 @@ impl Live {
         for d in self.density.iter_mut() {
             d.fill(0);
         }
+        self.clear_timing();
+    }
+    /// Nouvelle manette ou nouvelle cadence : mélangées aux anciennes, les durées ne décriraient ni l'une ni l'autre.
+    fn clear_timing(&mut self) {
         self.loops.clear();
         self.packets.clear();
         self.compute.clear();
@@ -301,6 +305,7 @@ impl Engine {
             last_packet_at: now,
             last_sent: None,
             last_seen: None,
+            fresh: true,
             signal: Signal::Rotation,
             seed: 1,
             sim_start: now,
@@ -400,7 +405,7 @@ impl Engine {
             .trail
             .since(since)
             .enumerate()
-            .filter(|(i, _)| (n - 1 - i).is_multiple_of(step))
+            .filter(|(i, p)| (n - 1 - i).is_multiple_of(step) || p.left[0].is_nan())
             .map(|(_, p)| {
                 let v = if side == Side::Left { p.left } else { p.right };
                 [
@@ -576,6 +581,8 @@ struct Worker {
     last_packet_at: Instant,
     last_sent: Option<PadState>,
     last_seen: Option<(PadState, PadState)>,
+    /// Prochaine lecture précédée d'une attente, pas d'un tour de boucle.
+    fresh: bool,
     signal: Signal,
     seed: u64,
     sim_start: Instant,
@@ -611,6 +618,7 @@ impl Worker {
                 if activation && !self.slept {
                     // Réussie ou non, l'activation a pris du temps : ce n'est pas une veille.
                     previous = Instant::now();
+                    self.fresh = true;
                 }
             }
             let now = Instant::now();
@@ -939,7 +947,13 @@ impl Worker {
                 self.sim_index = 0;
                 self.pipe.reset();
             }
-            Cmd::Rate(hz) => self.period = period(hz),
+            // Renvoyée à chaque enregistrement des paramètres : inchangée, elle n'efface rien.
+            Cmd::Rate(hz) if period(hz) == self.period => {}
+            Cmd::Rate(hz) => {
+                self.period = period(hz);
+                self.fresh = true;
+                lock(&self.live).clear_timing();
+            }
             Cmd::Vibrate(a, b, d, tx) => {
                 let ok = self.current.is_some_and(|s| self.input.vibrate(s, a, b));
                 if let (true, Some(s)) = (ok, self.current) {
@@ -991,11 +1005,21 @@ impl Worker {
         self.slots = None;
         self.last_packet = None;
         self.last_seen = None;
+        self.fresh = true;
         self.pipe.reset();
         if self.mode == Mode::Output {
             self.transmit(PadState::default());
         }
+        let t = (Instant::now() - self.started).as_secs_f64();
         let mut l = lock(&self.live);
+        if l.connected {
+            // Rupture du tracé : rien n'a été lu ensuite, la dernière valeur ne doit pas se prolonger.
+            l.trail.push(TrailPoint {
+                t,
+                left: [f32::NAN; 4],
+                right: [f32::NAN; 4],
+            });
+        }
         l.connected = self.mode == Mode::Simulation;
         l.slot = None;
         l.aside = None;
@@ -1060,6 +1084,7 @@ impl Worker {
                 l.slot = Some(s);
                 l.aside = None;
                 if !brief {
+                    l.clear_timing();
                     l.notice(
                         "ok",
                         format!("Manette connectée sur l’emplacement {}.", s + 1),
@@ -1101,7 +1126,8 @@ impl Worker {
     fn tick(&mut self, now: Instant, gap: Duration) {
         let Some(r) = self.acquire(now) else { return };
         let new = self.last_packet != Some(r.packet);
-        let packet_gap = if new {
+        // En simulation, aucun paquet XInput n'est lu : aucune cadence de manette à afficher.
+        let packet_gap = if new && self.mode != Mode::Simulation {
             self.last_packet.map(|p| {
                 (
                     r.packet.wrapping_sub(p),
@@ -1149,8 +1175,10 @@ impl Worker {
         }
 
         let key = (r.state, trace.output);
-        let changed = self.last_seen != Some(key);
-        self.last_seen = Some(key);
+        let before = self.last_seen.replace(key);
+        let changed = before != Some(key);
+        // L'attente d'une manette n'est pas un intervalle entre deux lectures.
+        let fresh = std::mem::take(&mut self.fresh);
 
         let t = (now - self.started).as_secs_f64();
         let mut l = lock(&self.live);
@@ -1160,10 +1188,13 @@ impl Worker {
         l.trace = trace;
         l.reads += 1;
         // Pendant une veille, la boucle ne tournait pas : ce n'est pas un intervalle entre deux lectures.
-        if gap <= RESUME_GAP {
+        if gap <= RESUME_GAP && !fresh {
             l.loops.push(gap.as_secs_f64() * 1e6);
         }
-        l.compute.push(compute);
+        // En analyse, rien n'est transformé : il n'y a pas de calcul à chronométrer.
+        if self.mode != Mode::Analysis {
+            l.compute.push(compute);
+        }
         if let Some(s) = sent {
             l.send.push(s);
         }
@@ -1185,7 +1216,12 @@ impl Worker {
                 left: q(a, o.left),
                 right: q(b, o.right),
             });
+            // Chaque grille suit son stick : un stick immobile n'est pas « passé » à chaque geste de l'autre.
+            let old = before.map(|(r, o)| [r.left, o.left, r.right, o.right]);
             for (g, v) in [a, o.left, b, o.right].into_iter().enumerate() {
+                if old.is_some_and(|old| old[g] == v) {
+                    continue;
+                }
                 let i = cell(v);
                 l.density[g][i] = l.density[g][i].saturating_add(1);
             }

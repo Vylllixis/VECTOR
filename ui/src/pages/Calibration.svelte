@@ -2,6 +2,7 @@
   import { onDestroy, tick } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
+  import Act from '../lib/Act.svelte';
   import { num, pct, signed } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import { CALIB, SIDE_LABEL } from '../lib/labels';
@@ -92,7 +93,8 @@
       }
     } catch (e) {
       const text = String(e);
-      const at = Math.max(0, ['repos', 'rotation', 'directions', 'diagonales', 'relâchement'].findIndex((k) => text.includes(`Étape ${k}`)));
+      const named = ['repos', 'rotation', 'directions', 'diagonales', 'relâchement'].findIndex((k) => text.includes(`Étape ${k}`));
+      const at = named < 0 ? done : named; // sans étape nommée, recommencer du début ne changerait rien
       if (mine !== attempt) return;
       if (at <= done) {
         failure = text;
@@ -113,7 +115,9 @@
       if (document.activeElement === document.body) cols?.querySelector('h2')?.focus({ preventScroll: true });
     });
   });
+  const REFUSED = 'Corrigez d’abord le réglage signalé en rouge, en haut : la correction ne serait pas appliquée.';
   async function apply(): Promise<void> {
+    if (app.errors.length) return app.toast('warn', REFUSED);
     // Recalculée sur les réglages du moment : le profil a pu changer depuis l'analyse, ou pendant ce calcul.
     let r: CalibReport | undefined;
     for (let base = null; base !== app.draft[app.side]; ) {
@@ -148,7 +152,7 @@
         <h2 tabindex="-1">{SIDE_LABEL[app.side]}</h2>
         {#if app.mode === 'simulation'}{@render fake('Simulation en cours : vous pouvez découvrir les étapes, mais seule une vraie manette peut être calibrée.')}{/if}
         <p class="dim">Comptez environ une minute. Commencez manette posée, sans toucher le stick.</p>
-        <button class="btn primary" onclick={begin}>Commencer</button>
+        <Act kind="primary" why={app.errors.length > 0 && REFUSED} onclick={begin}>Commencer</Act>
       {:else if cur}
         <div class="stack" aria-live="polite"><h2 tabindex="-1">{cur.title}</h2>
           <p class="big">{cur.text}</p></div>
@@ -166,9 +170,9 @@
           <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>
           <tr><td>Bruit au repos, P99</td><td class="mono">{pct(r.rest.p99, 2)}</td></tr>
           <tr><td>Erreur de retour</td><td class="mono">{pct(r.releaseError, 2)}</td></tr>
-          <tr><td>Dispersion du rayon</td><td class="mono">{num(r.circularityError, 2)} %</td></tr>
-          <tr><td>Droite, haut, gauche, bas</td><td class="mono">{r.cardinals.map((v) => num(v, 2)).join('  ')}</td></tr>
-          <tr><td>NE, NO, SO, SE (norme)</td><td class="mono">{r.diagonals.map((v) => num(v, 2)).join('  ')}</td></tr>
+          <tr><td>Dispersion du rayon, depuis le point d’arrêt</td><td class="mono">{num(r.circularityError, 2)} %</td></tr>
+          <tr><td>Droite, haut, gauche, bas, depuis le point d’arrêt</td><td class="mono">{r.cardinals.map((v) => num(v, 2)).join('  ')}</td></tr>
+          <tr><td>NE, NO, SO, SE, depuis le point d’arrêt</td><td class="mono">{r.diagonals.map((v) => num(v, 2)).join('  ')}</td></tr>
           <tr><td>Échantillons au repos</td><td class="mono">{r.rest.count}</td></tr>
         </tbody></table>
         <div style="height:210px"><Polar sectors={r.sectors} /></div>
@@ -195,6 +199,6 @@
   .fill { height: 100%; background: var(--accent); transform-origin: left; }
   .says { display: flex; flex-direction: column; gap: 6px; }
   .notes { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-  .stack > .btn { align-self: flex-start; }
+  .stack > :global(.btn) { align-self: flex-start; }
   @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .plot { height: 320px; } }
 </style>

@@ -3,7 +3,7 @@
   import Field from '../lib/Field.svelte';
   import Icon from '../lib/Icon.svelte';
   import { DEADZONES, SHAPES, CURVES } from '../lib/labels';
-  import { num, pct, signed } from '../lib/format';
+  import { inner, num, pct, signed } from '../lib/format';
   import Section from '../lib/Section.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import ShapeEditor from '../lib/ShapeEditor.svelte';
@@ -13,14 +13,25 @@
   let c = $derived(app.draft[app.side]);
   let d = $derived(app.defaults.stick);
   let p = $derived(app.previews[app.side]);
-  let linked = $state(true);
+  /** Liés par choix, et seulement si les deux axes sont égaux : une valeur verticale différente doit se voir. */
+  let link = $state(true);
+  let same = $derived(c.deadzone.innerX === c.deadzone.innerY && c.deadzone.outerX === c.deadzone.outerY && c.antiDeadzone.x === c.antiDeadzone.y);
+  let linked = $derived(link && same);
+  const relink = (on: boolean): void => {
+    link = on;
+    if (on && !same) app.editStick('lier', (s) => { s.deadzone.innerY = s.deadzone.innerX; s.deadzone.outerY = s.deadzone.outerX; s.antiDeadzone.y = s.antiDeadzone.x; });
+  };
   const shapeLabel = (s: Shape): string => (s.kind === 'hybrid' ? `Cercle–carré ${pct(s.hybrid, 0)}` : (SHAPES.find((x) => x.id === s.kind)?.label ?? ''));
-  const dz = (axis: 'X' | 'Y', which: 'inner' | 'outer', v: number): void =>
+  /** Un axe réglé seul reste seul, même si sa valeur passe par celle de l'autre pendant le geste. */
+  const alone = (): void => { if (!linked) link = false; };
+  const dz = (axis: 'X' | 'Y', which: 'inner' | 'outer', v: number): void => {
+    alone();
     app.editStick(`dz.${which}${linked ? '' : axis}`, (s) => {
       if (linked || axis === 'X') s.deadzone[`${which}X`] = v;
       if (linked || axis === 'Y') s.deadzone[`${which}Y`] = v;
       if (which === 'inner' && v > 0 && s.deadzone.mode === 'none') s.deadzone.mode = 'radial';
     });
+  };
   /** Un but, et l'endroit qui le règle. Rien n'est changé : la section s'ouvre et prend le focus. */
   const GOALS: { want: string; use: string; go: 'calibration' | 'curves' | 's-output' | 's-magnet' | 's-dead' }[] = [
     { want: 'Supprimer un tremblement au repos', use: 'Calibration', go: 'calibration' },
@@ -37,14 +48,15 @@
     s.querySelector('summary')?.focus({ preventScroll: true });
     s.scrollIntoView({ block: 'start' });
   };
-  const anti = (axis: 'x' | 'y', v: number): void =>
+  const anti = (axis: 'x' | 'y', v: number): void => {
+    alone();
     app.editStick(`anti.${linked ? '' : axis}`, (s) => {
       if (linked || axis === 'x') s.antiDeadzone.x = v;
       if (linked || axis === 'y') s.antiDeadzone.y = v;
     });
+  };
 </script>
 
-{#if app.errors.length}<div class="pad"><div class="note error" role="alert"><Icon name="error" /><span>{app.errors.join('\n')}{'\n'}Le moteur garde les derniers réglages valides.</span></div></div>{/if}
 {#each p?.warnings ?? [] as w (w)}<div class="pad"><div class="note warn"><Icon name="warn" /><span>{w}</span></div></div>{/each}
 
 <Section title="Je veux…" summary="Par où commencer">
@@ -60,15 +72,15 @@
   {#if c.magnet.enabled}
     <div class="pick"><span>Directions</span><Segmented label="Directions" value={String(c.magnet.directions)} options={[{ id: '4', label: '4' }, { id: '8', label: '8' }]} onchange={(v) => app.editStick('mgd', (s) => { const m = s.magnet; m.directions = v === '8' ? 8 : 4; const max = 180 / m.directions; m.angleDeg = Math.min(m.angleDeg, max - 1); m.blendDeg = Math.min(m.blendDeg, max - m.angleDeg); })} /></div>
     <Field label="Angle" value={c.magnet.angleDeg} def={d.magnet.angleDeg} min={0} max={Math.min(30, 180 / c.magnet.directions - 1)} step={0.1} unit="deg" hint="De chaque côté de l’axe." tech="Tout ce qui se trouve à moins de cet angle de l’axe est ramené exactement dessus. Plus il est grand, plus les petites corrections près de l’axe sont perdues." onchange={(v) => app.editStick('mga', (s) => { s.magnet.angleDeg = v; s.magnet.blendDeg = Math.min(s.magnet.blendDeg, 180 / s.magnet.directions - v); })} />
-    <Field label="Transition" value={c.magnet.blendDeg} def={d.magnet.blendDeg} min={1} max={Math.min(30, 180 / c.magnet.directions - c.magnet.angleDeg)} step={0.1} unit="deg" hint="Évite un à-coup en quittant l’axe." tech="Portion d’angle qui rattrape la direction réelle. Courte, le stick quitte l’axe brusquement ; longue, la sortie est douce mais l’aimant se fait sentir plus loin." onchange={(v) => app.editStick('mgb', (s) => (s.magnet.blendDeg = v))} />
+    <Field label="Transition" value={c.magnet.blendDeg} def={Math.min(d.magnet.blendDeg, 180 / c.magnet.directions - c.magnet.angleDeg)} min={1} max={Math.min(30, 180 / c.magnet.directions - c.magnet.angleDeg)} step={0.1} unit="deg" hint="Évite un à-coup en quittant l’axe." tech="Portion d’angle qui rattrape la direction réelle. Courte, le stick quitte l’axe brusquement ; longue, la sortie est douce mais l’aimant se fait sentir plus loin." onchange={(v) => app.editStick('mgb', (s) => (s.magnet.blendDeg = v))} />
   {/if}
 </Section>
 
-<Section id="s-dead" title="Zones mortes" open summary={c.deadzone.mode === 'none' ? 'Aucune' : pct(c.deadzone.innerX)}>
+<Section id="s-dead" title="Zones mortes" open summary={c.deadzone.mode === 'none' ? 'Aucune' : inner(c.deadzone)}>
   <label class="pick">Mode<select class="select" value={c.deadzone.mode} onchange={(e) => { const m = e.currentTarget.value as DeadzoneMode; app.editStick('dz.mode', (s) => (s.deadzone.mode = m)); }}>
     {#each DEADZONES as m (m.id)}<option value={m.id}>{m.label}</option>{/each}</select></label>
   <p class="dim small">{DEADZONES.find((m) => m.id === c.deadzone.mode)?.hint}.</p>
-  <Toggle label="Lier horizontal et vertical" checked={linked} onchange={(v) => (linked = v)} />
+  <Toggle label="Lier horizontal et vertical" checked={linked} hint={same ? '' : 'Lier donne aux valeurs verticales celles de l’horizontale.'} onchange={relink} />
   <Field label={linked ? 'Intérieure' : 'Intérieure horizontale'} value={c.deadzone.innerX} def={0} min={0} max={0.5} tech="Sous ce seuil, la sortie est nulle. Au-delà, la course restante est étirée depuis zéro : il n’y a pas de saut au bord. Augmenter ce réglage efface plus de drift et supprime autant de course utile." onchange={(v) => dz('X', 'inner', v)} />
   {#if !linked}<Field label="Intérieure verticale" value={c.deadzone.innerY} def={0} min={0} max={0.5} onchange={(v) => dz('Y', 'inner', v)} />{/if}
   <Field label={linked ? 'Extérieure' : 'Extérieure horizontale'} value={c.deadzone.outerX} def={0} min={0} max={0.5} tech="Portion de fin de course ignorée : 100 % est atteint avant la butée. Utile si le stick n’atteint pas 1 dans toutes les directions." onchange={(v) => dz('X', 'outer', v)} />
@@ -108,13 +120,14 @@
   <Field label="Centre X" value={c.center.x} def={0} min={-0.3} max={0.3} tech="Position de repos mesurée. Elle est soustraite, puis chaque demi-axe est étiré pour que la butée reste à 1. La page Calibration propose cette valeur." onchange={(v) => app.editStick('cx', (s) => (s.center.x = v))} />
   <Field label="Centre Y" value={c.center.y} def={0} min={-0.3} max={0.3} onchange={(v) => app.editStick('cy', (s) => (s.center.y = v))} />
   <Toggle label="Compensation de drift" checked={c.drift.enabled} hint="Suit lentement le centre au repos." tech="Près du centre, l’estimation se rapproche de la position lue avec une constante de temps de 2 s, limitée à ±10 %. Aucune latence. Risque : un petit appui maintenu plusieurs secondes finit par être pris pour du drift, puis donne une légère sortie opposée au relâchement." onchange={(v) => app.editStick('dr', (s) => (s.drift.enabled = v))} />
-  {#if c.drift.enabled}<Field label="Fenêtre de drift" value={c.drift.window} def={d.drift.window} min={0} max={0.2} onchange={(v) => app.editStick('dw', (s) => (s.drift.window = v))} />{/if}
+  {#if c.drift.enabled}<Field label="Fenêtre de drift" value={c.drift.window} def={d.drift.window} min={0.005} max={0.2} onchange={(v) => app.editStick('dw', (s) => (s.drift.window = v))} />{/if}
   <Field label="Filtre de bruit" value={c.noise} def={0} min={0} max={0.05} hint="Désactivé par défaut." tech="Ignore les variations plus petites que ce seuil. Aucune latence, mais la résolution fine diminue d’autant et la sortie avance par petits pas." onchange={(v) => app.editStick('no', (s) => (s.noise = v))} />
   <Field label="Lissage" value={c.smoothingMs} def={0} min={0} max={50} step={0.1} unit="ms" hint="Désactivé par défaut. Ajoute un retard." tech="Filtre passe-bas du premier ordre : 63 % d’un changement est transmis après cette durée. Un mouvement continu est retardé d’autant. À éviter pour un jeu rapide." onchange={(v) => app.editStick('sm', (s) => (s.smoothingMs = v))} />
 </Section>
 
 <Section title="Limite d’entrée" summary={shapeLabel(c.limit)}>
   <p class="dim small">Contour physique considéré comme 100 % de course. Le cercle convient à un stick dont la butée est ronde.</p>
+  {#if c.output.kind === 'native'}<p class="note"><Icon name="info" /><span>Avec la forme de sortie Native, la course n’est pas étirée jusqu’à 100 %. Avec une courbe linéaire, ce contour change peu la sortie ; avec une autre courbe, il change surtout les diagonales. Pour un stick qui n’atteint plus le bord, réglez la zone morte extérieure ou choisissez une autre forme de sortie.</span></p>{/if}
   <ShapeEditor label="Contour d’entrée" shape={c.limit} def={d.limit} only={['circle', 'native', 'square', 'roundedSquare', 'octagon', 'superellipse', 'hybrid', 'free']} onedit={(k, f) => app.editStick(`limit.${k}`, (s) => f(s.limit))} />
 </Section>
 

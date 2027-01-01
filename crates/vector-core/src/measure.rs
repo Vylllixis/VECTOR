@@ -1,5 +1,5 @@
 //! Mesures sur capture brute : repos, circularité, retour au centre. Aucun lissage.
-use crate::calib::{sector_maxima, SECTORS};
+use crate::calib::{dips, sector_maxima, SECTORS};
 use crate::state::Vec2;
 use crate::stats::Summary;
 use serde::Serialize;
@@ -29,6 +29,8 @@ pub struct Rest {
 #[serde(rename_all = "camelCase")]
 pub struct Circularity {
     pub sectors: Vec<f64>,
+    /// Secteurs creux, sans doute mal appuyés.
+    pub dips: Vec<usize>,
     pub coverage: f64,
     /// Rayon maximal par secteur parcouru.
     pub radius: Summary,
@@ -95,6 +97,7 @@ pub fn circularity(s: &[Timed]) -> Option<Circularity> {
         radius: Summary::of(seen.iter().copied())?,
         unit_error: 100.0 * seen.iter().map(|r| (r - 1.0).abs()).sum::<f64>() / seen.len() as f64,
         axis_max: [max(|v| v.x), max(|v| v.y), max(|v| -v.x), max(|v| -v.y)],
+        dips: dips(&sectors),
         sectors,
     })
 }
@@ -115,7 +118,14 @@ pub fn returns(s: &[Timed]) -> Returns {
         let end = (i..s.len())
             .find(|&j| s[j].t - s[i].t > 1.0 || (j > i && s[j].v.norm() >= START))
             .unwrap_or(s.len());
-        let w = &s[i..end];
+        let mut w = &s[i..end];
+        // Coupée par une nouvelle poussée : sa montée n'appartient pas à ce retour.
+        if end < s.len() && s[end].v.norm() >= START {
+            let med = |f: fn(&Timed) -> f64| Summary::of(w.iter().map(f)).map_or(0.0, |m| m.median);
+            let stop = Vec2::new(med(|p| p.v.x), med(|p| p.v.y));
+            let last = w.iter().rposition(|p| dist(p.v, stop) < NEAR);
+            w = &w[..last.map_or(w.len(), |k| k + 1)];
+        }
         let tail = &w[w.partition_point(|p| p.t < w[w.len() - 1].t - HOLD_S)..];
         let fin = mean(tail);
         let settled = fin.norm() < 0.2
@@ -148,7 +158,11 @@ pub fn returns(s: &[Timed]) -> Returns {
 
 /// Seule la partie pertinente est renvoyée : le repos n'a de sens que sans mouvement.
 pub fn analyze(s: &[Timed]) -> Measures {
-    let peak = s.iter().map(|p| p.v.norm()).fold(0.0, f64::max);
+    // Le repos se juge sur ce qui bouge, pas sur la distance à zéro : un stick décalé peut être immobile.
+    let med = |f: fn(&Timed) -> f64| Summary::of(s.iter().map(f)).map_or(0.0, |m| m.median);
+    let center = Vec2::new(med(|p| p.v.x), med(|p| p.v.y));
+    let peak = s.iter().map(|p| dist(p.v, center)).fold(0.0, f64::max);
+    let lasts = s.len() > 1 && s[s.len() - 1].t - s[0].t >= 1.0;
     let r = returns(s);
     Measures {
         samples: s.len(),
@@ -157,7 +171,11 @@ pub fn analyze(s: &[Timed]) -> Measures {
         } else {
             0.0
         },
-        rest: if peak < 0.2 { rest(s) } else { None },
+        rest: if lasts && peak < 0.2 && center.norm() <= 0.3 {
+            rest(s)
+        } else {
+            None
+        },
         circularity: circularity(s),
         returns: (r.events > 0).then_some(r),
     }

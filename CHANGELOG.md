@@ -4,6 +4,22 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.8.2] - 2027-01-01
+
+Une calibration qui ne propose plus de correction fausse. Vérifié en simulation et sur machine virtuelle, pas encore avec une
+vraie manette.
+
+### Corrigé
+- Calibration : un stick lâché trop tard, jamais poussé ou effleuré au repos faussait la zone morte proposée. Ces captures sont
+  maintenant refusées ou signalées, avec la raison. Un tour mal appuyé ne passe plus pour une butée usée.
+- Diagnostic : plus de cadence de manette affichée en simulation, relâchements rapprochés tous comptés, et tracé interrompu quand
+  la manette est débranchée.
+- Réglage refusé : la raison s'affiche sur toutes les pages, et `Ctrl+S` explique pourquoi rien n'est enregistré.
+- Gâchettes : les curseurs ne mènent plus à un réglage refusé, et ceux que le mode numérique ignore sont grisés.
+- Zones mortes différentes en horizontal et en vertical : les deux restent visibles, et un curseur n'en écrase plus une.
+- Copier un stick vers l'autre garde le centre de chacun. Un nom de profil déjà pris reçoit un numéro.
+- Le contour de sortie dessiné suit la courbe et l'anti-zone morte par axe. Un geste sans effet n'efface plus « Rétablir ».
+
 ## [0.8.1] - 2027-01-01
 
 Une mise à jour plus sûre, et la sortie mieux arrêtée. Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie
@@ -165,7 +181,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.8.1...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.8.2...develop
+[0.8.2]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.2
 [0.8.1]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.7.0

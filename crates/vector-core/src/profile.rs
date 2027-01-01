@@ -186,7 +186,8 @@ impl Default for StickConfig {
 
 fn range(errors: &mut Vec<String>, what: &str, v: f64, lo: f64, hi: f64) {
     if !(lo..=hi).contains(&v) {
-        errors.push(format!("{what} : valeur attendue entre {lo} et {hi}"));
+        let bounds = format!("{lo} et {hi}").replace('.', ",");
+        errors.push(format!("{what} : valeur attendue entre {bounds}"));
     }
 }
 
@@ -268,12 +269,12 @@ impl StickConfig {
         if !self.anti_deadzone.axial
             && any(&|x, y| pipe.anti_radius(x, y) + MIN_SPAN > pipe.reach(x, y))
         {
-            e.push(format!("{side} : l’anti-zone morte atteint le contour de sortie dans au moins une direction. Pousser le stick réduirait la sortie."));
+            e.push(format!("{side} : l’anti-zone morte atteint le contour de sortie dans au moins une direction. Pousser le stick réduirait la sortie : baissez l’anti-zone morte ou agrandissez la forme de sortie."));
         }
         if d.mode == DeadzoneMode::Axial {
             if d.inner_x + d.outer_x > 1.0 - MIN_SPAN || d.inner_y + d.outer_y > 1.0 - MIN_SPAN {
                 e.push(format!(
-                    "{side} : les zones mortes intérieure et extérieure se rejoignent sur un axe."
+                    "{side} : les zones mortes intérieure et extérieure se rejoignent sur un axe. Réduisez l’une des deux."
                 ));
             }
             return;
@@ -283,7 +284,7 @@ impl StickConfig {
             inner + MIN_SPAN > outer
         });
         if thin {
-            e.push(format!("{side} : la zone morte intérieure atteint la limite extérieure dans au moins une direction. Réduisez l’une des deux."));
+            e.push(format!("{side} : la zone morte intérieure atteint la limite extérieure dans au moins une direction. Réduisez la zone morte intérieure ou extérieure."));
         }
     }
 
@@ -309,8 +310,8 @@ impl StickConfig {
         }
         if self.smoothing_ms > 0.0 {
             w.push(format!(
-                "Lissage actif : retard d’environ {:.1} ms sur un mouvement continu.",
-                self.smoothing_ms
+                "Lissage actif : retard d’environ {} ms sur un mouvement continu.",
+                format!("{:.1}", self.smoothing_ms).replace('.', ",")
             ));
         }
         w
@@ -367,9 +368,9 @@ impl TriggerConfig {
             1.0,
         );
         self.curve.validate(&format!("{side}, courbe"), e);
-        if self.inner + self.outer > 0.95 {
+        if self.inner + self.outer > 0.95 + 1e-9 {
             e.push(format!(
-                "{side} : les deux zones mortes couvrent presque toute la course."
+                "{side} : les zones mortes basse et haute couvrent plus de 95 % de la course. Réduisez l’une des deux."
             ));
         }
         if self.min >= self.max {
@@ -434,8 +435,12 @@ impl Profile {
             e.push("Identifiant de profil invalide.".into());
         }
         let n = self.name.trim().chars().count();
-        if !(1..=60).contains(&n) || self.name.chars().any(char::is_control) {
+        if !(1..=60).contains(&n) {
             e.push("Le nom doit contenir entre 1 et 60 caractères.".into());
+        } else if self.name.chars().any(char::is_control) {
+            e.push(
+                "Le nom contient un caractère invisible, comme une tabulation. Retapez-le.".into(),
+            );
         }
         if self.description.chars().count() > 500 {
             e.push("La description dépasse 500 caractères.".into());

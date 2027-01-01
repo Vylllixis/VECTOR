@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.15.0] - 2027-01-01
+
+Voir son stick bouger pendant une partie, sans cacher le jeu.
+Vérifié en simulation et sur machine virtuelle, pas encore devant un vrai jeu ni avec deux écrans.
+
 ### Ajouté
 - Stick Lab, **Vue compacte** : une petite fenêtre avec le graphique du stick, qui reste visible devant un jeu en mode fenêtré.
 
@@ -262,7 +267,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.14.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.15.0...develop
+[0.15.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.15.0
 [0.14.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.14.0
 [0.13.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.13.0
 [0.12.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.12.0

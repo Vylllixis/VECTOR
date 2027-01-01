@@ -304,7 +304,8 @@ pub fn session_on_screen() -> bool {
 }
 
 /// Programmes de cette session seulement : le jeu d'une autre personne n'active pas un profil d'ici.
-fn own_executables() -> Option<Vec<String>> {
+/// Numéro et nom de chaque programme.
+fn own_processes() -> Option<Vec<(u32, String)>> {
     let mut list: *mut WTS_PROCESS_INFOW = std::ptr::null_mut();
     let mut count = 0u32;
     let mut mine = 0u32;
@@ -321,8 +322,8 @@ fn own_executables() -> Option<Vec<String>> {
             .filter(|p| p.SessionId == mine && !p.pProcessName.is_null())
             .map(|p| {
                 let n = (0..).take_while(|i| *p.pProcessName.add(*i) != 0).count();
-                String::from_utf16_lossy(std::slice::from_raw_parts(p.pProcessName, n))
-                    .to_lowercase()
+                let name = std::slice::from_raw_parts(p.pProcessName, n);
+                (p.ProcessId, String::from_utf16_lossy(name))
             })
             .collect();
         WTSFreeMemory(list.cast());
@@ -330,11 +331,44 @@ fn own_executables() -> Option<Vec<String>> {
     }
 }
 
+/// Programmes de la personne qui ont une fenêtre, à proposer pour une règle. Ni VECTOR, ni le Bureau.
+/// Aucun programme n'est ouvert, et aucun titre de fenêtre n'est lu : il peut être personnel.
+pub fn windowed_programs() -> Vec<String> {
+    unsafe extern "system" fn each(w: HWND, out: LPARAM) -> i32 {
+        // SAFETY: `out` est la liste ci-dessous, vivante et seule utilisée pendant EnumWindows ; `w` vient de Windows,
+        // et une fenêtre fermée entre-temps est acceptée par ces fonctions.
+        unsafe {
+            let tool = GetWindowLongW(w, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW != 0;
+            if IsWindowVisible(w) != 0 && !tool && GetWindowTextLengthW(w) > 0 {
+                let mut pid = 0;
+                GetWindowThreadProcessId(w, &mut pid);
+                (*(out as *mut Vec<u32>)).push(pid);
+            }
+        }
+        1
+    }
+    let mut pids: Vec<u32> = Vec::new();
+    // SAFETY: la fonction n'est appelée que pendant cet appel, avec l'adresse de `pids`.
+    unsafe { EnumWindows(Some(each), &raw mut pids as LPARAM) };
+    let me = std::process::id();
+    let mut names: Vec<String> = own_processes()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(pid, n)| {
+            *pid != me && pids.contains(pid) && !n.eq_ignore_ascii_case("explorer.exe")
+        })
+        .map(|(_, n)| n)
+        .collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    names.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    names
+}
+
 /// Noms des exécutables en cours, sans ouvrir aucun processus. Si Windows refuse la liste par session,
 /// celle de tout le PC.
 pub fn running_executables() -> Vec<String> {
-    if let Some(own) = own_executables() {
-        return own;
+    if let Some(own) = own_processes() {
+        return own.into_iter().map(|(_, n)| n.to_lowercase()).collect();
     }
     let mut out = Vec::new();
     // SAFETY: instantané refermé en fin de parcours, structure dimensionnée.
@@ -1179,7 +1213,15 @@ mod tests {
         let me = me.file_name().unwrap().to_string_lossy().to_lowercase();
         assert!(running_executables().contains(&me));
         // Windows peut refuser cette liste : le programme se rabat alors sur l'autre.
-        assert!(own_executables().is_none_or(|own| own.contains(&me)));
+        assert!(own_processes().is_none_or(|own| own.iter().any(|(_, n)| n.to_lowercase() == me)));
+        // Les programmes proposés sont tous reconnus par l'activation automatique.
+        let all = running_executables();
+        for n in windowed_programs() {
+            assert!(
+                n.to_lowercase() != me && all.contains(&n.to_lowercase()),
+                "{n}"
+            );
+        }
         session_on_screen(); // la réponse dépend de la machine, l'appel doit seulement aboutir
     }
 

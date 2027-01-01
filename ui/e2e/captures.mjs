@@ -27,6 +27,7 @@ try {
   await sleep(1500);
   await a.until('relance', "return document.querySelector('.prof')?.innerText.includes('Conduite')");
   await a.click('Simulation');
+  await a.until('signaux', "return [...document.querySelectorAll('select')].some(s=>[...s.options].some(o=>o.value==='rotation'))");
   await a.ev("const e=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='rotation'));e.value='rotation';e.dispatchEvent(new Event('change',{bubbles:true}))");
 
   await page('Accueil');

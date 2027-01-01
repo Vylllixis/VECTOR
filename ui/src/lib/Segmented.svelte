@@ -16,7 +16,7 @@
 
 <div class="seg" role="radiogroup" aria-label={label} tabindex="-1" bind:this={el} onkeydown={key}>
   {#each options as o (o.id)}
-    <button type="button" role="radio" aria-checked={o.id === value} tabindex={o.id === value || !options.some((x) => x.id === value) ? 0 : -1} use:tip={o.hint ?? ''} onclick={() => { if (o.id !== value) onchange(o.id); }}>{o.label}</button>
+    <button type="button" role="radio" aria-checked={o.id === value} tabindex={o.id === value || !options.some((x) => x.id === value) ? 0 : -1} use:tip={o.hint ?? ''} onclick={() => onchange(o.id)}>{o.label}</button>
   {/each}
 </div>
 

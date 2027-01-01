@@ -468,8 +468,12 @@ try {
     await a.until('page', "return document.querySelector('h1')?.innerText==='Paramètres'");
     await a.click('Réduites');
     await a.until('réduites', "return document.documentElement.dataset.motion==='reduced'");
-    await a.click('Orange');
-    await a.until('accent', "return document.documentElement.style.getPropertyValue('--accent')==='#FFA86B'");
+    // Deux paramètres changés dans le même instant : aucun ne doit effacer l'autre.
+    await a.ev("const b=(l)=>[...document.querySelectorAll('.page button')].find(x=>(x.getAttribute('aria-label')??x.textContent.trim())===l);b('Complètes').click();b('Orange').click();b('Réduites').click()");
+    await a.until('accent', "return document.documentElement.style.getPropertyValue('--accent')==='#FFA86B'&&document.documentElement.dataset.motion==='reduced'");
+    await sleep(300);
+    const kept = (await a.inv('boot')).settings;
+    assert.deepEqual([kept.accent, kept.motion], ['#FFA86B', 'reduced']);
     await shot('parametres');
     await assert.rejects(a.inv('save_settings', { settings: { ...s, accent: 'red' } }), /accent/);
   });

@@ -272,10 +272,15 @@ fn short(p: &std::path::Path) -> String {
 }
 
 #[tauri::command]
-fn save_settings(app: A, settings: Settings) -> R<()> {
+fn save_settings(app: A, mut settings: Settings) -> R<()> {
     // D'abord l'écriture : un refus ne doit pas laisser le moteur à une fréquence que rien n'affiche.
     let rate = settings.rate_hz;
-    app.store().save_settings(settings)?;
+    {
+        let mut s = app.store();
+        // Le profil actif ne change que par `activate` : l'interface peut avoir un changement automatique de retard.
+        settings.active_profile = s.settings.active_profile.clone();
+        s.save_settings(settings)?;
+    }
     app.engine.set_rate(rate)
 }
 

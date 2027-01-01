@@ -1,5 +1,6 @@
 /** Niveaux de Windows, de 0 à 3 : quatre paliers, pas un pourcentage. */
 const WORDS = ['batterie presque vide', 'batterie faible', 'batterie moyenne', 'batterie pleine'];
 export const batteryWords = (level: number | null): string => (level === null ? '' : (WORDS[level] ?? ''));
-/** Vrai une seule fois par descente : un niveau qui reste bas, ou qui remonte d'un cran, ne se redit pas. */
-export const batteryAlert = (before: number | null, now: number | null): boolean => now !== null && now <= 1 && (before === null || before > 1);
+/** `said` : alerte déjà donnée. Elle ne se redit qu'après une recharge : ni une coupure, ni un niveau inconnu ne la réarment. */
+export const batteryStep = (said: boolean, now: number | null): { said: boolean; alert: boolean } =>
+  now === null ? { said, alert: false } : { said: now <= 1, alert: now <= 1 && !said };

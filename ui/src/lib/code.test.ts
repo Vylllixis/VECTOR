@@ -8,18 +8,32 @@ const p = { schema: 2, id: 'essai', name: 'Éric « précis » 🎮', descriptio
 describe('code de partage', () => {
   it('rend le profil exact, dans un message ordinaire', async () => {
     const c = await encode(p);
-    expect(c).toMatch(/^VECTOR1\.[\w-]+$/);
-    for (const m of [c, `  ${c}\n`, `Tiens, essaie ça : ${c} dis-moi !`, `\`\`\`\n${c}\n\`\`\``, `${c}\nÀ plus tard`]) expect(JSON.parse(await decode(m))).toEqual(p);
+    expect(c).toMatch(/^VECTOR1\.[A-Za-z0-9+/]+$/);
+    for (const m of [c, `  ${c}\n`, `Tiens, essaie ça : ${c} dis-moi !`, `\`\`\`\n${c}\n\`\`\``, `${c}\nÀ plus tard`, `${c}\nMerci`, `_${c}_`, `**${c}**`, `« ${c} ».`, `${c}- merci`, `${c.slice(0, 90)}\u200b${c.slice(90)}`, `Un code commence par VECTOR1. et le voici : ${c}`, `${c.slice(0, 200)}\n${c}`]) expect(JSON.parse(await decode(m))).toEqual(p);
   });
   it('recolle un code coupé en lignes, cité ou non', async () => {
     const c = await encode(p);
     for (const join of ['\n', '\r\n', '\n> ']) expect(JSON.parse(await decode((c.match(/.{1,70}/g) ?? []).join(join)))).toEqual(p);
   });
+  it('recolle un code coupé, suivi d’autres lignes', async () => {
+    const cut = ((await encode(p)).match(/.{1,70}/g) ?? []).join('\n');
+    for (const end of ['\nMerci !', '\n\nMerci', '\n-- \nPaul']) expect(JSON.parse(await decode(cut + end))).toEqual(p);
+  });
+  it('n’emploie aucun caractère de mise en forme de Discord', async () => {
+    for (let i = 0; i < 200; i++) expect(await encode({ ...p, name: `Profil ${i}` })).not.toMatch(/[_*~|`]/);
+  });
+  it('répond vite à un texte fait pour le ralentir', async () => {
+    const t = performance.now();
+    await expect(decode(`VECTOR1.a${'\n'.repeat(200_000)}!`)).rejects.toMatch(/abîmé/);
+    await expect(decode('VECTOR1.'.repeat(30_000))).rejects.toMatch(/abîmé/);
+    await expect(decode('a'.repeat(300_000))).rejects.toMatch(/trop long/);
+    expect(performance.now() - t).toBeLessThan(2000);
+  });
   it('tient dans un message', async () => {
     expect((await encode(p)).length).toBeLessThan(MESSAGE);
   });
   it('accepte aussi le contenu d’un fichier exporté', async () => {
-    expect(await decode(' {"schema":2}')).toBe('{"schema":2}');
+    for (const f of [' {"schema":2}', '```json\n{"schema":2}\n```']) expect(JSON.parse(await decode(f))).toEqual({ schema: 2 });
   });
   it('refuse un code tronqué, modifié ou étranger', async () => {
     const c = await encode(p);

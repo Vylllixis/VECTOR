@@ -4,7 +4,7 @@ import { api } from './api';
 import { releasePad } from './padkeep';
 import { ResponseMap } from './response';
 import { look, wear } from './theme';
-import { batteryAlert } from './battery';
+import { batteryStep } from './battery';
 import { stack } from './toasts';
 import type { Frame, Mode, Profile, Release, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, Toast, TrailPoint, TriggerConfig } from './types';
 
@@ -34,6 +34,8 @@ class AppState {
   system = $state.raw<SystemInfo | null>(null);
   /** Charge de la manette lue, de 0 à 3. Absente : filaire, ou non communiquée. */
   battery = $state<number | null>(null);
+  /** Batterie faible déjà signalée. */
+  batterySaid = false;
   previews = $state.raw<Record<Side, StickPreview | null>>({ left: null, right: null });
   private comparePreviews = $state.raw<Record<Side, StickPreview> | null>(null);
   comparePreview = $derived(this.comparePreviews?.[this.side] ?? null);
@@ -223,7 +225,9 @@ class AppState {
   }
   async watchBattery(): Promise<void> {
     const now = await api.battery().catch(() => null);
-    if (batteryAlert(this.battery, now)) this.toast('warn', 'La batterie de la manette est faible. Branchez-la avant de jouer : si elle s’éteint, la sortie s’arrête.');
+    const { said, alert } = batteryStep(this.batterySaid, now);
+    this.batterySaid = said;
+    if (alert) this.toast('warn', 'La batterie de la manette est faible. Branchez-la avant de jouer : si elle s’éteint, la sortie s’arrête.');
     this.battery = now;
   }
   private setSystem(s: SystemInfo | undefined): void {
@@ -545,6 +549,7 @@ async function pull(): Promise<void> {
     if (now - lastView > 66 || f.mode !== app.view?.mode || f.connected !== app.view?.connected) {
       if (app.view && f.connected !== app.view.connected) void app.refreshSystem();
       // Autre manette ou autre mode : le niveau affiché ne serait plus le sien.
+      if (f.slot !== null && app.view && app.view.slot !== null && f.slot !== app.view.slot) app.batterySaid = false;
       if (f.connected !== app.view?.connected || f.slot !== app.view?.slot || f.mode !== app.view?.mode) void app.watchBattery();
       lastView = now;
       app.view = f;
@@ -616,9 +621,9 @@ export function startLoop(): void {
     const listed = app.page === 'settings' && app.mode !== 'output';
     if (app.ready && !app.minimized && (!app.view?.connected || app.mode === 'simulation' || listed)) void app.watchSystem();
   }, 3000);
-  // Mêmes limites : pendant la sortie, le niveau reste celui lu à l'activation.
+  // Mêmes limites, et pas sur Boutons, qui chronomètre les appuis. Pendant la sortie, le niveau n'est plus affiché.
   setInterval(() => {
-    if (app.ready && !app.minimized && app.view?.connected && app.mode !== 'output' && app.mode !== 'simulation' && app.page !== 'diagnostic') void app.watchBattery();
+    if (app.ready && !app.minimized && app.view?.connected && app.mode !== 'output' && app.mode !== 'simulation' && app.page !== 'diagnostic' && app.page !== 'buttons') void app.watchBattery();
   }, 60000);
   schedule(0);
 }

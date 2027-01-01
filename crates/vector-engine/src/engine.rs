@@ -98,8 +98,20 @@ pub struct Activation {
     pub driver: Vec<(u64, String)>,
     pub found: Option<u32>,
     pub found_by: Option<&'static str>,
+    /// Durée de la création par le pilote, puis de la recherche de l'emplacement.
+    pub connect_ms: u64,
     pub elapsed_ms: u64,
     pub error: Option<String>,
+}
+
+/// Dernière coupure de la sortie que la personne n'a pas demandée.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cut {
+    pub reason: String,
+    /// Erreur d'origine du pilote ou de Windows, quand il y en a une.
+    pub detail: Option<String>,
+    pub seconds_ago: u64,
 }
 
 struct Live {
@@ -129,6 +141,9 @@ struct Live {
     capture: Vec<Timed>,
     recording: Option<Recording>,
     activation: Option<Activation>,
+    cut: Option<(Instant, Cut)>,
+    /// Le fil du moteur s'est terminé sur une erreur interne : rien ne sera plus lu.
+    halted: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -195,6 +210,7 @@ pub struct Frame {
     /// Faux dès que le moteur a coupé l'enregistrement, quelle qu'en soit la cause.
     pub recording: bool,
     pub notice_id: u64,
+    pub halted: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -239,7 +255,7 @@ fn lock(m: &Mutex<Live>) -> MutexGuard<'_, Live> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-const GONE: &str = "Le moteur ne répond pas. Redémarrez VECTOR.";
+const GONE: &str = "Le moteur ne répond pas. Exportez un diagnostic, puis redémarrez VECTOR.";
 
 impl Engine {
     pub fn start(
@@ -274,6 +290,8 @@ impl Engine {
             capture: Vec::new(),
             recording: None,
             activation: None,
+            cut: None,
+            halted: false,
         }));
         let (tx, rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -317,7 +335,7 @@ impl Engine {
             hook: None,
         };
         let join = std::thread::Builder::new()
-            .name("vector-moteur".into())
+            .name(crate::arret::ENGINE_THREAD.into())
             .spawn(move || {
                 // Une panique ne doit laisser ni manette virtuelle, ni interface croyant la sortie active.
                 if catch_unwind(AssertUnwindSafe(|| w.run())).is_err() {
@@ -437,6 +455,7 @@ impl Engine {
             recorded,
             recording: l.recording.is_some(),
             notice_id: l.notice_id,
+            halted: l.halted,
         }
     }
 
@@ -489,6 +508,12 @@ impl Engine {
     /// Dernière tentative d'activation de la sortie, réussie ou non.
     pub fn activation(&self) -> Option<Activation> {
         lock(&self.live).activation.clone()
+    }
+    pub fn last_cut(&self) -> Option<Cut> {
+        lock(&self.live).cut.as_ref().map(|(at, c)| Cut {
+            seconds_ago: at.elapsed().as_secs(),
+            ..c.clone()
+        })
     }
     pub fn reset_stats(&self) {
         lock(&self.live).clear_stats();
@@ -692,17 +717,40 @@ impl Worker {
 
     /// Message d'une sortie coupée : l'interface le garde affiché jusqu'à la prochaine activation.
     fn say_stopped(&self, level: &'static str, text: impl Into<String>) {
-        lock(&self.live).push_notice(level, text, true);
+        self.say_cut(level, text, None);
+    }
+    fn say_cut(&self, level: &'static str, text: impl Into<String>, detail: Option<String>) {
+        let reason = text.into();
+        let mut l = lock(&self.live);
+        l.push_notice(level, reason.clone(), true);
+        let seconds_ago = 0;
+        l.cut = Some((
+            Instant::now(),
+            Cut {
+                reason,
+                detail,
+                seconds_ago,
+            },
+        ));
     }
 
     fn crashed(&mut self) {
-        self.release_output();
+        let was = self.mode == Mode::Output;
+        // L'erreur vient peut-être du pilote : un second échec ne doit ni cacher l'arrêt, ni empêcher le
+        // retrait de la manette. Le second passage n'envoie plus rien et la retire seulement.
+        for _ in 0..2 {
+            if catch_unwind(AssertUnwindSafe(|| self.release_output())).is_ok() {
+                break;
+            }
+        }
         self.current = None;
         self.enter(Mode::Analysis);
-        self.say_stopped(
-            "error",
-            "Le moteur s’est arrêté sur une erreur interne. La sortie est coupée : redémarrez VECTOR.",
-        );
+        lock(&self.live).halted = true;
+        if was {
+            self.say_stopped("error", "Le moteur s’est arrêté sur une erreur interne. La sortie est coupée : exportez un diagnostic, puis redémarrez VECTOR.");
+        } else {
+            self.say("error", "Le moteur s’est arrêté sur une erreur interne. Exportez un diagnostic, puis redémarrez VECTOR.");
+        }
     }
 
     fn emergency(&mut self) {
@@ -872,16 +920,26 @@ impl Worker {
         if self.current.is_none() {
             return Err("Branchez une manette avant d’activer la sortie.".into());
         }
+        self.signal_output(true);
+        if let Err(e) = self.output.prepare() {
+            self.release_output();
+            lock(&self.live).activation = Some(Activation {
+                input: self.current,
+                error: Some(e.message().into()),
+                ..Default::default()
+            });
+            return Err(e.message().into());
+        }
         let mut a = Activation {
             input: self.current,
             before: self.occupied(),
             ..Default::default()
         };
-        self.signal_output(true);
         // En cas d'échec, le mode en cours reste inchangé. Sans emplacement sûr, la sortie ne démarre
         // pas : VECTOR pourrait relire sa propre manette.
         let start = Instant::now();
         let connected = self.output.connect();
+        a.connect_ms = start.elapsed().as_millis() as u64;
         self.slept = start.elapsed() > RESUME_GAP;
         let found = match connected {
             // La boucle prendrait cette durée pour une veille et couperait une sortie annoncée active.
@@ -1115,9 +1173,14 @@ impl Worker {
                 Some(t.elapsed().as_secs_f64() * 1e6)
             }
             Err(e) => {
+                let detail = self.output.detail();
                 self.release_output();
                 self.enter(Mode::Analysis);
-                self.say_stopped("error", format!("{} Retour en lecture seule.", e.message()));
+                self.say_cut(
+                    "error",
+                    format!("{} Retour en lecture seule.", e.message()),
+                    detail,
+                );
                 None
             }
         }

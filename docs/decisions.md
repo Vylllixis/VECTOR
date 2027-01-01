@@ -8,7 +8,7 @@
 | Pas d'API Razer | Aucune API publique de réglage trouvée pour cette manette | Réglages internes à faire dans Synapse |
 | Sortie par ViGEmBus | Seul pilote signé et libre qui expose une manette XInput sans service réseau local | Archivé en 2023, donc sans correctif |
 | InputInjector écarté | Essayé : l'état injecté n'apparaît ni dans XInput ni dans Windows.Gaming.Input | Aucune sortie sans pilote |
-| HidHide jamais piloté par VECTOR | Modification du système, masquage incertain | Réglage manuel, guidé par `sortie.md` |
+| HidHide réglé par VECTOR pendant la sortie, jamais installé | Sans lui, Rocket League passe en écran partagé ; le réglage à la main était trop long | Une trace sur disque pour rendre la manette après un plantage ; une seule manette branchée |
 | Tauri et Svelte | Exécutable léger, WebView2 déjà dans Windows 11, interface compilée | Un processus WebView2 consomme de la mémoire |
 | Canvas pour les tracés rapides, SVG pour l'édition | Le premier tient la cadence, le second donne focus clavier et accessibilité | Deux techniques de dessin |
 | L'interface tire les trames | Aucun rapport par rapport vers JavaScript, pas de file d'attente | L'affichage montre le dernier état |
@@ -29,4 +29,5 @@
 | Sortie refusée si son emplacement est inconnu | VECTOR pourrait relire sa propre sortie et bloquer un bouton | La sortie ne démarre pas sur certains PC |
 | Sortie coupée après une veille | Windows peut réattribuer les emplacements | Un clic de plus au réveil |
 | M1 à M6 dessinés mais immobiles en 3D | XInput ne les distingue pas | Aucun faux mouvement |
+| Mise à jour dans l'application, sans module externe | WinHTTP et l'empreinte de Windows suffisent ; une signature maison garderait sa clé sur le même compte GitHub | Ne protège pas d'un compte GitHub piraté |
 | Exécutable non signé | Aucun certificat disponible | Avertissement SmartScreen |

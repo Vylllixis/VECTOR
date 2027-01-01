@@ -3,17 +3,22 @@
 //! Application de bureau : relie l'interface au moteur. Aucune logique de calcul ici.
 mod commands;
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread::Thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use vector_core::Profile;
+use vector_engine::arret;
+use vector_engine::maj::{self, Release, Source};
+use vector_engine::masquage::{Hiding, Masked};
 use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
 use vector_engine::win::{
-    error_box, running_executables, session_on_screen, MessageThread, SingleInstance, WINDOW_CLASS,
+    error_box, running_executables, session_on_screen, MessageThread, SingleInstance, ThisPc,
+    WINDOW_CLASS,
 };
 use vector_engine::{engine::Mode, vigem::Vigem, xinput::XInput, Engine};
 
@@ -29,7 +34,18 @@ pub struct Draft {
     failed: u32,
 }
 
+/// Mise à jour trouvée, puis en cours de téléchargement.
+pub struct Update {
+    /// Absent pendant un essai, qui ne se connecte à rien sauf à son propre serveur local.
+    pub source: Option<Source>,
+    pub dir: PathBuf,
+    pub found: Mutex<Option<Release>>,
+    pub running: AtomicBool,
+    pub cancelled: AtomicBool,
+}
+
 pub struct App {
+    pub hiding: Arc<Hiding>,
     pub engine: Engine,
     pub store: Mutex<Store>,
     pub messages: MessageThread,
@@ -40,6 +56,7 @@ pub struct App {
     pub copy: Mutex<DraftWriter>,
     /// Confirmation de fermeture en attente : une seconde demande ferme sans condition.
     pub closing: AtomicBool,
+    pub update: Update,
     /// Fil d'arrière-plan, réveillé quand la copie de secours ne doit plus exister.
     worker: OnceLock<Thread>,
 }
@@ -119,7 +136,7 @@ fn open_store() -> Result<(Store, PathBuf), String> {
     Ok((store, dir))
 }
 
-/// WebView2 contacte Microsoft de lui-même. VECTOR n'a besoin d'aucun réseau : ces services sont coupés
+/// WebView2 contacte Microsoft de lui-même. L'affichage n'a besoin d'aucun réseau : ces services sont coupés
 /// et toute résolution de nom échoue. Les trois premières fonctions sont celles que wry désactive par
 /// défaut, valeur que cet appel remplace ; les suivantes chargent le compte Microsoft (OneAuth) quelques
 /// secondes après la réduction de la fenêtre et ouvraient une connexion.
@@ -130,14 +147,21 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
     --disable-sync --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\"";
 
 /// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
-fn background(handle: tauri::AppHandle) {
+const STUCK: &str = "Votre manette est encore cachée aux jeux : HidHide est occupé. Fermez « HidHide Configuration Client » : VECTOR la rendra aussitôt.";
+
+fn background(handle: &tauri::AppHandle, last: &mut Option<(String, String)>, seen: &mut u64) {
     let app = handle.state::<Arc<App>>();
     let _ = app.worker.set(std::thread::current());
-    let mut last: Option<(String, String)> = None;
-    let mut seen = 0;
+    let mut stuck = false;
     loop {
         std::thread::park_timeout(Duration::from_secs(2));
         app.flush_draft();
+        // HidHide était occupé à l'arrêt de la sortie : la manette est rendue dès que possible.
+        let given = app.hiding.repair();
+        if !given && !stuck {
+            app.engine.notify("warn", STUCK);
+        }
+        stuck = !given;
         if app.engine.mode() == Mode::Output && !session_on_screen() {
             app.engine.session_away();
         }
@@ -145,8 +169,8 @@ fn background(handle: tauri::AppHandle) {
             app.engine.notify("warn", w);
         }
         // Une sortie coupée sans que la personne l'ait demandé se retrouve dans le journal, s'il est actif.
-        for n in app.engine.notices(seen) {
-            seen = n.id;
+        for n in app.engine.notices(*seen) {
+            *seen = n.id;
             if n.stopped {
                 app.store().log(&format!("sortie coupée : {}", n.text));
             }
@@ -156,7 +180,7 @@ fn background(handle: tauri::AppHandle) {
             (s.settings.auto_profiles, s.settings.rules.clone())
         };
         if !on || rules.is_empty() {
-            last = None;
+            *last = None;
             continue;
         }
         let running = running_executables();
@@ -165,9 +189,11 @@ fn background(handle: tauri::AppHandle) {
             .find(|r| running.contains(&r.exe.to_lowercase()))
             .map(|r| (r.exe, r.profile));
         // Agir seulement au lancement du programme : un choix manuel ultérieur est respecté.
-        if hit == last {
+        if hit == *last {
             continue;
         }
+        // Noté avant d'agir : même après une erreur interne, la règle n'est pas rejouée.
+        last.clone_from(&hit);
         if let Some((exe, id)) = &hit {
             let done = commands::activate_if_clean(&app, id);
             if let Ok(false) = done {
@@ -187,7 +213,6 @@ fn background(handle: tauri::AppHandle) {
                 ),
             }
         }
-        last = hit;
     }
 }
 
@@ -195,7 +220,7 @@ fn background(handle: tauri::AppHandle) {
 fn no_window(app: &App, trial: bool, e: &dyn std::fmt::Display) -> ! {
     app.engine.shutdown();
     if !trial {
-        error_box(TITLE, &format!("VECTOR ne peut pas afficher sa fenêtre.\n\nVérifiez que « Microsoft Edge WebView2 Runtime » est présent dans les applications installées, qu’il reste de la place sur le disque et que le dossier %LOCALAPPDATA%\\VECTOR est accessible, puis relancez VECTOR.\n\nDétail : {e}"));
+        error_box(TITLE, &format!("VECTOR ne peut pas afficher sa fenêtre.\n\nVérifiez que « Microsoft Edge WebView2 Runtime » est présent dans les applications installées. S’il manque, relancez l’installateur de VECTOR en étant connecté à Internet. Vérifiez aussi qu’il reste de la place sur le disque et que le dossier %LOCALAPPDATA%\\VECTOR est accessible, puis relancez VECTOR.\n\nDétail : {e}"));
     }
     eprintln!("Interface indisponible : {e}");
     std::process::exit(2);
@@ -221,9 +246,23 @@ fn main() {
             std::process::exit(1);
         }
     };
+    if arret::take(&dir) {
+        store.warnings.push("VECTOR a rencontré une erreur interne lors de sa dernière utilisation. Si cela se répète, page Diagnostic : Exporter, puis Le signaler.".into());
+    }
+    arret::watch(&dir, env!("CARGO_PKG_VERSION"));
+    let hiding = Arc::new(Hiding::new(
+        dir.join("masquage.json"),
+        store.settings.hide_pad,
+        Box::new(ThisPc { trial }),
+    ));
+    hiding.repair();
+    let output = Masked {
+        inner: Vigem::default(),
+        hiding: hiding.clone(),
+    };
     let engine = Engine::start(
         Box::new(XInput),
-        Box::new(Vigem::default()),
+        Box::new(output),
         store.active(),
         store.settings.rate_hz,
     );
@@ -236,7 +275,19 @@ fn main() {
     }
     let messages = MessageThread::start(engine.emergency_handle());
     store.log("démarrage");
+    // VECTOR est relancé par l'installateur, qui occupe encore son fichier un instant.
+    let old = dir.join("maj");
+    std::thread::spawn(move || {
+        for _ in 0..10 {
+            maj::clean(&old);
+            if !old.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
     let app = Arc::new(App {
+        hiding,
         engine,
         copy: Mutex::new(Box::new(store.draft_writer())),
         store: Mutex::new(store),
@@ -248,6 +299,18 @@ fn main() {
             ..Draft::default()
         }),
         closing: AtomicBool::new(false),
+        update: Update {
+            source: if trial {
+                let port = std::env::var("VECTOR_MAJ").ok();
+                port.and_then(|p| p.parse().ok()).map(Source::local)
+            } else {
+                Some(Source::github())
+            },
+            dir: dir.join("maj"),
+            found: Mutex::default(),
+            running: AtomicBool::new(false),
+            cancelled: AtomicBool::new(false),
+        },
         worker: OnceLock::new(),
     });
     let shared = app.clone();
@@ -305,7 +368,36 @@ fn main() {
             let h = t.handle().clone();
             let thread = std::thread::Builder::new()
                 .name("vector-profils".into())
-                .spawn(move || background(h));
+                .spawn(move || {
+                    // Ce fil protège le brouillon et coupe la sortie d'une session quittée : une erreur
+                    // interne ne doit pas l'arrêter en silence. L'état gardé évite de rejouer une règle.
+                    let (mut last, mut seen) = (None, 0);
+                    let app = h.state::<Arc<App>>();
+                    let mut failed = 0;
+                    while failed < 5 {
+                        let start = Instant::now();
+                        let run = || background(&h, &mut last, &mut seen);
+                        let _ = catch_unwind(AssertUnwindSafe(run));
+                        // Des erreurs isolées, espacées de plusieurs heures, ne s'additionnent pas.
+                        let long = start.elapsed() > Duration::from_secs(600);
+                        failed = if long { 1 } else { failed + 1 };
+                        {
+                            // Une copie de secours interrompue est à refaire.
+                            let mut d = app.draft();
+                            d.pending |= d.profile.is_some();
+                        }
+                        std::thread::sleep(Duration::from_secs(2));
+                    }
+                    app.engine.notify("error", "La protection de vos réglages non enregistrés et les profils automatiques se sont arrêtés sur une erreur interne. Enregistrez votre profil, puis redémarrez VECTOR.");
+                    // Le plus important continue : aucune sortie dans une session que personne ne voit.
+                    loop {
+                        std::thread::sleep(Duration::from_secs(2));
+                        app.hiding.repair();
+                        if app.engine.mode() == Mode::Output && !session_on_screen() {
+                            app.engine.session_away();
+                        }
+                    }
+                });
             if let Err(e) = thread {
                 no_window(&owner, trial, &e);
             }
@@ -317,6 +409,13 @@ fn main() {
             if let tauri::RunEvent::Exit = e {
                 shared.engine.shutdown();
                 shared.flush_draft();
+                // Dernière chance de rendre la manette avant le prochain lancement.
+                for _ in 0..10 {
+                    if shared.hiding.repair() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
                 let s = shared.store();
                 s.log("arrêt");
             }

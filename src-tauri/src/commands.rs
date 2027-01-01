@@ -4,17 +4,21 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, MutexGuard};
 use tauri::ipc::Invoke;
-use tauri::State;
+use tauri::{Emitter, State};
 use vector_core::calib::{Report, Step};
 use vector_core::measure::Measures;
 use vector_core::pipeline::{response_at, response_map, Contours, StickPipeline};
 use vector_core::sim::Signal;
 use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConfig, Vec2};
-use vector_engine::engine::{Activation, EngineStats, Frame, Notice, Side};
+use vector_engine::arret::{self, Crash};
+use vector_engine::engine::{Activation, Cut, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
-use vector_engine::store::{Revision, Settings, Store};
+use vector_engine::maj::{self, Release};
+use vector_engine::masquage::HideState;
+use vector_engine::store::{now_ms, Health, Revision, Settings, Store};
 use vector_engine::win::{
-    game_devices, open_in_windows, service_state, GameDevice, ReportStats, ServiceState,
+    game_devices, open_in_windows, service_state, windows_version, GameDevice, ReportStats,
+    ServiceState,
 };
 use vector_engine::Mode;
 
@@ -295,12 +299,14 @@ fn short(p: &std::path::Path) -> String {
 fn save_settings(app: A, mut settings: Settings) -> R<()> {
     // D'abord l'écriture : un refus ne doit pas laisser le moteur à une fréquence que rien n'affiche.
     let rate = settings.rate_hz;
+    let hide = settings.hide_pad;
     {
         let mut s = app.store();
         // Le profil actif ne change que par `activate` : l'interface peut avoir un changement automatique de retard.
         settings.active_profile = s.settings.active_profile.clone();
         s.save_settings(settings)?;
     }
+    app.hiding.wanted.store(hide, Ordering::Relaxed);
     app.engine.set_rate(rate)
 }
 
@@ -311,6 +317,7 @@ pub struct SystemInfo {
     devices: Vec<GameDevice>,
     vigem: ServiceState,
     hidhide: ServiceState,
+    hiding: HideState,
     hotkey: bool,
 }
 #[tauri::command(async)]
@@ -320,6 +327,7 @@ fn system_info(app: A) -> R<SystemInfo> {
         devices: game_devices(),
         vigem: service_state("ViGEmBus"),
         hidhide: service_state("HidHide"),
+        hiding: app.hiding.state(),
         hotkey: app.messages.hotkey_ready(),
     })
 }
@@ -327,25 +335,190 @@ fn system_info(app: A) -> R<SystemInfo> {
 #[tauri::command(async)]
 fn export_diagnostic(app: A) -> R<String> {
     #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Pad {
+        connected: bool,
+        slot: Option<u32>,
+        virtual_slot: Option<u32>,
+        aside: Option<u32>,
+    }
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
     struct Diag {
         version: &'static str,
+        about: &'static str,
+        windows: String,
+        webview: Option<String>,
         mode: Mode,
+        halted: bool,
+        /// Rien si le moteur n'a pas répondu : c'est justement là que le reste est utile.
+        slots: Option<Vec<SlotInfo>>,
+        pad: Pad,
+        devices: Vec<GameDevice>,
+        vigem: ServiceState,
+        hidhide: ServiceState,
+        hide_pad: bool,
+        hiding: HideState,
+        hotkey: bool,
+        activation: Option<Activation>,
+        last_cut: Option<Cut>,
+        last_crash: Option<Crash>,
+        /// Faux : elle date d'un lancement précédent, parfois ancien.
+        crash_this_run: bool,
+        exported_at_ms: u64,
+        rate_hz: u32,
+        auto_profiles: bool,
+        data: Health,
         stats: EngineStats,
         reports: ReportStats,
-        system: SystemInfo,
-        activation: Option<Activation>,
     }
+    // Emplacements comptés à partir de 1, comme à l'écran et dans les réponses du pilote.
+    let one = |s: Option<u32>| s.map(|s| s + 1);
+    let f = app.engine.frame(Side::Left, u64::MAX, 1);
+    let slots = app.engine.slots().ok().map(|mut v| {
+        v.iter_mut().for_each(|s| s.slot += 1);
+        v
+    });
+    let (rate_hz, auto_profiles, data, last_crash) = {
+        let s = app.store();
+        let crash = arret::last(s.folder());
+        (
+            s.settings.rate_hz,
+            s.settings.auto_profiles,
+            s.health(),
+            crash,
+        )
+    };
     let d = Diag {
         version: env!("CARGO_PKG_VERSION"),
-        mode: app.engine.mode(),
+        about: "Emplacements comptés à partir de 1. Aucun nom d'utilisateur, de profil ou de programme.",
+        windows: windows_version(),
+        webview: tauri::webview_version().ok(),
+        mode: f.mode,
+        halted: f.halted,
+        slots,
+        pad: Pad {
+            // La manette simulée n'est pas une manette branchée.
+            connected: f.connected && f.mode != Mode::Simulation,
+            slot: one(f.slot),
+            virtual_slot: one(f.virtual_slot),
+            aside: one(f.aside),
+        },
+        devices: game_devices(),
+        vigem: service_state("ViGEmBus"),
+        hidhide: service_state("HidHide"),
+        hide_pad: app.hiding.wanted.load(Ordering::Relaxed),
+        hiding: app.hiding.state(),
+        hotkey: app.messages.hotkey_ready(),
+        activation: app.engine.activation().map(|mut a| {
+            (a.input, a.found) = (one(a.input), one(a.found));
+            a
+        }),
+        last_cut: app.engine.last_cut(),
+        crash_this_run: last_crash.as_ref().is_some_and(|c| c.1),
+        last_crash: last_crash.map(|c| c.0),
+        exported_at_ms: now_ms(),
+        rate_hz,
+        auto_profiles,
+        data,
         stats: app.engine.stats(),
         reports: app.messages.stats(),
-        system: system_info(app.clone())?,
-        activation: app.engine.activation(),
     };
     let text = serde_json::to_string_pretty(&d).map_err(|e| e.to_string())?;
     let p = app.store().export_text("diagnostic.json", &text)?;
     Ok(short(&p))
+}
+
+/// Version plus récente, si GitHub en annonce une. Rien ne se télécharge ici.
+#[tauri::command(async)]
+fn check_update(app: A) -> R<Option<Release>> {
+    let Some(from) = &app.update.source else {
+        return Ok(None);
+    };
+    let r = maj::check(from, env!("CARGO_PKG_VERSION"))?;
+    *app.update.found.lock().unwrap_or_else(|e| e.into_inner()) = r.clone();
+    Ok(r)
+}
+
+/// Une mise à jour ferme VECTOR : jamais pendant une partie, ni avec des réglages à perdre.
+fn may_update(app: &App) -> R<()> {
+    update_allowed(app.engine.mode(), app.dirty.load(Ordering::Relaxed))
+}
+fn update_allowed(mode: Mode, dirty: bool) -> R<()> {
+    if mode == Mode::Output {
+        return Err(
+            "Arrêtez d’abord la sortie vers les jeux : la mise à jour ferme VECTOR.".into(),
+        );
+    }
+    if dirty {
+        return Err(
+            "Enregistrez ou annulez d’abord vos réglages en cours : la mise à jour ferme VECTOR."
+                .into(),
+        );
+    }
+    Ok(())
+}
+
+/// L'installateur vise l'installation enregistrée, pas une copie lancée d'ailleurs.
+fn installed() -> bool {
+    std::env::current_exe().is_ok_and(|p| p.with_file_name("uninstall.exe").exists())
+}
+
+/// Télécharge, vérifie, lance l'installateur puis ferme VECTOR. L'installateur le relance.
+/// Vrai si VECTOR se ferme ; faux pendant un essai, qui n'installe rien.
+#[tauri::command(async)]
+fn install_update(app: A, handle: tauri::AppHandle) -> R<bool> {
+    let trial = std::env::var_os("VECTOR_DATA").is_some();
+    let u = &app.update;
+    let found = u.found.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let (Some(from), Some(release)) = (&u.source, found) else {
+        return Err("Aucune mise à jour n’a été trouvée.".into());
+    };
+    may_update(&app)?;
+    if !trial && !installed() {
+        return Err("Cette copie de VECTOR n’est pas celle qui est installée : passez par la page des versions.".into());
+    }
+    if u.running.swap(true, Ordering::AcqRel) {
+        return Err("La mise à jour est déjà en cours.".into());
+    }
+    u.cancelled.store(false, Ordering::Release);
+    let mut shown = None;
+    let r = maj::download(from, &release, &u.dir, &mut |n| {
+        let percent = n * 100 / release.size;
+        if shown.replace(percent) != Some(percent) {
+            let _ = handle.emit("update-progress", percent);
+        }
+        !u.cancelled.load(Ordering::Acquire)
+    })
+    // La situation a pu changer pendant le téléchargement.
+    .and_then(|f| may_update(&app).map(|()| f))
+    .and_then(|f| {
+        if u.cancelled.load(Ordering::Acquire) {
+            return Err("Mise à jour annulée.".into());
+        }
+        if trial {
+            return Ok(false);
+        }
+        // /P : sans question ; /UPDATE : garde raccourcis et données ; /R : relance VECTOR.
+        std::process::Command::new(&f)
+            .args(["/P", "/UPDATE", "/R"])
+            .current_dir(&u.dir)
+            .spawn()
+            .map_err(|e| format!("Windows n’a pas pu lancer l’installateur. {e}"))?;
+        app.store()
+            .log(&format!("mise à jour vers {}", release.version));
+        handle.exit(0);
+        Ok(true)
+    });
+    // VECTOR se ferme : un second clic ne doit rien relancer.
+    if r != Ok(true) {
+        u.running.store(false, Ordering::Release);
+    }
+    r
+}
+#[tauri::command]
+fn cancel_update(app: A) {
+    app.update.cancelled.store(true, Ordering::Release);
 }
 
 /// Seules cibles que l'interface peut faire ouvrir : elle n'envoie jamais d'adresse ni de chemin.
@@ -356,7 +529,9 @@ pub enum Target {
     OutputGuide,
     Troubleshooting,
     Report,
+    Releases,
     Vigem,
+    Hidhide,
     Data,
     Exports,
 }
@@ -373,6 +548,8 @@ fn open(app: A, target: Target) -> R<()> {
             concat!(env!("CARGO_PKG_HOMEPAGE"), "/blob/main/docs/depannage.md").into()
         }
         Target::Report => concat!(env!("CARGO_PKG_HOMEPAGE"), "/issues/new/choose").into(),
+        Target::Releases => concat!(env!("CARGO_PKG_HOMEPAGE"), "/releases/latest").into(),
+        Target::Hidhide => "https://github.com/nefarius/HidHide/releases/latest".into(),
         Target::Vigem => "https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0".to_string(),
         Target::Data => folder(app.store().folder()),
         Target::Exports => folder(&app.store().exports()),
@@ -442,6 +619,9 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         save_settings,
         system_info,
         export_diagnostic,
+        check_update,
+        install_update,
+        cancel_update,
         open,
         calib_begin,
         calib_step,
@@ -451,4 +631,18 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         measure_end,
         vibrate
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mise_a_jour_jamais_en_partie_ni_avec_des_reglages_en_cours() {
+        for m in [Mode::Analysis, Mode::Preview, Mode::Simulation] {
+            assert!(update_allowed(m, false).is_ok());
+            assert!(update_allowed(m, true).is_err());
+        }
+        assert!(update_allowed(Mode::Output, false).is_err());
+    }
 }

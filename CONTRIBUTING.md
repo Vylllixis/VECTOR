@@ -45,7 +45,7 @@ de débogage.
 
 ## Règles du projet
 
-- Ni réseau, ni télémétrie, ni droits administrateur, ni pilote installé par VECTOR.
+- Aucun réseau hors la mise à jour (`maj.rs`), ni télémétrie, ni droits administrateur, ni pilote installé par VECTOR.
 - Ni macro, ni turbo, ni accès à un jeu, ni contournement d'anti-triche.
 - Une mesure n'est jamais embellie, et un résultat simulé n'est jamais présenté comme mesuré.
 - Le profil neutre rend l'entrée exacte : ce test ne s'affaiblit pas.

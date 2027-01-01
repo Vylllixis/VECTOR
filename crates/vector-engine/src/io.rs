@@ -33,6 +33,12 @@ pub enum OutputError {
     AccessDenied,
     VersionMismatch,
     Failed,
+    HideBusy,
+    HideNone,
+    HideMany,
+    HideInverse,
+    HideFailed,
+    StillVisible,
 }
 
 impl OutputError {
@@ -47,13 +53,23 @@ impl OutputError {
             Self::VersionMismatch => {
                 "La version installée de ViGEmBus n’est pas compatible : installez la 1.22.0."
             }
-            Self::Failed => "La manette virtuelle n’a pas pu être créée ou mise à jour.",
+            Self::HideBusy => "Impossible de cacher la vraie manette : HidHide est occupé. Fermez « HidHide Configuration Client », puis réessayez.",
+            Self::HideNone => "Impossible de cacher la vraie manette : Windows ne la montre pas comme une manette XInput. Rebranchez-la, ou décochez « Cacher la vraie manette aux jeux ».",
+            Self::HideMany => "Plusieurs manettes sont branchées : VECTOR ne sait pas laquelle cacher. Gardez seulement la vôtre, ou décochez « Cacher la vraie manette aux jeux ».",
+            Self::HideInverse => "HidHide est réglé en mode inversé : VECTOR n’y touche pas. Désactivez ce mode dans HidHide, ou décochez « Cacher la vraie manette aux jeux ».",
+            Self::HideFailed => "HidHide a refusé de cacher la vraie manette. Redémarrez Windows, ou décochez « Cacher la vraie manette aux jeux ».",
+            Self::StillVisible => "La vraie manette reste visible pour les jeux malgré HidHide. Débranchez-la, rebranchez-la, puis réessayez. Si rien ne change, redémarrez Windows.",
+            Self::Failed => "La manette virtuelle n’a pas pu être créée ou mise à jour. Si cela se répète, redémarrez Windows, puis exportez un diagnostic.",
         }
     }
 }
 
 /// Manette virtuelle. `connect` crée la manette, l'abandon de l'objet doit la retirer.
 pub trait Output: Send {
+    /// Avant `connect`, hors de sa durée mesurée.
+    fn prepare(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
     fn connect(&mut self) -> Result<(), OutputError>;
     /// Emplacement XInput annoncé par le pilote. Il peut rester inconnu un moment après `connect`.
     fn slot(&mut self) -> Result<u32, String>;

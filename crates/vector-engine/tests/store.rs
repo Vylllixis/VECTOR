@@ -35,6 +35,23 @@ fn un_nom_deja_pris_recoit_un_numero() {
 }
 
 #[test]
+fn etat_des_donnees_en_nombres() {
+    let d = Dir::new("etat");
+    let n = {
+        let mut s = Store::open(&d.0).unwrap();
+        s.create("native", "Secret").unwrap();
+        let h = s.health();
+        assert_eq!((h.unread, h.set_aside), (0, 0));
+        h.profiles
+    };
+    fs::write(d.0.join("profils").join("abime.json"), "{").unwrap();
+    fs::write(d.0.join("parametres.json"), "{").unwrap();
+    let h = Store::open(&d.0).unwrap().health();
+    assert_eq!((h.profiles, h.set_aside), (n, 2));
+    assert!(!serde_json::to_string(&h).unwrap().contains("Secret"));
+}
+
+#[test]
 fn heure_du_pc_qui_recule_sans_perte_d_historique() {
     let d = Dir::new("heure");
     let mut s = Store::open(&d.0).unwrap();

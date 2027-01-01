@@ -1,15 +1,25 @@
 //! Petites enveloppes Windows : minuteur, services, périphériques de jeu, processus, messages.
+use crate::masquage::{Driver, List, Machine};
 use serde::Serialize;
+use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use vector_core::stats::{Ring, Summary};
+use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
+use windows_sys::Win32::Devices::DeviceAndDriverInstallation::*;
+use windows_sys::Win32::Devices::Properties::DEVPKEY_Device_ContainerId;
 use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::Networking::WinHttp::*;
+use windows_sys::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
+use windows_sys::Win32::Storage::FileSystem::*;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::RemoteDesktop::*;
 use windows_sys::Win32::System::Services::*;
+use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows_sys::Win32::System::Threading::*;
+use windows_sys::Win32::System::IO::DeviceIoControl;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VK_F12,
 };
@@ -105,12 +115,29 @@ pub fn raise_thread_priority() {
     }
 }
 
+/// Version de Windows, par exemple « 10.0.26200 ».
+pub fn windows_version() -> String {
+    // SAFETY: la structure est à zéro, sa taille est renseignée et elle vit pendant tout l'appel.
+    let v = unsafe {
+        let mut v: OSVERSIONINFOW = std::mem::zeroed();
+        v.dwOSVersionInfoSize = size_of::<OSVERSIONINFOW>() as u32;
+        RtlGetVersion(&mut v);
+        v
+    };
+    format!(
+        "{}.{}.{}",
+        v.dwMajorVersion, v.dwMinorVersion, v.dwBuildNumber
+    )
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ServiceState {
     Absent,
     Stopped,
     Running,
+    /// Windows a refusé la consultation : ni présent, ni absent avec certitude.
+    Unknown,
 }
 
 /// État d'un service ou pilote, en lecture seule.
@@ -120,13 +147,19 @@ pub fn service_state(name: &str) -> ServiceState {
     unsafe {
         let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
         if scm.is_null() {
-            return ServiceState::Absent;
+            return ServiceState::Unknown;
         }
         let svc = OpenServiceW(scm, name.as_ptr(), SERVICE_QUERY_STATUS);
-        let mut out = ServiceState::Absent;
+        let mut out = if svc.is_null() && GetLastError() != ERROR_SERVICE_DOES_NOT_EXIST {
+            ServiceState::Unknown
+        } else {
+            ServiceState::Absent
+        };
         if !svc.is_null() {
             let mut st: SERVICE_STATUS = std::mem::zeroed();
-            out = if QueryServiceStatus(svc, &mut st) != 0 && st.dwCurrentState == SERVICE_RUNNING {
+            out = if QueryServiceStatus(svc, &mut st) == 0 {
+                ServiceState::Unknown
+            } else if st.dwCurrentState == SERVICE_RUNNING {
                 ServiceState::Running
             } else {
                 ServiceState::Stopped
@@ -184,6 +217,11 @@ pub fn parse_ids(path: &str) -> Option<(u16, u16, bool)> {
 
 /// Manettes HID visibles (page 1, usages 4 et 5). Clavier et souris ne sont pas consultés.
 pub fn game_devices() -> Vec<GameDevice> {
+    raw_devices().into_iter().map(|d| d.0).collect()
+}
+
+/// Les mêmes, avec le chemin donné par Windows.
+fn raw_devices() -> Vec<(GameDevice, String)> {
     let size = std::mem::size_of::<RAWINPUTDEVICELIST>() as u32;
     let mut out = Vec::new();
     // SAFETY: appels en deux temps documentés ; tampons dimensionnés par l'API, ou fixe avec sa capacité pour le nom.
@@ -225,15 +263,16 @@ pub fn game_devices() -> Vec<GameDevice> {
             if k == u32::MAX || k == 0 {
                 continue;
             }
-            if let Some((vid, pid, xinput)) =
-                parse_ids(&String::from_utf16_lossy(&buf[..(k as usize).min(512)]))
-            {
-                out.push(GameDevice {
+            let path = String::from_utf16_lossy(&buf[..(k as usize).min(512)]);
+            if let Some((vid, pid, xinput)) = parse_ids(&path) {
+                let name = device_name(vid, pid);
+                let d = GameDevice {
                     vid,
                     pid,
-                    name: device_name(vid, pid),
+                    name,
                     xinput,
-                });
+                };
+                out.push((d, path.trim_end_matches('\0').into()));
             }
         }
     }
@@ -657,9 +696,465 @@ impl Drop for SingleInstance {
     }
 }
 
+/// `\\?\HID#VID_…#7&…#{guid}` devient l'identifiant d'instance `HID\VID_…\7&…`.
+fn instance_id(path: &str) -> Option<String> {
+    let p = path.strip_prefix(r"\\?\")?;
+    Some(p.rsplit_once("#{")?.0.replace('#', "\\"))
+}
+
+/// Le périphérique, puis ses parents tant qu'ils appartiennent au même appareil physique : XInput peut
+/// passer par l'un ou par l'autre.
+fn family(id: &str) -> Vec<String> {
+    fn container(node: u32) -> Option<[u8; 16]> {
+        let (mut kind, mut v, mut size) = (0, [0u8; 16], 16);
+        // SAFETY: tampon de 16 octets, taille d'un GUID, annoncée à Windows.
+        let r = unsafe {
+            CM_Get_DevNode_PropertyW(
+                node,
+                &DEVPKEY_Device_ContainerId,
+                &mut kind,
+                v.as_mut_ptr(),
+                &mut size,
+                0,
+            )
+        };
+        // Nul ou « système » : l'appareil n'a pas d'identité propre, son parent serait celui de tout le PC.
+        let own = v[..8] != [0; 8];
+        (r == CR_SUCCESS && size == 16 && own).then_some(v)
+    }
+    let mut node = 0;
+    // SAFETY: chaîne terminée par un zéro, vivante pendant l'appel.
+    if unsafe { CM_Locate_DevNodeW(&mut node, wide(id).as_ptr(), CM_LOCATE_DEVNODE_NORMAL) }
+        != CR_SUCCESS
+    {
+        return Vec::new();
+    }
+    let own = container(node);
+    let mut out = Vec::new();
+    while out.len() < 8 {
+        let mut b = [0u16; 201]; // MAX_DEVICE_ID_LEN et son zéro
+                                 // SAFETY: tampon et taille concordent.
+        if unsafe { CM_Get_Device_IDW(node, b.as_mut_ptr(), b.len() as u32, 0) } != CR_SUCCESS {
+            break;
+        }
+        let n = b.iter().position(|c| *c == 0).unwrap_or(b.len());
+        out.push(String::from_utf16_lossy(&b[..n]));
+        let mut up = 0;
+        // SAFETY: simple lecture de l'arbre des périphériques.
+        let r = unsafe { CM_Get_Parent(&mut up, node, 0) };
+        if r != CR_SUCCESS || own.is_none() || container(up) != own {
+            break;
+        }
+        node = up;
+    }
+    out
+}
+
+/// Accès à HidHide par son interface publique. Codes et formats : `FilterDriverProxy.cpp`, version 1.5.230.
+struct HidHide(HANDLE);
+
+impl HidHide {
+    fn open() -> io::Result<Self> {
+        let name = wide(r"\\.\HidHide");
+        let mut tries = 0;
+        loop {
+            // SAFETY: nom terminé par un zéro ; handle vérifié, refermé par `Drop`.
+            let h = unsafe {
+                CreateFileW(
+                    name.as_ptr(),
+                    GENERIC_READ,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL,
+                    std::ptr::null_mut(),
+                )
+            };
+            if h != INVALID_HANDLE_VALUE {
+                return Ok(Self(h));
+            }
+            let e = io::Error::last_os_error();
+            tries += 1;
+            // Un seul programme à la fois : un autre a pu passer un instant.
+            if e.kind() != io::ErrorKind::PermissionDenied || tries == 5 {
+                return Err(e);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+    }
+
+    fn call(&self, function: u32, input: &[u8], out: &mut [u8]) -> io::Result<usize> {
+        // CTL_CODE(32769, fonction, METHOD_BUFFERED, FILE_READ_DATA)
+        let code = (32769 << 16) | (1 << 14) | (function << 2);
+        let mut n = 0;
+        let (i, o) = (
+            if input.is_empty() {
+                std::ptr::null()
+            } else {
+                input.as_ptr()
+            },
+            if out.is_empty() {
+                std::ptr::null_mut()
+            } else {
+                out.as_mut_ptr()
+            },
+        );
+        // SAFETY: chaque tampon est donné avec sa taille exacte, ou nul avec une taille nulle.
+        let ok = unsafe {
+            DeviceIoControl(
+                self.0,
+                code,
+                i.cast(),
+                input.len() as u32,
+                o.cast(),
+                out.len() as u32,
+                &mut n,
+                std::ptr::null_mut(),
+            )
+        };
+        if ok == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(n as usize)
+    }
+
+    fn flag(&self, function: u32) -> io::Result<bool> {
+        let mut b = [0u8];
+        if self.call(function, &[], &mut b)? != 1 {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(b[0] != 0)
+    }
+}
+
+impl Drop for HidHide {
+    fn drop(&mut self) {
+        // SAFETY: handle valide, fermé une seule fois.
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// Chaînes terminées par un zéro, puis un zéro final.
+fn to_multi(v: &[String]) -> Vec<u8> {
+    let text = v.iter().flat_map(|s| s.encode_utf16().chain([0]));
+    text.chain([0]).flat_map(u16::to_le_bytes).collect()
+}
+fn from_multi(b: &[u8]) -> Vec<String> {
+    let w: Vec<u16> = b
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
+        .collect();
+    w.split(|c| *c == 0)
+        .filter(|s| !s.is_empty())
+        .map(String::from_utf16_lossy)
+        .collect()
+}
+
+impl Driver for HidHide {
+    fn list(&mut self, l: List) -> io::Result<Vec<String>> {
+        let f = if l == List::Apps { 2048 } else { 2050 };
+        // Comme le code officiel : deux octets par unité annoncée, et le tampon entier, mis à zéro, est lu.
+        let size = self.call(f, &[], &mut [])?;
+        let mut b = vec![0; size * 2];
+        self.call(f, &[], &mut b)?;
+        Ok(from_multi(&b))
+    }
+    fn set_list(&mut self, l: List, v: &[String]) -> io::Result<()> {
+        let f = if l == List::Apps { 2049 } else { 2051 };
+        self.call(f, &to_multi(v), &mut []).map(|_| ())
+    }
+    fn active(&mut self) -> io::Result<bool> {
+        self.flag(2052)
+    }
+    fn set_active(&mut self, on: bool) -> io::Result<()> {
+        self.call(2053, &[on as u8], &mut []).map(|_| ())
+    }
+    fn inverse(&mut self) -> io::Result<bool> {
+        self.flag(2054)
+    }
+}
+
+/// Ce PC. Un essai ne touche jamais au vrai HidHide.
+pub struct ThisPc {
+    pub trial: bool,
+}
+
+impl Machine for ThisPc {
+    fn driver(&self) -> io::Result<Box<dyn Driver>> {
+        if self.trial {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        Ok(Box::new(HidHide::open()?))
+    }
+    fn installed(&self) -> bool {
+        !self.trial && service_state("HidHide") != ServiceState::Absent
+    }
+    fn app(&self) -> Option<String> {
+        let mut b = vec![0u16; 32768];
+        let mut n = b.len() as u32;
+        // SAFETY: pseudo-handle du processus courant ; tampon et capacité concordent.
+        let ok = unsafe {
+            QueryFullProcessImageNameW(
+                GetCurrentProcess(),
+                PROCESS_NAME_NATIVE,
+                b.as_mut_ptr(),
+                &mut n,
+            )
+        };
+        (ok != 0).then(|| String::from_utf16_lossy(&b[..n as usize]))
+    }
+    fn pads(&self) -> Vec<Vec<String>> {
+        // Toutes les entrées de jeu d'un appareil XInput, même celles que XInput n'utilise pas.
+        let mut out: Vec<(bool, Vec<String>)> = Vec::new();
+        for (d, path) in raw_devices() {
+            let ids = instance_id(&path).map(|i| family(&i)).unwrap_or_default();
+            let Some(base) = ids.last() else {
+                continue;
+            };
+            // Plusieurs périphériques d'un même appareil ne font qu'une manette.
+            match out.iter_mut().find(|p| p.1.last() == Some(base)) {
+                Some((x, p)) => {
+                    *x |= d.xinput;
+                    let new: Vec<_> = ids.iter().filter(|i| !p.contains(i)).cloned().collect();
+                    p.splice(0..0, new);
+                }
+                None => out.push((d.xinput, ids)),
+            }
+        }
+        out.into_iter().filter(|p| p.0).map(|p| p.1).collect()
+    }
+    /// `vector-verify`, installé à côté de VECTOR, n'est pas autorisé dans HidHide : il voit ce que voit un jeu.
+    fn seen(&self) -> Option<usize> {
+        use std::os::windows::process::CommandExt;
+        let tool = std::env::current_exe()
+            .ok()?
+            .with_file_name("vector-verify.exe");
+        let mut c = std::process::Command::new(tool)
+            .arg("liste")
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .ok()?;
+        // Quelques lignes : elles tiennent dans le tube, le programme n'attend pas d'être lu.
+        for _ in 0..30 {
+            if c.try_wait().ok()?.is_some() {
+                let out = c.wait_with_output().ok()?;
+                return count_slots(&String::from_utf8_lossy(&out.stdout));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let _ = c.kill();
+        let _ = c.wait();
+        None
+    }
+}
+
+/// Emplacements occupés dans la réponse de `vector-verify liste`. Rien si elle n'a pas la forme prévue.
+fn count_slots(text: &str) -> Option<usize> {
+    let slots: Vec<_> = (0..4)
+        .filter_map(|s| {
+            let head = format!("  {s} : ");
+            text.lines()
+                .find_map(|l| l.strip_prefix(&head).map(str::to_owned))
+        })
+        .collect();
+    (slots.len() == 4).then(|| slots.iter().filter(|l| l.starts_with("occupé")).count())
+}
+
+/// Serveur joignable par VECTOR : toujours chiffré, sauf sur cette machine pendant un essai.
+#[derive(Clone, Copy, Debug)]
+pub struct Server {
+    host: &'static str,
+    port: u16,
+    secure: bool,
+}
+impl Server {
+    pub fn secure(host: &'static str) -> Self {
+        Self {
+            host,
+            port: 443,
+            secure: true,
+        }
+    }
+    pub fn local(port: u16) -> Self {
+        Self {
+            host: "127.0.0.1",
+            port,
+            secure: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NetError {
+    Failed,
+    Status(u32),
+    TooLong,
+    Cancelled,
+}
+
+struct Http(*mut core::ffi::c_void);
+impl Http {
+    fn new(h: *mut core::ffi::c_void) -> Result<Self, NetError> {
+        if h.is_null() {
+            Err(NetError::Failed)
+        } else {
+            Ok(Self(h))
+        }
+    }
+}
+impl Drop for Http {
+    fn drop(&mut self) {
+        // SAFETY: handle WinHTTP valide, fermé une seule fois.
+        unsafe { WinHttpCloseHandle(self.0) };
+    }
+}
+
+/// Lit une ressource en entier, sans cookie ni identifiant. Windows vérifie le certificat et refuse de passer
+/// d'une adresse chiffrée à une adresse qui ne l'est pas. `on` reçoit les octets lus et peut renoncer.
+pub fn http_get(
+    s: &Server,
+    path: &str,
+    max: usize,
+    on: &mut dyn FnMut(usize) -> bool,
+) -> Result<Vec<u8>, NetError> {
+    let agent = wide(concat!("VECTOR/", env!("CARGO_PKG_VERSION")));
+    let (host, path, verb) = (wide(s.host), wide(path), wide("GET"));
+    let ok = |r: i32| {
+        if r == 0 {
+            Err(NetError::Failed)
+        } else {
+            Ok(())
+        }
+    };
+    let none = std::ptr::null();
+    // SAFETY: les chaînes finissent par zéro et vivent pendant les appels ; chaque handle est vérifié avant
+    // usage, puis fermé dans l'ordre inverse ; chaque taille passée est celle du tampon donné.
+    unsafe {
+        let access = if s.secure {
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
+        } else {
+            WINHTTP_ACCESS_TYPE_NO_PROXY
+        };
+        let session = Http::new(WinHttpOpen(agent.as_ptr(), access, none, none, 0))?;
+        ok(WinHttpSetTimeouts(
+            session.0, 10_000, 10_000, 15_000, 20_000,
+        ))?;
+        let link = Http::new(WinHttpConnect(session.0, host.as_ptr(), s.port, 0))?;
+        let flags = if s.secure { WINHTTP_FLAG_SECURE } else { 0 };
+        let ask = Http::new(WinHttpOpenRequest(
+            link.0,
+            verb.as_ptr(),
+            path.as_ptr(),
+            none,
+            none,
+            std::ptr::null(),
+            flags,
+        ))?;
+        let off = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
+        ok(WinHttpSetOption(
+            ask.0,
+            WINHTTP_OPTION_DISABLE_FEATURE,
+            (&raw const off).cast(),
+            size_of_val(&off) as u32,
+        ))?;
+        ok(WinHttpSendRequest(
+            ask.0,
+            none,
+            0,
+            std::ptr::null(),
+            0,
+            0,
+            0,
+        ))?;
+        ok(WinHttpReceiveResponse(ask.0, std::ptr::null_mut()))?;
+        let (mut code, mut len) = (0u32, 4u32);
+        ok(WinHttpQueryHeaders(
+            ask.0,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            none,
+            (&raw mut code).cast(),
+            &mut len,
+            std::ptr::null_mut(),
+        ))?;
+        if code != 200 {
+            return Err(NetError::Status(code));
+        }
+        let mut data = Vec::new();
+        let mut part = vec![0u8; 64 * 1024];
+        loop {
+            let mut n = 0;
+            ok(WinHttpReadData(
+                ask.0,
+                part.as_mut_ptr().cast(),
+                part.len() as u32,
+                &mut n,
+            ))?;
+            if n == 0 {
+                return Ok(data);
+            }
+            data.extend_from_slice(&part[..n as usize]);
+            if data.len() > max {
+                return Err(NetError::TooLong);
+            }
+            if !on(data.len()) {
+                return Err(NetError::Cancelled);
+            }
+        }
+    }
+}
+
+/// Empreinte SHA-256 en hexadécimal, calculée par Windows. Vide en cas d'échec : elle ne correspond alors à rien.
+pub fn sha256(data: &[u8]) -> String {
+    let mut out = [0u8; 32];
+    let Ok(len) = u32::try_from(data.len()) else {
+        return String::new();
+    };
+    // SAFETY: l'algorithme est un pseudo-handle permanent ; les deux tampons ont la taille annoncée.
+    let r = unsafe {
+        BCryptHash(
+            BCRYPT_SHA256_ALG_HANDLE,
+            std::ptr::null(),
+            0,
+            data.as_ptr(),
+            len,
+            out.as_mut_ptr(),
+            32,
+        )
+    };
+    if r != 0 {
+        return String::new();
+    }
+    out.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identifiants_et_listes_de_hidhide() {
+        assert_eq!(
+            instance_id(r"\\?\HID#VID_1532&PID_0A74&IG_00#7&1a&0&0000#{4d1e55b2-f16f}").unwrap(),
+            r"HID\VID_1532&PID_0A74&IG_00\7&1a&0&0000"
+        );
+        assert_eq!(instance_id("autre"), None);
+        let v = vec!["é\\a".to_string(), "b".into()];
+        assert_eq!(from_multi(&to_multi(&v)), v);
+        assert_eq!(to_multi(&[]), [0, 0]);
+        assert!(from_multi(&[0, 0]).is_empty());
+    }
+
+    #[test]
+    fn reponse_de_vector_verify() {
+        let t = "Emplacements XInput\r\n  0 : occupé, type manette\r\n  1 : libre\r\n  2 : occupé, x\r\n  3 : libre\r\n";
+        assert_eq!(count_slots(t), Some(2));
+        assert_eq!(count_slots("Erreur"), None);
+    }
 
     /// Vrais appels à Windows : la liste contient au moins ce test, une seule session est lue.
     #[test]

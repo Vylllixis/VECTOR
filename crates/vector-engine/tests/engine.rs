@@ -16,6 +16,8 @@ struct World {
     plugged: bool,
     connects: u32,
     connect_error: Option<OutputError>,
+    prepare_error: Option<OutputError>,
+    prepare_ms: u64,
     send_error: bool,
     vibration: Vec<(u32, f64)>,
     hide_slot: bool,
@@ -35,6 +37,8 @@ struct World {
     infos: u32,
     connect_ms: u64,
     panic: bool,
+    /// Le pilote lui-même provoque l'erreur interne, à chaque envoi.
+    send_panic: bool,
     /// Prochaine lecture figée, comme pendant une veille, puis manette absente au réveil.
     sleep: bool,
 }
@@ -85,6 +89,14 @@ impl Input for FakeIn {
 }
 /// Comme ViGEmBus : la manette virtuelle occupe le premier emplacement libre et y est lisible.
 impl Output for FakeOut {
+    fn prepare(&mut self) -> Result<(), OutputError> {
+        let (ms, e) = {
+            let w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            (w.prepare_ms, w.prepare_error)
+        };
+        std::thread::sleep(Duration::from_millis(ms));
+        e.map_or(Ok(()), Err)
+    }
     fn connect(&mut self) -> Result<(), OutputError> {
         let ms = self.0.lock().unwrap_or_else(|e| e.into_inner()).connect_ms;
         std::thread::sleep(Duration::from_millis(ms));
@@ -108,8 +120,13 @@ impl Output for FakeOut {
         }
         Ok(w.lie.unwrap_or(w.virt as u32))
     }
+    fn detail(&self) -> Option<String> {
+        let w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        w.send_error.then(|| "erreur du pilote".into())
+    }
     fn send(&mut self, s: &PadState) -> Result<(), OutputError> {
         let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        assert!(!w.send_panic, "panique de la sortie provoquée par le test");
         if w.send_error {
             return Err(OutputError::Failed);
         }
@@ -377,6 +394,27 @@ fn arret_urgence() {
         .any(|n| n.text.contains("Arrêt d’urgence") && !n.stopped)); // demandé, donc rien à expliquer
 }
 
+/// Cacher la vraie manette : un refus ne crée rien, une réponse lente ne passe pas pour une veille.
+#[test]
+fn preparation_refusee_ou_lente() {
+    let (w, e) = setup([pad(0.0, 0.0, 1), None, None, None], "native");
+    let marks = Arc::new(Mutex::new(Vec::new()));
+    let m = marks.clone();
+    e.on_output(move |on| m.lock().unwrap().push(on)).unwrap();
+    w.lock().unwrap().prepare_error = Some(OutputError::HideBusy);
+    assert!(e.set_mode(Mode::Output).unwrap_err().contains("HidHide"));
+    assert_eq!(e.mode(), Mode::Analysis);
+    assert_eq!(w.lock().unwrap().connects, 0);
+    assert_eq!(*marks.lock().unwrap(), [true, false]);
+    {
+        let mut w = w.lock().unwrap();
+        (w.prepare_error, w.prepare_ms) = (None, 2300);
+    }
+    e.set_mode(Mode::Output).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(e.mode(), Mode::Output);
+}
+
 #[test]
 fn erreurs_de_sortie_explicites() {
     let (w, e) = setup([None; 4], "native");
@@ -392,6 +430,9 @@ fn erreurs_de_sortie_explicites() {
     until("repli", || e.mode() == Mode::Analysis);
     assert!(!w.lock().unwrap().plugged);
     until("raison gardée", || e.notices(0).iter().any(|n| n.stopped));
+    let cut = e.last_cut().unwrap();
+    assert!(cut.reason.contains("lecture seule"));
+    assert_eq!(cut.detail.as_deref(), Some("erreur du pilote"));
 }
 
 #[test]
@@ -689,7 +730,41 @@ fn panique_du_moteur_coupe_la_sortie_et_se_voit() {
     });
     assert!(!w.lock().unwrap_or_else(|e| e.into_inner()).plugged);
     assert_eq!(*marks.lock().unwrap(), [true, false]);
-    assert!(!frame(&e).connected);
+    assert!(!frame(&e).connected && frame(&e).halted);
+    // Le diagnostic doit rester possible : sans attente, et avec la raison.
+    assert!(e.slots().is_err());
+    assert!(e.last_cut().unwrap().reason.contains("erreur interne"));
+}
+
+/// La mise au neutre échoue elle aussi : la manette virtuelle est retirée quand même, et l'arrêt se voit.
+#[test]
+fn panique_de_la_sortie_elle_meme() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
+    e.set_mode(Mode::Output).unwrap();
+    {
+        let mut w = w.lock().unwrap();
+        w.send_panic = true;
+        w.pads[0] = pad(0.4, 0.0, 2);
+    }
+    until("arrêt visible", || frame(&e).halted);
+    assert_eq!(e.mode(), Mode::Analysis);
+    assert!(frame(&e).virtual_slot.is_none());
+    assert!(!w.lock().unwrap_or_else(|e| e.into_inner()).plugged);
+    until("raison", || e.last_cut().is_some());
+}
+
+/// Sans sortie active, aucune coupure de la sortie n'est inventée.
+#[test]
+fn panique_en_lecture_seule() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
+    until("lecture", || frame(&e).connected);
+    w.lock().unwrap().panic = true;
+    until("message", || {
+        e.notices(0)
+            .iter()
+            .any(|n| n.text.contains("erreur interne") && !n.stopped)
+    });
+    assert!(frame(&e).halted && e.last_cut().is_none());
 }
 
 #[test]

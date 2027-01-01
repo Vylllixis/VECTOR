@@ -3,10 +3,10 @@ import { tick } from 'svelte';
 import { api } from './api';
 import { releasePad } from './padkeep';
 import { ResponseMap } from './response';
-import type { Frame, Mode, Notice, Profile, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, TrailPoint, TriggerConfig } from './types';
+import { stack } from './toasts';
+import type { Frame, Mode, Profile, Release, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, Toast, TrailPoint, TriggerConfig } from './types';
 
 export type Page = 'home' | 'lab' | 'curves' | 'triggers' | 'buttons' | 'calibration' | 'diagnostic' | 'profiles' | 'settings';
-export interface Toast { id: number; level: Notice['level']; text: string }
 
 const UNDO_MAX = 100;
 /** Modifications rapprochées du même réglage : une seule étape d'annulation. */
@@ -23,7 +23,7 @@ class AppState {
   side = $state<Side>('left');
   signal = $state<Signal>('tour');
   profiles = $state.raw<Profile[]>([]);
-  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [], pad3d: false });
+  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [], pad3d: false, updates: true, hidePad: true });
   /** Profil actif avec les modifications en cours. */
   draft = $state.raw<Profile>(null as unknown as Profile);
   defaults = $state.raw<{ stick: StickConfig; trigger: TriggerConfig }>(null as unknown as { stick: StickConfig; trigger: TriggerConfig });
@@ -81,6 +81,7 @@ class AppState {
   /** Pourquoi aucune manette n'est lue, avec l'action qui débloque la situation. */
   absent = $derived.by((): { title: string; text: string; act?: { label: string; slot: number } } | null => {
     if (!this.view || this.view.connected) return null;
+    if (this.view.halted) return { title: 'Moteur arrêté', text: 'Erreur interne : plus rien n’est lu. Page Diagnostic : Exporter, puis redémarrez VECTOR.' };
     if (this.unread) return { title: 'Manette illisible', text: 'Manette branchée, mais dans un mode que VECTOR ne lit pas : il faut le mode Xbox (XInput).' };
     const other = this.system?.slots.find((s) => s.slot !== this.view?.virtualSlot && s.slot !== this.slot);
     if (this.slot >= 0)
@@ -98,10 +99,13 @@ class AppState {
         act: { label: 'Utiliser celle-ci', slot: aside },
       };
     if (other && this.mode !== 'output') return { title: 'Manette détectée', text: 'Manette détectée, connexion en cours.' };
-    return { title: 'Aucune manette', text: 'Aucune manette détectée : branchez-la, VECTOR la trouvera seul.' };
+    return { title: 'Aucune manette', text: `Aucune manette détectée : branchez-la, VECTOR la trouvera seul.${this.system?.hidhide === 'running' ? ' Déjà branchée ? HidHide la cache peut-être à VECTOR : ajoutez VECTOR.exe dans son onglet Applications.' : ''}` };
   });
   /** Raison de la dernière coupure de la sortie, jusqu'à la prochaine activation. */
   stopped = $state('');
+  /** Version plus récente trouvée, et avancement du téléchargement en cours. */
+  update = $state<Release | null>(null);
+  updateProgress = $state<number | null>(null);
   locked = $derived(this.draft?.id === 'native');
   canUndo = $derived(this.undoStack.length > 0);
   canRedo = $derived(this.redoStack.length > 0);
@@ -129,6 +133,11 @@ class AppState {
       await api.setSignal(this.signal, 1);
       this.ready = true;
       await listen('confirm-close', () => (this.closing = true));
+      await listen<number>('update-progress', (e) => {
+        if (this.updateProgress !== null) this.updateProgress = e.payload;
+      });
+      // Silencieux : sans connexion, VECTOR fonctionne comme avant.
+      if (this.settings.updates) void this.findUpdate().catch(() => undefined);
       if (this.dirty) {
         await this.push();
         this.toast('warn', 'Des réglages non enregistrés ont été retrouvés. Enregistrez-les ou abandonnez-les avec les boutons du haut.');
@@ -138,6 +147,27 @@ class AppState {
     } catch (e) {
       this.fatal = errorText(e);
     }
+  }
+
+  /** Demande à GitHub la dernière version. Vrai si elle est plus récente. */
+  async findUpdate(): Promise<boolean> {
+    this.update = await api.checkUpdate();
+    return this.update !== null;
+  }
+  async installUpdate(): Promise<void> {
+    // Un échec précédent, affiché dans le dialogue, ne concerne plus cet essai.
+    for (const t of this.toasts.filter((t) => t.level === 'error')) this.dismiss(t.id);
+    this.updateProgress = 0;
+    try {
+      if (await api.installUpdate()) return; // VECTOR se ferme
+    } catch (e) {
+      const text = errorText(e);
+      this.toast(text.startsWith('Mise à jour annulée') ? 'info' : 'error', text);
+    }
+    this.updateProgress = null;
+  }
+  async cancelUpdate(): Promise<void> {
+    await this.run(() => api.cancelUpdate());
   }
 
   applyLook(): void {
@@ -150,8 +180,7 @@ class AppState {
 
   toast(level: Toast['level'], text: string): void {
     const id = ++this.toastId;
-    // Un message répété remplace le précédent au lieu de s'empiler.
-    this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-5), { id, level, text }];
+    this.toasts = stack(this.toasts, { id, level, text });
     this.expireAfter(id, Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
   }
   /** Le délai recommence au retour dans VECTOR : un message arrivé pendant un jeu n'a pas été lu. */

@@ -75,7 +75,9 @@ d'abord mis de côté.
 
 ## Vie privée
 
-- Aucun réseau : contenu embarqué, politique de contenu stricte, aucun module réseau. WebView2 se connectait de lui-même à un
+- Une seule connexion : `maj.rs` demande à GitHub la dernière version, au démarrage (réglable) ou sur demande, et la télécharge sur clic. Ni cookie, ni identifiant.
+  Le fichier n'est écrit que si sa taille et son SHA-256 sont ceux annoncés par GitHub. Cela écarte un fichier abîmé, pas un compte GitHub piraté.
+- L'interface n'a aucun réseau : contenu embarqué, politique de contenu stricte. WebView2 se connectait de lui-même à un
   service Microsoft ; ces services sont coupés dans `main.rs`, à recontrôler quand Windows met WebView2 à jour.
 - L'interface n'a accès qu'aux commandes de `commands.rs`, ni aux fichiers ni au système.
 - L'arrêt d'urgence est un raccourci déclaré à Windows : aucune frappe n'est interceptée.

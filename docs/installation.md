@@ -25,13 +25,18 @@ depuis cette page.
 
 ## Mettre à jour
 
-Ouvrez le nouvel installateur : il ferme VECTOR, qui demande d'abord quoi faire de réglages non enregistrés, et remplace l'ancienne version. Vos données sont conservées.
+Quand une nouvelle version existe, **Mettre à jour** apparaît en bas du menu de gauche. VECTOR la télécharge depuis la page officielle,
+vérifie son empreinte, se ferme, l'installe et se relance. Rien ne s'installe sans votre clic. Il faut d'abord arrêter la sortie vers les
+jeux et enregistrer vos réglages. Cette fonction existe à partir de la 0.9.0.
+
+La recherche se fait à chaque démarrage : GitHub reçoit alors votre adresse IP et la version de VECTOR, comme pour une page visitée. Pour la couper :
+**Paramètres**, **Mises à jour**, **Chercher au démarrage**. **Vérifier maintenant** reste disponible.
+
+À la main : ouvrez le nouvel installateur. Il ferme VECTOR, qui demande d'abord quoi faire de réglages non enregistrés, et remplace l'ancienne version. Vos données sont conservées.
 Si VECTOR vous pose une question, répondez-y d'abord : après dix secondes, l'installateur propose de forcer la fermeture.
 
 Vers la 0.8.0 ou une version plus ancienne, l'installateur conseille « Désinstaller avant d'installer ». Choisissez **Ne pas désinstaller** :
 c'est suffisant. Si vous désinstallez quand même, ne cochez pas la suppression des données.
-
-VECTOR ne cherche jamais de mise à jour tout seul, puisqu'il n'utilise pas le réseau.
 
 ## Où sont mes données ?
 

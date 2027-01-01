@@ -93,7 +93,8 @@ impl Curve {
         );
     }
 
-    /// Avertissements non bloquants (inversions, plateau).
+    /// Avertissements non bloquants. Une courbe de Bézier n'en demande aucun : ses poignées restant entre 0 et 1,
+    /// elle ne peut pas redescendre.
     pub fn warnings(&self) -> Vec<String> {
         let mut out = Vec::new();
         if self.kind == CurveKind::Points {
@@ -105,18 +106,6 @@ impl Curve {
             }
             if self.points.last().is_some_and(|p| p.y < 1.0) {
                 out.push("La courbe n’atteint pas 100 % : la sortie maximale est réduite.".into());
-            }
-        }
-        if self.kind == CurveKind::Bezier && self.bezier[1] > self.bezier[3] {
-            let c = CompiledCurve::new(self);
-            let mut last = 0.0;
-            if (1..=200).any(|i| {
-                let y = c.eval(f64::from(i) / 200.0);
-                let down = y < last - 1e-6;
-                last = y;
-                down
-            }) {
-                out.push("La courbe de Bézier redescend sur une partie de la course.".into());
             }
         }
         out

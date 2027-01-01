@@ -35,7 +35,7 @@ const closeDialog = async () => {
 const CTRL = 2;
 
 try {
-  await a.until('démarrage', "return !!document.querySelector('.shell')");
+  await a.ready();
   await test('la fenêtre tient dans l’écran', async () => {
     const w = await a.ev('return [screenX,screenY,outerWidth,outerHeight,screen.availWidth,screen.availHeight]');
     console.log('     fenêtre et écran :', w.join(' '));
@@ -574,7 +574,7 @@ try {
     writeFileSync(join(a.dir, 'profils', 'casse.json'), '{');
     writeFileSync(join(a.dir, 'sortie-active'), '1');
     a = await launch(exe, { data: a.dir, port: 9334 });
-    await a.until('démarrage', "return !!document.querySelector('.shell')");
+    await a.ready();
     const b = await a.inv('boot');
     assert.equal(b.settings.activeProfile, 'mon-r-glage');
     assert.equal(b.settings.accent, '#FFA86B');

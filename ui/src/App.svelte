@@ -3,6 +3,7 @@
   import { api } from './lib/api';
   import { app, startLoop, type Page } from './lib/app.svelte';
   import Act from './lib/Act.svelte';
+  import Ext from './lib/Ext.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { MODES, SIGNALS } from './lib/labels';
   import Modal from './lib/Modal.svelte';
@@ -28,6 +29,10 @@
   ];
   const pages = { home: Home, lab: Lab, curves: Curves, triggers: Triggers, buttons: Buttons, calibration: Calibration, diagnostic: Diagnostic, profiles: Profiles, settings: Settings };
   let Current = $derived(pages[app.page]);
+  /** Le message de secours d'index.html n'a plus lieu d'être dès que quelque chose s'affiche. */
+  $effect(() => {
+    if (app.ready || app.fatal) document.getElementById('attente')?.remove();
+  });
   let output = $state(false);
   let naming = $state(false);
   let name = $state('');
@@ -140,7 +145,8 @@
 <svelte:window onkeydown={keys} onresize={() => (narrow = innerWidth < 1100)} oncontextmenu={(e) => e.preventDefault()} />
 
 {#if app.fatal}
-  <div class="fatal"><h1>VECTOR n’a pas pu démarrer</h1><p class="sel">{app.fatal}</p></div>
+  <div class="fatal"><h1>VECTOR n’a pas pu démarrer</h1><p>Fermez cette fenêtre, puis relancez VECTOR. Vos profils restent sur ce PC.</p><p class="sel">{app.fatal}</p>
+    <p><Ext to="data">Ouvrir le dossier des données</Ext> · <Ext to="troubleshooting">Dépannage</Ext> · <Ext to="report">Le signaler</Ext></p></div>
 {:else if app.ready}
   <div class="shell" class:small>
     <nav aria-label="Navigation principale">

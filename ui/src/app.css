@@ -57,6 +57,9 @@ option { background: var(--surface); }
 .page { height: 100%; overflow: auto; padding: 24px max(28px, calc((100% - 1560px) / 2)) 40px; animation: page var(--t4) var(--ease); }
 .page > header { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .page > header p { color: var(--text2); max-width: 70ch; }
+/* Message de secours : rien ne se voit pendant un démarrage normal. */
+#attente { position: fixed; inset: 40% 15% auto; text-align: center; animation: attente 1ms 8s backwards; }
+@keyframes attente { from { visibility: hidden; } }
 @keyframes page { from { opacity: 0; transform: translateY(6px); } }
 .section { border-top: 1px solid var(--line); padding: 18px 0 22px; }
 .section > h2 { margin-bottom: 4px; }

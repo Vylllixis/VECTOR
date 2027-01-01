@@ -10,11 +10,13 @@ use vector_core::measure::Measures;
 use vector_core::pipeline::{response_at, response_map, Contours, StickPipeline};
 use vector_core::sim::Signal;
 use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConfig, Vec2};
-use vector_engine::engine::{Activation, EngineStats, Frame, Notice, Side};
+use vector_engine::arret::{self, Crash};
+use vector_engine::engine::{Activation, Cut, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
-use vector_engine::store::{Revision, Settings, Store};
+use vector_engine::store::{Health, Revision, Settings, Store};
 use vector_engine::win::{
-    game_devices, open_in_windows, service_state, GameDevice, ReportStats, ServiceState,
+    game_devices, open_in_windows, service_state, windows_version, GameDevice, ReportStats,
+    ServiceState,
 };
 use vector_engine::Mode;
 
@@ -327,21 +329,84 @@ fn system_info(app: A) -> R<SystemInfo> {
 #[tauri::command(async)]
 fn export_diagnostic(app: A) -> R<String> {
     #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Pad {
+        connected: bool,
+        slot: Option<u32>,
+        virtual_slot: Option<u32>,
+        aside: Option<u32>,
+    }
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
     struct Diag {
         version: &'static str,
+        about: &'static str,
+        windows: String,
+        webview: Option<String>,
         mode: Mode,
+        halted: bool,
+        /// Rien si le moteur n'a pas répondu : c'est justement là que le reste est utile.
+        slots: Option<Vec<SlotInfo>>,
+        pad: Pad,
+        devices: Vec<GameDevice>,
+        vigem: ServiceState,
+        hidhide: ServiceState,
+        hotkey: bool,
+        activation: Option<Activation>,
+        last_cut: Option<Cut>,
+        last_crash: Option<Crash>,
+        rate_hz: u32,
+        auto_profiles: bool,
+        data: Health,
         stats: EngineStats,
         reports: ReportStats,
-        system: SystemInfo,
-        activation: Option<Activation>,
     }
+    // Emplacements comptés à partir de 1, comme à l'écran et dans les réponses du pilote.
+    let one = |s: Option<u32>| s.map(|s| s + 1);
+    let f = app.engine.frame(Side::Left, u64::MAX, 1);
+    let slots = app.engine.slots().ok().map(|mut v| {
+        v.iter_mut().for_each(|s| s.slot += 1);
+        v
+    });
+    let (rate_hz, auto_profiles, data, last_crash) = {
+        let s = app.store();
+        let crash = arret::last(s.folder());
+        (
+            s.settings.rate_hz,
+            s.settings.auto_profiles,
+            s.health(),
+            crash,
+        )
+    };
     let d = Diag {
         version: env!("CARGO_PKG_VERSION"),
-        mode: app.engine.mode(),
+        about: "Emplacements comptés à partir de 1. Aucun nom d'utilisateur, de profil ou de programme.",
+        windows: windows_version(),
+        webview: tauri::webview_version().ok(),
+        mode: f.mode,
+        halted: f.halted,
+        slots,
+        pad: Pad {
+            connected: f.connected,
+            slot: one(f.slot),
+            virtual_slot: one(f.virtual_slot),
+            aside: one(f.aside),
+        },
+        devices: game_devices(),
+        vigem: service_state("ViGEmBus"),
+        hidhide: service_state("HidHide"),
+        hotkey: app.messages.hotkey_ready(),
+        activation: app.engine.activation().map(|mut a| {
+            (a.input, a.found) = (one(a.input), one(a.found));
+            a
+        }),
+        last_cut: app.engine.last_cut(),
+        last_crash,
+        rate_hz,
+        auto_profiles,
+        data,
         stats: app.engine.stats(),
         reports: app.messages.stats(),
-        system: system_info(app.clone())?,
-        activation: app.engine.activation(),
     };
     let text = serde_json::to_string_pretty(&d).map_err(|e| e.to_string())?;
     let p = app.store().export_text("diagnostic.json", &text)?;

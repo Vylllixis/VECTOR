@@ -81,6 +81,7 @@ class AppState {
   /** Pourquoi aucune manette n'est lue, avec l'action qui débloque la situation. */
   absent = $derived.by((): { title: string; text: string; act?: { label: string; slot: number } } | null => {
     if (!this.view || this.view.connected) return null;
+    if (this.view.halted) return { title: 'Moteur arrêté', text: 'Erreur interne : plus rien n’est lu. Page Diagnostic : Exporter, puis redémarrez VECTOR.' };
     if (this.unread) return { title: 'Manette illisible', text: 'Manette branchée, mais dans un mode que VECTOR ne lit pas : il faut le mode Xbox (XInput).' };
     const other = this.system?.slots.find((s) => s.slot !== this.view?.virtualSlot && s.slot !== this.slot);
     if (this.slot >= 0)
@@ -98,7 +99,7 @@ class AppState {
         act: { label: 'Utiliser celle-ci', slot: aside },
       };
     if (other && this.mode !== 'output') return { title: 'Manette détectée', text: 'Manette détectée, connexion en cours.' };
-    return { title: 'Aucune manette', text: 'Aucune manette détectée : branchez-la, VECTOR la trouvera seul.' };
+    return { title: 'Aucune manette', text: `Aucune manette détectée : branchez-la, VECTOR la trouvera seul.${this.system?.hidhide === 'running' ? ' Déjà branchée ? HidHide la cache peut-être à VECTOR : ajoutez VECTOR.exe dans son onglet Applications.' : ''}` };
   });
   /** Raison de la dernière coupure de la sortie, jusqu'à la prochaine activation. */
   stopped = $state('');

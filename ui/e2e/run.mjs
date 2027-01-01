@@ -516,6 +516,18 @@ try {
     assert.match(await text('.page'), /Stick gauche : \d/);
     await a.click('Gauche');
   });
+  await test('diagnostic exporté : complet, sans rien de personnel', async () => {
+    assert.equal(await a.ev("return document.getElementById('attente')"), null);
+    await a.inv('export_diagnostic');
+    const raw = readFileSync(join(a.dir, 'exports', 'diagnostic.json'), 'utf8');
+    const d = JSON.parse(raw);
+    assert.match(d.windows, /^\d+\.\d+\.\d+$/);
+    assert.match(d.webview, /^\d+\./);
+    assert.deepEqual([d.mode, d.halted, d.pad.connected, d.lastCut, d.lastCrash], ['simulation', false, true, null, null]);
+    assert.ok(Array.isArray(d.slots) && d.data.profiles > 1 && d.rateHz >= 250);
+    const names = (await a.inv('boot')).profiles.map((p) => p.name);
+    for (const s of [...names, a.dir, process.env.USERNAME]) assert.ok(!s || !raw.includes(JSON.stringify(s).slice(1, -1)), 'donnée personnelle dans le diagnostic');
+  });
   await test('calibration guidée jusqu’à la correction', async () => {
     await a.click('Calibration');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Calibration'");

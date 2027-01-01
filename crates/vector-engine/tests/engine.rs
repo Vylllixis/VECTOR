@@ -108,6 +108,10 @@ impl Output for FakeOut {
         }
         Ok(w.lie.unwrap_or(w.virt as u32))
     }
+    fn detail(&self) -> Option<String> {
+        let w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        w.send_error.then(|| "erreur du pilote".into())
+    }
     fn send(&mut self, s: &PadState) -> Result<(), OutputError> {
         let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if w.send_error {
@@ -392,6 +396,9 @@ fn erreurs_de_sortie_explicites() {
     until("repli", || e.mode() == Mode::Analysis);
     assert!(!w.lock().unwrap().plugged);
     until("raison gardée", || e.notices(0).iter().any(|n| n.stopped));
+    let cut = e.last_cut().unwrap();
+    assert!(cut.reason.contains("lecture seule"));
+    assert_eq!(cut.detail.as_deref(), Some("erreur du pilote"));
 }
 
 #[test]
@@ -689,7 +696,10 @@ fn panique_du_moteur_coupe_la_sortie_et_se_voit() {
     });
     assert!(!w.lock().unwrap_or_else(|e| e.into_inner()).plugged);
     assert_eq!(*marks.lock().unwrap(), [true, false]);
-    assert!(!frame(&e).connected);
+    assert!(!frame(&e).connected && frame(&e).halted);
+    // Le diagnostic doit rester possible : sans attente, et avec la raison.
+    assert!(e.slots().is_err());
+    assert!(e.last_cut().unwrap().reason.contains("erreur interne"));
 }
 
 #[test]

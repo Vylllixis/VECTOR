@@ -20,8 +20,8 @@
     ...(app.errors.length ? [{ ok: false, yes: '', no: 'Un réglage est refusé : le jeu recevrait les derniers réglages valides, pas ceux affichés', soft: true }] : []),
     { ok: app.view?.connected && app.mode !== 'simulation', yes: `Manette lue : ${app.padName}, emplacement ${(app.view?.slot ?? 0) + 1}`, no: app.mode === 'simulation' ? 'Quittez la simulation : elle n’est jamais transmise' : '' },
     ...(app.mode !== 'output' && app.view?.connected && doubt ? [{ ok: false, yes: '', no: doubt, soft: true }] : []),
-    { ok: s?.vigem === 'running', yes: 'Pilote ViGEmBus actif', no: s?.vigem === 'stopped' ? 'Pilote ViGEmBus installé mais arrêté : redémarrez Windows, puis réinstallez-le si rien ne change' : 'Pilote ViGEmBus absent. VECTOR ne l’installe jamais lui-même.' },
-    { ok: s?.hidhide === 'running', yes: 'HidHide actif : vérifiez que la Wolverine est bien masquée', no: 'HidHide absent : le jeu verra sans doute deux manettes', soft: true },
+    { ok: s?.vigem === 'running', yes: 'Pilote ViGEmBus actif', soft: s?.vigem === 'unknown', no: s?.vigem === 'unknown' ? 'État du pilote ViGEmBus inconnu : Windows refuse la consultation. L’activation dira s’il répond' : s?.vigem === 'stopped' ? 'Pilote ViGEmBus installé mais arrêté : redémarrez Windows, puis réinstallez-le si rien ne change' : 'Pilote ViGEmBus absent. VECTOR ne l’installe jamais lui-même.' },
+    { ok: s?.hidhide === 'running', yes: 'HidHide actif : vérifiez que la Wolverine est bien masquée', no: `HidHide ${s?.hidhide === 'stopped' ? 'installé mais arrêté' : s?.hidhide === 'unknown' ? 'dans un état inconnu' : 'absent'} : le jeu verra sans doute deux manettes`, soft: true },
     { ok: s?.hotkey, yes: 'Arrêt d’urgence Ctrl+Alt+F12 prêt', no: 'Raccourci d’urgence indisponible, bouton Arrêter seulement', soft: true },
   ]);
   // Le pilote ou la manette peuvent arriver pendant que ce dialogue est ouvert.

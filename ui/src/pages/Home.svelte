@@ -46,7 +46,7 @@
       <dt>Stick gauche</dt><dd>{sum(l)}</dd>
       <dt>Stick droit</dt><dd>{sum(r)}</dd>
       <dt>Sortie vers les jeux</dt>
-      <dd>{app.mode === 'output' ? 'Active' : !app.system ? 'Vérification…' : app.system.vigem === 'running' ? 'Disponible, inactive' : app.system.vigem === 'stopped' ? 'Indisponible : pilote ViGEmBus arrêté' : 'Indisponible : pilote ViGEmBus absent'}
+      <dd>{app.mode === 'output' ? 'Active' : !app.system ? 'Vérification…' : app.system.vigem === 'running' ? 'Disponible, inactive' : app.system.vigem === 'stopped' ? 'Indisponible : pilote ViGEmBus arrêté' : app.system.vigem === 'unknown' ? 'État du pilote ViGEmBus inconnu' : 'Indisponible : pilote ViGEmBus absent'}
         <br /><button class="link" onclick={() => (app.page = 'diagnostic')}>Voir le diagnostic</button></dd>
     </dl>
     {#if app.mode === 'preview' || app.mode === 'analysis'}<p class="note"><Icon name="info" /><span>{app.mode === 'analysis' ? 'Lecture seule : vos réglages ne sont pas appliqués.' : 'Prévisualisation : les jeux reçoivent toujours l’entrée d’origine.'}</span></p>{/if}

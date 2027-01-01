@@ -2,20 +2,37 @@
 
 | Problème | À essayer |
 |---|---|
-| La manette n'est pas détectée | Câble qui transmet les données, pas seulement la charge. Mode PC, voyant vert : le mode HID (violet) n'est pas lu. |
+| « Aucune manette détectée » | Câble qui transmet les données, pas seulement la charge. Mode PC, voyant vert : le mode HID (violet) n'est pas lu. Avec HidHide, ajoutez `VECTOR.exe` dans son onglet « Applications ». |
+| « Manette illisible » | La manette est branchée dans un autre mode que Xbox (XInput). Changez son mode, puis rebranchez-la. |
+| « Aucune manette sur l'emplacement… » | Cliquez **Chercher partout** : VECTOR ne surveillait qu'un seul emplacement. |
 | M1 à M6 ne réagissent pas | Normal, Windows ne les distingue pas. Associez-les à un bouton standard dans Synapse. |
 | Mes réglages n'ont aucun effet en jeu | Normal sans la sortie. Voir [Sortie vers les jeux](sortie.md). |
 | Le jeu reçoit deux manettes | La vraie et la virtuelle sont visibles. Voir [le masquage](sortie.md#3-masquer-la-manette-aux-jeux). |
 | La sortie s'est arrêtée seule | Normal après une veille, un changement d'utilisateur ou un bureau à distance fermé. **Sortie coupée : pourquoi ?**, en haut à droite, donne la raison. Réactivez-la si besoin. |
 | Steam change la manette | Désactivez Steam Input pour ce jeu. VECTOR n'a pas besoin de Steam. |
 | La cadence de paquets semble faible | Windows ne compte que les changements : tournez le stick en continu. |
-| VECTOR ne s'ouvre pas | Un message indique la cause. Vérifiez que « Microsoft Edge WebView2 Runtime » est dans les applications installées. |
+| « Pilote ViGEmBus absent », « arrêté » ou « Accès refusé » | Absent : [installez-le](sortie.md). Sinon, redémarrez Windows, puis réinstallez-le si rien ne change. |
+| « Activation trop longue » ou manette virtuelle « pas créée » | Réessayez une fois. Si cela se répète, redémarrez Windows, puis exportez un diagnostic. |
+| « Raccourci d'urgence indisponible » | Un autre logiciel utilise `Ctrl+Alt+F12`. Le bouton **Arrêter** fonctionne toujours. |
+| « Le moteur ne répond pas » ou « Moteur arrêté » | Exportez un diagnostic, puis redémarrez VECTOR. |
+| Un profil a disparu | Il est sans doute conservé à côté. Voir [les profils](profils.md). |
+| VECTOR ne s'ouvre pas | Voir [ci-dessous](#vector-ne-souvre-pas). |
 | « Emplacement de la manette virtuelle introuvable » | Problème connu sur certains PC. Réessayez une fois, puis exportez un diagnostic et [signalez-le](https://github.com/Vylllixis/VECTOR/issues/new/choose). |
+
+## VECTOR ne s'ouvre pas
+
+1. Un message s'affiche : suivez-le. `Ctrl+C` en copie le texte, utile pour un signalement.
+2. « Microsoft Edge WebView2 Runtime » manque dans « Applications installées » : relancez l'installateur de VECTOR en étant connecté à Internet.
+3. La fenêtre reste vide : redémarrez Windows, puis relancez VECTOR.
+4. Rien n'y fait : [signalez-le](https://github.com/Vylllixis/VECTOR/issues/new/choose). La version de VECTOR se lit dans « Applications installées ».
+   Si `%LOCALAPPDATA%\VECTOR` contient `dernier-arret.json`, joignez-le : il ne note que la version, l'heure et l'endroit de l'erreur dans le code.
 
 ## Envoyer un diagnostic
 
-Page **Diagnostic**, bouton **Exporter**. Le fichier `diagnostic.json` est créé dans `%LOCALAPPDATA%\VECTOR\exports`. Il contient
-l'état du système et des mesures, sans nom d'utilisateur ni numéro de série. Rien n'est envoyé : c'est vous qui le joignez.
+Page **Diagnostic**, bouton **Exporter**, **avant** de redémarrer VECTOR : la raison d'une coupure ne survit pas à un redémarrage.
+Le fichier `diagnostic.json` est créé dans `%LOCALAPPDATA%\VECTOR\exports`. Il contient les versions de Windows, de WebView2 et de
+VECTOR, l'état des pilotes, les modèles de manettes, la dernière activation de la sortie, sa dernière coupure, la dernière erreur
+interne et des mesures. Aucun nom d'utilisateur, de profil ou de programme, aucun numéro de série. Rien n'est envoyé : c'est vous qui le joignez.
 
 ## Vérifier avec un autre outil
 

@@ -3,6 +3,7 @@
 //! Application de bureau : relie l'interface au moteur. Aucune logique de calcul ici.
 mod commands;
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -10,6 +11,7 @@ use std::thread::Thread;
 use std::time::Duration;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use vector_core::Profile;
+use vector_engine::arret;
 use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
 use vector_engine::win::{
@@ -130,11 +132,9 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
     --disable-sync --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\"";
 
 /// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
-fn background(handle: tauri::AppHandle) {
+fn background(handle: &tauri::AppHandle, last: &mut Option<(String, String)>, seen: &mut u64) {
     let app = handle.state::<Arc<App>>();
     let _ = app.worker.set(std::thread::current());
-    let mut last: Option<(String, String)> = None;
-    let mut seen = 0;
     loop {
         std::thread::park_timeout(Duration::from_secs(2));
         app.flush_draft();
@@ -145,8 +145,8 @@ fn background(handle: tauri::AppHandle) {
             app.engine.notify("warn", w);
         }
         // Une sortie coupée sans que la personne l'ait demandé se retrouve dans le journal, s'il est actif.
-        for n in app.engine.notices(seen) {
-            seen = n.id;
+        for n in app.engine.notices(*seen) {
+            *seen = n.id;
             if n.stopped {
                 app.store().log(&format!("sortie coupée : {}", n.text));
             }
@@ -156,7 +156,7 @@ fn background(handle: tauri::AppHandle) {
             (s.settings.auto_profiles, s.settings.rules.clone())
         };
         if !on || rules.is_empty() {
-            last = None;
+            *last = None;
             continue;
         }
         let running = running_executables();
@@ -165,7 +165,7 @@ fn background(handle: tauri::AppHandle) {
             .find(|r| running.contains(&r.exe.to_lowercase()))
             .map(|r| (r.exe, r.profile));
         // Agir seulement au lancement du programme : un choix manuel ultérieur est respecté.
-        if hit == last {
+        if hit == *last {
             continue;
         }
         if let Some((exe, id)) = &hit {
@@ -187,7 +187,7 @@ fn background(handle: tauri::AppHandle) {
                 ),
             }
         }
-        last = hit;
+        *last = hit;
     }
 }
 
@@ -195,7 +195,7 @@ fn background(handle: tauri::AppHandle) {
 fn no_window(app: &App, trial: bool, e: &dyn std::fmt::Display) -> ! {
     app.engine.shutdown();
     if !trial {
-        error_box(TITLE, &format!("VECTOR ne peut pas afficher sa fenêtre.\n\nVérifiez que « Microsoft Edge WebView2 Runtime » est présent dans les applications installées, qu’il reste de la place sur le disque et que le dossier %LOCALAPPDATA%\\VECTOR est accessible, puis relancez VECTOR.\n\nDétail : {e}"));
+        error_box(TITLE, &format!("VECTOR ne peut pas afficher sa fenêtre.\n\nVérifiez que « Microsoft Edge WebView2 Runtime » est présent dans les applications installées. S’il manque, relancez l’installateur de VECTOR en étant connecté à Internet. Vérifiez aussi qu’il reste de la place sur le disque et que le dossier %LOCALAPPDATA%\\VECTOR est accessible, puis relancez VECTOR.\n\nDétail : {e}"));
     }
     eprintln!("Interface indisponible : {e}");
     std::process::exit(2);
@@ -221,6 +221,10 @@ fn main() {
             std::process::exit(1);
         }
     };
+    if arret::take(&dir) {
+        store.warnings.push("VECTOR a rencontré une erreur interne lors de sa dernière utilisation. Si cela se répète, page Diagnostic : Exporter, puis Le signaler.".into());
+    }
+    arret::watch(&dir, env!("CARGO_PKG_VERSION"));
     let engine = Engine::start(
         Box::new(XInput),
         Box::new(Vigem::default()),
@@ -305,7 +309,19 @@ fn main() {
             let h = t.handle().clone();
             let thread = std::thread::Builder::new()
                 .name("vector-profils".into())
-                .spawn(move || background(h));
+                .spawn(move || {
+                    // Ce fil protège le brouillon et coupe la sortie d'une session quittée : une erreur
+                    // interne ne doit pas l'arrêter en silence. L'état gardé évite de rejouer une règle.
+                    let (mut last, mut seen) = (None, 0);
+                    for _ in 0..5 {
+                        let run = || background(&h, &mut last, &mut seen);
+                        let _ = catch_unwind(AssertUnwindSafe(run));
+                        std::thread::sleep(Duration::from_secs(2));
+                    }
+                    let app = h.state::<Arc<App>>();
+                    app.engine.session_away();
+                    app.engine.notify("error", "La protection de vos réglages non enregistrés et les profils automatiques se sont arrêtés sur une erreur interne. Enregistrez votre profil, puis redémarrez VECTOR.");
+                });
             if let Err(e) = thread {
                 no_window(&owner, trial, &e);
             }

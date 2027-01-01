@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
 
 ### Corrigé
+- Mise à jour : l'installateur remplace directement l'ancienne version. Il conseillait de désinstaller d'abord, ce qui menait à une case
+  effaçant les profils.
 - À la fermeture, la sortie est coupée avant l'affichage, même si celui-ci tarde à se fermer.
 - Relancer VECTOR pendant qu'il se ferme fonctionne après une courte attente, au lieu de ne rien faire.
 - Aimant d'angle : les curseurs ne proposent plus d'angle au-delà de 30°, que VECTOR refusait d'enregistrer.

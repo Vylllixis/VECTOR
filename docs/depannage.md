@@ -7,7 +7,6 @@
 | « Aucune manette sur l'emplacement… » | Cliquez **Chercher partout** : VECTOR ne surveillait qu'un seul emplacement. |
 | M1 à M6 ne réagissent pas | Normal, Windows ne les distingue pas. Associez-les à un bouton standard dans Synapse. |
 | Mes réglages n'ont aucun effet en jeu | Normal sans la sortie. Voir [Sortie vers les jeux](sortie.md). |
-| Le jeu reçoit deux manettes | La vraie et la virtuelle sont visibles. Voir [le masquage](sortie.md#3-masquer-la-manette-aux-jeux). |
 | La sortie s'est arrêtée seule | Normal après une veille, un changement d'utilisateur ou un bureau à distance fermé. **Sortie coupée : pourquoi ?**, en haut à droite, donne la raison. Réactivez-la si besoin. |
 | Steam change la manette | Désactivez Steam Input pour ce jeu. VECTOR n'a pas besoin de Steam. |
 | La cadence de paquets semble faible | Windows ne compte que les changements : tournez le stick en continu. |

@@ -17,6 +17,20 @@ impl Drop for Dir {
 }
 
 #[test]
+fn deux_profils_ne_portent_jamais_le_meme_nom() {
+    let d = Dir::new("noms");
+    let mut s = Store::open(&d.0).unwrap();
+    assert_eq!(s.create("native", "Duel").unwrap().name, "Duel");
+    let mut p = s.create("native", " Duel ").unwrap();
+    assert_eq!(p.name, "Duel (2)");
+    // Renommé comme un autre : suffixe. Enregistré sans changer de nom : rien ne bouge.
+    p.name = "Native".into();
+    let p = s.save(p).unwrap();
+    assert_eq!(p.name, "Native (2)");
+    assert_eq!(s.save(p).unwrap().name, "Native (2)");
+}
+
+#[test]
 fn heure_du_pc_qui_recule_sans_perte_d_historique() {
     let d = Dir::new("heure");
     let mut s = Store::open(&d.0).unwrap();

@@ -45,6 +45,31 @@ fn profils_invalides_refuses() {
 }
 
 #[test]
+fn gachette_toutes_les_bornes_de_l_interface_acceptees() {
+    // L'interface s'arrête à 95 % pour les deux zones : aucun arrondi ne doit faire refuser cette limite.
+    for i in 10..=180 {
+        let outer = f64::from(i) * 0.005;
+        let c = TriggerConfig {
+            inner: (0.95 - outer).min(0.9),
+            outer,
+            min: 0.995,
+            ..TriggerConfig::default()
+        };
+        let mut e = Vec::new();
+        c.validate("LT", &mut e);
+        assert!(e.is_empty(), "{outer} : {e:?}");
+    }
+    let mut e = Vec::new();
+    TriggerConfig {
+        inner: 0.6,
+        outer: 0.4,
+        ..TriggerConfig::default()
+    }
+    .validate("LT", &mut e);
+    assert!(e.len() == 1 && e[0].contains("95 %"));
+}
+
+#[test]
 fn remappage_simple() {
     use vector_core::state::button::*;
     let mut p = Profile::neutral("t", "t", "");

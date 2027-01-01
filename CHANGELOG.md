@@ -181,7 +181,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.8.1...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.8.2...develop
+[0.8.2]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.2
 [0.8.1]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.7.0

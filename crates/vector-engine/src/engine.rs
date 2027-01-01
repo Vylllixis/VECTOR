@@ -628,6 +628,11 @@ impl Worker {
                 }
                 self.forget();
                 self.next_scan = now;
+                {
+                    // Les mesures portent sur le temps de marche, pas sur la veille.
+                    let mut l = lock(&self.live);
+                    l.since = (l.since + gap).min(now);
+                }
                 self.say(
                     "info",
                     "Reprise après une interruption : filtres réinitialisés.",

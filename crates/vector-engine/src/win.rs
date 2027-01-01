@@ -637,8 +637,9 @@ mod tests {
     fn programmes_de_cette_session() {
         let me = std::env::current_exe().unwrap();
         let me = me.file_name().unwrap().to_string_lossy().to_lowercase();
-        let own = own_executables().expect("liste refusée par Windows");
-        assert!(own.contains(&me) && running_executables().contains(&me));
+        assert!(running_executables().contains(&me));
+        // Windows peut refuser cette liste : le programme se rabat alors sur l'autre.
+        assert!(own_executables().is_none_or(|own| own.contains(&me)));
         session_on_screen(); // la réponse dépend de la machine, l'appel doit seulement aboutir
     }
 

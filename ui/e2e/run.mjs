@@ -727,6 +727,13 @@ try {
     await a.ev("document.querySelector('.pad canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");
     await a.until('dessin 2D', "return !document.querySelector('.pad canvas')&&document.querySelector('.toasts').innerText.includes('carte graphique')");
     assert.equal((await a.inv('boot')).settings.pad3d, true, 'choix de la 3D perdu');
+    // Juste après, le navigateur peut encore refuser la 3D : le choix reste le même.
+    await a.ev("const P=HTMLCanvasElement.prototype;window.__get=P.getContext;window.__refus=0;P.getContext=function(k,...r){if(String(k).startsWith('webgl')){window.__refus++;return null}return window.__get.call(this,k,...r)}");
+    await a.click('3D');
+    await a.until('3D refusée', "return window.__refus>0&&!document.querySelector('.pad canvas')", 15000);
+    await sleep(300);
+    assert.equal((await a.inv('boot')).settings.pad3d, true, 'choix de la 3D perdu après un refus');
+    await a.ev('HTMLCanvasElement.prototype.getContext=window.__get');
     await a.click('3D');
     await a.until('3D revenue', "return !!document.querySelector('.pad canvas.ready')", 15000);
     assert.equal((await a.inv('boot')).settings.pad3d, true);

@@ -653,10 +653,11 @@ fn manette_eteinte_pendant_une_veille_n_est_plus_affichee() {
 /// Sortie neutralisée, manette virtuelle retirée, raison gardée, et rien ne repart tout seul.
 fn cut(w: &W, e: &Engine, why: &str) {
     until("coupure", || e.mode() == Mode::Analysis);
-    assert!(e
-        .notices(0)
-        .iter()
-        .any(|n| n.stopped && n.text.contains(why)));
+    until("raison", || {
+        e.notices(0)
+            .iter()
+            .any(|n| n.stopped && n.text.contains(why))
+    });
     w.lock().unwrap().pads[0] = pad(0.9, 0.0, 99);
     std::thread::sleep(Duration::from_millis(150));
     assert_eq!(e.mode(), Mode::Analysis);
@@ -691,7 +692,9 @@ fn duree_d_une_veille_absente_des_mesures() {
         e.notices(0).iter().any(|n| n.text.contains("interruption"))
     });
     std::thread::sleep(Duration::from_millis(50));
-    let loops = e.stats().loop_us.unwrap();
+    let s = e.stats();
+    assert!(s.elapsed_s < 2.0, "{}", s.elapsed_s);
+    let loops = s.loop_us.unwrap();
     assert!(loops.count > 10 && loops.max < 2e6, "{}", loops.max);
 }
 

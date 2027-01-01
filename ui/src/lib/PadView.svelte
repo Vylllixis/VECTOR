@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { app, live, onFrame } from './app.svelte';
   import type { Camera, Pad3D } from './pad3d';
-  import { borrowPad, returnPad } from './padkeep';
+  import { borrowPad, padLost, returnPad } from './padkeep';
 
   /** `output` : montre la sortie calculée au lieu de la position reçue. */
   let { output = false, onfail }: { output?: boolean; onfail: (passing: boolean) => void } = $props();
@@ -17,7 +17,7 @@
     let off = (): void => {};
     const ctl = new AbortController();
     /** `passing` : la carte graphique a redémarré, après une veille par exemple. La 3D reste choisie. */
-    const fail = (e: unknown, passing = false): void => {
+    const fail = (e: unknown, passing = padLost()): void => {
       if (ctl.signal.aborted) return;
       console.warn(e);
       app.toast('warn', passing ? 'Vue 3D interrompue par la carte graphique : dessin 2D en attendant. Choisissez 3D pour la retrouver.' : 'Vue 3D indisponible sur ce PC : retour au dessin 2D.');

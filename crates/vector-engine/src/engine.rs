@@ -568,8 +568,7 @@ impl Worker {
                         "Sortie arrêtée après une veille ou une suspension. Réactivez-la si besoin.",
                     );
                 }
-                self.current = None;
-                self.pipe.reset();
+                self.forget();
                 self.next_scan = now;
                 self.say(
                     "info",

@@ -62,19 +62,34 @@
     if (!e.ctrlKey || e.altKey || !app.ready) return;
     const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox';
     const k = e.key.toLowerCase();
-    if (k === 's') save();
+    // Un dialogue attend une réponse : rien ne change derrière lui. Ctrl+Z y annule la frappe, Ctrl+0 le zoom.
+    if (document.querySelector('dialog') && (['s', 'z', 'y'].includes(k) || /^Digit/.test(e.code))) {
+      if (k === 's') e.preventDefault();
+      return;
+    }
+    if (k === 's') {
+      // Une valeur tapée sans Entrée est validée en quittant le champ : elle fait partie de l'enregistrement.
+      const field = typing ? (e.target as HTMLInputElement) : null;
+      field?.blur();
+      save();
+      if (!naming) field?.focus();
+    }
     else if (k === 'z' && !typing) e.shiftKey ? app.redo() : app.undo();
     else if (k === 'y' && !typing) app.redo();
     else if (/^Digit[1-9]$/.test(e.code)) app.page = nav[Number(e.code[5]) - 1]?.id ?? app.page;
     else if (!['r', 'p', 'f', 'g', 'j', 'u'].includes(k)) return; // raccourcis de navigateur sans objet ici
     e.preventDefault();
   };
-  const change = (e: Event & { currentTarget: HTMLSelectElement }): void => {
-    const id = e.currentTarget.value;
+  const change = async (e: Event & { currentTarget: HTMLSelectElement }): Promise<void> => {
+    const list = e.currentTarget;
+    const id = list.value;
     if (app.dirty) {
-      e.currentTarget.value = app.settings.activeProfile;
+      list.value = app.settings.activeProfile;
       app.toast('warn', 'Enregistrez ou annulez d’abord les modifications en cours.');
-    } else void app.activate(id);
+    } else {
+      await app.activate(id);
+      list.value = app.settings.activeProfile; // refusé : la liste ne doit pas afficher autre chose que le profil actif
+    }
   };
 </script>
 

@@ -457,6 +457,14 @@ impl Profile {
         }
     }
 
+    /// Profil écrit par une version plus récente de VECTOR : intact, mais illisible ici.
+    pub fn is_newer(text: &str) -> bool {
+        serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}'))
+            .ok()
+            .and_then(|v| v.get("schema")?.as_u64())
+            .is_some_and(|s| s > u64::from(SCHEMA))
+    }
+
     pub fn from_json(text: &str) -> Result<Self, Vec<String>> {
         if text.len() > MAX_JSON {
             return Err(vec!["Fichier trop volumineux pour un profil.".into()]);

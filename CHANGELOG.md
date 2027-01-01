@@ -4,6 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Zoom de toute l'interface : `Ctrl` avec la molette, `+`, `-` ou `0`.
+- Les erreurs s'affichent dans les dialogues, et la calibration annonce ses étapes aux lecteurs d'écran.
+
+### Corrigé
+- Un réglage modifié pendant un enregistrement n'est plus perdu.
+- Après une veille, une manette éteinte n'est plus affichée comme connectée.
+- Un profil venu d'une version plus récente est laissé intact au lieu d'être mis à l'écart.
+- Calibration : changer de mode l'arrête au lieu de fausser le résultat ; un relâchement raté ne fait plus tout reprendre.
+- Une valeur tapée est prise en compte par `Ctrl+S`. Un choix refusé par le disque n'est plus affiché comme actif.
+- Stick Lab : la légende et l'état du stick ne recouvrent plus le graphique.
+
 ## [0.3.0] - 2027-01-01
 
 Première version avec installateur.

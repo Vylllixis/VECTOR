@@ -257,8 +257,10 @@ fn short(p: &std::path::Path) -> String {
 
 #[tauri::command]
 fn save_settings(app: A, settings: Settings) -> R<()> {
-    app.engine.set_rate(settings.rate_hz)?;
-    app.store().save_settings(settings)
+    // D'abord l'écriture : un refus ne doit pas laisser le moteur à une fréquence que rien n'affiche.
+    let rate = settings.rate_hz;
+    app.store().save_settings(settings)?;
+    app.engine.set_rate(rate)
 }
 
 #[derive(Serialize)]

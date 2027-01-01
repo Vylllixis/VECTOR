@@ -18,6 +18,7 @@
   let failure = $state('');
   let before = $state(false);
   let timer = 0;
+  let source = app.mode;
   let cur = $derived(CALIB[step]);
 
   const stop = (): void => {
@@ -28,8 +29,17 @@
     stop();
     void api.stopRecording();
   });
+  // Changer de mode arrête l'enregistrement et peut mêler une vraie manette et une simulation.
+  $effect(() => {
+    if (step < 0 || step > 4 || app.mode === source) return;
+    stop();
+    void api.stopRecording();
+    step = -1;
+    failure = 'Le mode a changé pendant la calibration : les captures ont été abandonnées.';
+  });
   async function begin(): Promise<void> {
     if (!app.view?.connected) return app.toast('warn', 'Branchez une manette ou lancez la simulation.');
+    source = app.mode;
     before = app.mode === 'preview';
     report = null;
     failure = '';
@@ -53,7 +63,9 @@
       }
       if (left > 0) return;
       stop();
+      const done = step;
       await app.run(() => api.stopRecording());
+      if (step !== done) return; // abandonnée entre-temps
       step += 1;
       if (step === 5) await finish();
     }, 50);
@@ -63,7 +75,7 @@
       report = await api.calibReport(app.draft[app.side]);
     } catch (e) {
       failure = String(e);
-      step = failure.includes('rotation') ? 1 : 0;
+      step = failure.includes('rotation') ? 1 : failure.includes('relâchement') ? 4 : 0;
     }
   }
   function apply(): void {

@@ -478,7 +478,11 @@ try {
     const own = (await a.inv('profiles')).find((x) => x.id === 'mon-r-glage-2');
     const text = JSON.stringify({ ...own, name: 'Ami', description: 'Pour les aériens', left: { ...own.left, center: { x: 0.04, y: 0.03 } } });
     // Vrai chemin : le fichier passe par le champ de la page.
-    const give = () => a.ev(`const d=new DataTransfer();d.items.add(new File([${JSON.stringify(text)}],'ami.vector.json'));const f=document.querySelector('input[type=file]');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
+    const give = async () => {
+      await a.click('Importer un profil');
+      await a.until('import', "return !!document.querySelector('dialog input[type=file]')");
+      await a.ev(`const d=new DataTransfer();d.items.add(new File([${JSON.stringify(text)}],'ami.vector.json'));const f=document.querySelector('input[type=file]');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
+    };
     const friends = async () => (await a.inv('profiles')).filter((x) => x.name.startsWith('Ami'));
     await give();
     await a.until('question', "return document.querySelector('dialog')?.innerText.includes('5,0')");
@@ -490,7 +494,7 @@ try {
     assert.equal(first.left.output.kind, own.left.output.kind);
     assert.equal(first.description, 'Pour les aériens');
     await give();
-    await a.until('question', "return !!document.querySelector('dialog')");
+    await a.until('question', "return document.querySelector('dialog')?.innerText.includes('5,0')");
     await a.click('Oui, garder ce centre');
     await a.until('fermé', "return !document.querySelector('dialog')");
     assert.equal((await friends()).filter((x) => x.left.center.x === 0.04).length, 1);
@@ -518,10 +522,50 @@ try {
     await a.until('modifié', "return !!document.querySelector('.dirty')");
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
-    await a.ev("[...document.querySelectorAll('.list li.on .acts button')].find(b=>b.innerText.trim()==='Exporter').click()");
-    await a.until('avertissement', "return document.querySelector('.toasts').innerText.includes('sans vos modifications en cours')");
+    await a.ev("[...document.querySelectorAll('.list li.on .acts button')].find(b=>b.innerText.trim()==='Partager').click()");
+    await a.until('partage', "return !!document.querySelector('dialog .code')?.value.startsWith('VECTOR1.')");
+    await a.click('Créer un fichier');
+    await a.until('avertissement', "return document.querySelector('.toasts').innerText.includes('sans vos modifications en cours')||document.querySelector('dialog').innerText.includes('sans vos modifications en cours')");
+    await a.until('fichier', "return document.querySelector('dialog [role=status]').innerText.startsWith('Fichier créé')");
+    await closeDialog();
   });
   await abandon();
+  await test('partage par code : copié, collé dans un message, et refusé s’il est abîmé', async () => {
+    const list = async () => (await a.inv('profiles')).map((p) => p.id);
+    const before = await list();
+    await a.ev("[...document.querySelectorAll('.list li.on .acts button')].find(b=>b.innerText.trim()==='Partager').click()");
+    await a.until('code', "return !!document.querySelector('dialog .code')?.value.startsWith('VECTOR1.')");
+    const code = await a.ev("return document.querySelector('dialog .code').value");
+    console.log(`     code de ${code.length} caractères`);
+    assert.ok(code.length < 2000, 'trop long pour un message');
+    // Une vraie touche : le presse-papiers n'obéit qu'à un geste de la personne.
+    await a.ev("[...document.querySelectorAll('dialog button')].find(b=>b.innerText==='Copier le code').focus()");
+    await a.key('Enter', 'Enter');
+    await a.until('copié', "return document.querySelector('dialog').innerText.includes('Code copié.')");
+    const clip = execFileSync('powershell', ['-NoProfile', '-Command', 'Get-Clipboard -Raw'], { encoding: 'utf8' }).trim();
+    assert.equal(clip, code);
+    await shot('partager');
+    await closeDialog();
+    const paste = async (t) => {
+      await a.ev(`const e=document.querySelector('dialog .code');e.value=${JSON.stringify(t)};e.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog form').requestSubmit()`);
+    };
+    await a.click('Importer un profil');
+    await a.until('import', "return !!document.querySelector('dialog form .code')");
+    await paste(code.slice(0, -8));
+    await a.until('refus', "return document.querySelector('dialog').innerText.includes('incomplet ou abîmé')");
+    assert.deepEqual(await list(), before);
+    await shot('importer');
+    await paste(`Essaie mon réglage : ${code}\nÀ ce soir`);
+    await a.until('importé', "return !document.querySelector('dialog')&&document.querySelector('.toasts').innerText.includes('importé')");
+    const all = await a.inv('profiles');
+    const added = all.find((p) => !before.includes(p.id));
+    const from = all.find((p) => p.id === 'mon-r-glage');
+    assert.deepEqual([added.left, added.right, added.lt, added.buttons], [from.left, from.right, from.lt, from.buttons]);
+    await a.inv('delete_profile', { id: added.id });
+    await a.ev('location.reload()').catch(() => {});
+    await sleep(1500);
+    await a.until('retour', "return !!document.querySelector('.prof select')", 20000);
+  });
   await test('mesure du stick en simulation', async () => {
     await a.click('Diagnostic');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Diagnostic'");

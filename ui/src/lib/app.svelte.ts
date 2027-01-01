@@ -3,6 +3,7 @@ import { tick } from 'svelte';
 import { api } from './api';
 import { releasePad } from './padkeep';
 import { ResponseMap } from './response';
+import { look, wear } from './theme';
 import { stack } from './toasts';
 import type { Frame, Mode, Profile, Release, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, Toast, TrailPoint, TriggerConfig } from './types';
 
@@ -23,7 +24,7 @@ class AppState {
   side = $state<Side>('left');
   signal = $state<Signal>('tour');
   profiles = $state.raw<Profile[]>([]);
-  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [], pad3d: false, updates: true, hidePad: true });
+  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, theme: 'vector', accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [], pad3d: false, updates: true, hidePad: true });
   /** Profil actif avec les modifications en cours. */
   draft = $state.raw<Profile>(null as unknown as Profile);
   defaults = $state.raw<{ stick: StickConfig; trigger: TriggerConfig }>(null as unknown as { stick: StickConfig; trigger: TriggerConfig });
@@ -126,8 +127,7 @@ class AppState {
       if (!p) throw new Error('Aucun profil disponible.');
       this.draft = b.draft?.id === p.id ? b.draft : p;
       this.accepted = this.draft;
-      const mq = matchMedia('(prefers-reduced-motion: reduce)');
-      mq.addEventListener('change', () => this.applyLook());
+      for (const q of ['(prefers-reduced-motion: reduce)', '(prefers-color-scheme: light)']) matchMedia(q).addEventListener('change', () => this.applyLook());
       this.applyLook();
       await this.refreshPreviews();
       await api.setSignal(this.signal, 1);
@@ -175,7 +175,7 @@ class AppState {
     this.reducedMotion = s.motion === 'reduced' || (s.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
     const root = document.documentElement;
     root.dataset.motion = this.reducedMotion ? 'reduced' : 'full';
-    root.style.setProperty('--accent', s.accent);
+    wear(look(s.theme, s.accent, matchMedia('(prefers-color-scheme: light)').matches));
   }
 
   toast(level: Toast['level'], text: string): void {

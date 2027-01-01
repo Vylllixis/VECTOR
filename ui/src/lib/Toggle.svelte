@@ -19,6 +19,6 @@
   .sw { flex: none; width: 38px; height: 22px; padding: 2px; border-radius: 11px; border: 1px solid var(--line2); background: var(--bg); cursor: pointer; transition: background var(--t2), border-color var(--t2); }
   .sw span { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--text2); transition: transform var(--t2) var(--ease), background var(--t2); }
   .sw[aria-checked='true'] { background: var(--accent); border-color: var(--accent); }
-  .sw[aria-checked='true'] span { transform: translateX(16px); background: #061018; }
+  .sw[aria-checked='true'] span { transform: translateX(16px); background: var(--on-accent); }
   .sw:disabled { opacity: 0.45; cursor: default; }
 </style>

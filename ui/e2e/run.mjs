@@ -860,6 +860,41 @@ try {
     await shot('parametres');
     await assert.rejects(a.inv('save_settings', { settings: { ...s, accent: 'red' } }), /accent/);
   });
+  await test('thèmes : chaque page et chaque graphique les suivent', async () => {
+    const themes = JSON.parse(readFileSync(new URL('../src/lib/themes.json', import.meta.url), 'utf8'));
+    const rgb = (h) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
+    const pick = async (id) => {
+      await a.click('Paramètres');
+      await a.until('choix', `return !!document.querySelector('input[name=theme][value=${id}]')`);
+      await a.ev(`document.querySelector('input[name=theme][value=${id}]').click()`);
+    };
+    for (const t of [...themes.slice(1), themes[0]]) {
+      await pick(t.id);
+      await a.until(t.name, `return document.documentElement.dataset.theme==='${t.id}'&&getComputedStyle(document.body).backgroundColor==='${rgb(t.bg)}'`);
+      assert.equal((await a.inv('boot')).settings.theme, t.id);
+      await shot(`theme-${t.id}-parametres`);
+      await a.click('Stick Lab');
+      await a.until('graphique', "return !!document.querySelector('.stage canvas')");
+      await sleep(400);
+      // La grille dessinée prend la couleur du thème : la page seule ne le prouverait pas.
+      const drawn = await a.ev(`const c=document.querySelector('.stage canvas');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]===255&&Math.abs(d[i]-${parseInt(t.grid.slice(1, 3), 16)})<3&&Math.abs(d[i+1]-${parseInt(t.grid.slice(3, 5), 16)})<3&&Math.abs(d[i+2]-${parseInt(t.grid.slice(5, 7), 16)})<3)n++;return n`);
+      assert.ok(drawn > 200, `${t.name} : grille absente (${drawn} points)`);
+      await shot(`theme-${t.id}-lab`);
+      for (const [page, n] of [['Accueil', 'accueil'], ['Courbes', 'courbes'], ['Gâchettes', 'gachettes']]) if (shots) { await a.click(page); await shot(`theme-${t.id}-${n}`); }
+    }
+    await pick('system');
+    await a.until('selon Windows', "return document.documentElement.dataset.theme===(matchMedia('(prefers-color-scheme: light)').matches?'light':'vector')");
+    await pick('vector');
+    await a.until('retour', "return document.documentElement.dataset.theme==='vector'");
+    const s = (await a.inv('boot')).settings;
+    await assert.rejects(a.inv('save_settings', { settings: { ...s, theme: 'rose' } }), /Thème/);
+    // Un accent trop sombre, choisi à la main, est éclairci à l'écran et gardé tel quel.
+    await a.ev("const i=document.querySelector('input[type=color]');i.value='#101080';i.dispatchEvent(new Event('change',{bubbles:true}))");
+    await a.until('accent libre', "return !!document.querySelector('.own.on')&&!/101080|ffa86b/i.test(document.documentElement.style.getPropertyValue('--accent'))");
+    assert.equal((await a.inv('boot')).settings.accent, '#101080');
+    await a.click('Orange');
+    await a.until('accent rendu', "return document.documentElement.style.getPropertyValue('--accent')==='#FFA86B'");
+  });
   await test('manette 3D : inactive au départ, puis dessinée et animée', async () => {
     await a.click('Accueil');
     await a.until('dessin 2D', "return !!document.querySelector('.pad svg')&&!document.querySelector('.pad canvas')");

@@ -86,5 +86,5 @@
   .hit:focus-visible .part, .hit:focus-visible .well { stroke: var(--accent); stroke-width: 2.5; }
   text { fill: var(--text2); font: 600 12px var(--ui); text-anchor: middle; }
   text.in { fill: var(--text); pointer-events: none; }
-  .part:global(.on) + text { fill: #061018; }
+  .part:global(.on) + text { fill: var(--on-accent); }
 </style>

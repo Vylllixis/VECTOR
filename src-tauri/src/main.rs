@@ -2,6 +2,7 @@
 #![deny(clippy::undocumented_unsafe_blocks)]
 //! Application de bureau : relie l'interface au moteur. Aucune logique de calcul ici.
 mod commands;
+mod theme;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
@@ -256,6 +257,7 @@ fn main() {
         Box::new(ThisPc { trial }),
     ));
     hiding.repair();
+    let look = store.settings.theme.clone();
     let output = Masked {
         inner: Vigem::default(),
         hiding: hiding.clone(),
@@ -352,8 +354,8 @@ fn main() {
                 // Petit écran ou forte mise à l'échelle : la barre de titre doit rester accessible.
                 .prevent_overflow()
                 .center()
-                .theme(Some(tauri::Theme::Dark))
-                .background_color(tauri::window::Color(9, 12, 17, 255))
+                .theme(theme::of(&look, false).0)
+                .background_color(theme::of(&look, false).1)
                 .data_directory(dir.join("webview"))
                 .additional_browser_args(BROWSER_ARGS)
                 // Ctrl + molette, Ctrl + « + », « − » et 0 : indispensable pour une vue basse.
@@ -362,8 +364,10 @@ fn main() {
                     u.host_str().is_some_and(|h| h == "tauri.localhost") || u.scheme() == "tauri"
                 })
                 .build();
-            if let Err(e) = window {
-                no_window(&owner, trial, &e);
+            match window {
+                Ok(w) if look == "system" => theme::apply(&w, &look),
+                Ok(_) => {}
+                Err(e) => no_window(&owner, trial, &e),
             }
             let h = t.handle().clone();
             let thread = std::thread::Builder::new()

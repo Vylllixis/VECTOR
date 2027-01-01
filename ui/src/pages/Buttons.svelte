@@ -48,10 +48,10 @@
   .cols { display: grid; grid-template-columns: minmax(420px, 1.2fr) 1fr; gap: 36px; align-items: start; }
   td { vertical-align: middle; padding: 4px 12px 4px 0; height: 42px; }
   .led { display: inline-block; min-width: 78px; padding: 2px 8px; border-radius: 4px; color: var(--text2); transition: background var(--t1); }
-  .led.on { background: var(--accent); color: #061018; font-weight: 600; }
+  .led.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
   .chips { margin-top: 10px; gap: 6px; }
   .chip { min-width: 40px; padding: 4px 9px; text-align: center; border: 1px solid var(--line); border-radius: 5px; color: var(--text2); transition: background var(--t1); }
-  .chip.on { background: var(--out); border-color: var(--out); color: #0d0820; font-weight: 600; }
+  .chip.on { background: var(--out); border-color: var(--out); color: var(--on-out); font-weight: 600; }
   .section p + p { margin-top: 0; }
   @media (max-width: 960px) { .cols { grid-template-columns: 1fr; } }
 </style>

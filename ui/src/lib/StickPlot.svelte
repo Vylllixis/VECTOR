@@ -6,9 +6,10 @@
   import { onMount } from 'svelte';
   import { api } from './api';
   import { app, live, onFrame } from './app.svelte';
-  import { color, contour, fit, grid, heat, history, mapArt, marker, mesh, probe, trail, zones, type MapArt, type Plot } from './draw';
+  import { contour, fit, grid, heat, history, mapArt, marker, mesh, probe, trail, zones, type MapArt, type Plot } from './draw';
   import { signed } from './format';
   import { describe } from './response';
+  import { ink } from './theme';
   import type { Frame, Pt, StickPreview, TrailPoint, Vec2 } from './types';
 
   let { view, polar = false, trails = true, frozen = false, seconds = 1, plain = false }: { view: View; polar?: boolean; trails?: boolean; frozen?: boolean; seconds?: number; /** Entrée seule, sans la réponse du profil. */ plain?: boolean } = $props();
@@ -91,14 +92,14 @@
     // Une trajectoire finit de s'effacer après le dernier point ; ensuite, le temps ne change plus l'image.
     const moving = (trails || view === 'history') && lastT - (pts.at(-1)?.[0] ?? -Infinity) < (view === 'history' ? 5 : seconds) + 0.1;
     // Rien n'a changé : aucun dessin, donc aucun coût graphique.
-    const key = [view, polar, trails, seconds, canvas.clientWidth, canvas.clientHeight, devicePixelRatio, app.settings.accent, now - t0 < 260 ? now : 0, frame?.connected, moving ? lastT : `s${frame?.seq}`, frame?.raw.left.x, frame?.raw.left.y, frame?.raw.right.x, frame?.raw.right.y, frame?.mode, app.comparePreview ? 1 : 0, artId, mouse?.x, mouse?.y, aim?.x, aim?.y, view === 'density' ? densId : 0].join();
+    const key = [view, polar, trails, seconds, canvas.clientWidth, canvas.clientHeight, devicePixelRatio, ink.id, ink.accent, now - t0 < 260 ? now : 0, frame?.connected, moving ? lastT : `s${frame?.seq}`, frame?.raw.left.x, frame?.raw.left.y, frame?.raw.right.x, frame?.raw.right.y, frame?.mode, app.comparePreview ? 1 : 0, artId, mouse?.x, mouse?.y, aim?.x, aim?.y, view === 'density' ? densId : 0].join();
     if (key === last) return;
     last = key;
     const f = fit(canvas);
     if (!f) return;
     const { ctx, w, h } = f;
-    const cIn = color('--accent');
-    const cOut = color('--out');
+    const cIn = ink.accent;
+    const cOut = ink.out;
     if (view === 'history') {
       history(ctx, w, h, pts, lastT, 5, { input: cIn, output: cOut }, { input: true, output: frame?.mode !== 'analysis' });
       return;
@@ -126,19 +127,19 @@
         }
         if (kind !== 'input') {
           contour(p, shape.target, cOut, { width: 1.75 });
-          if (other) contour(p, other.contours.target, '#f1f5f9', { dash: [2, 5], width: 1.25 });
+          if (other) contour(p, other.contours.target, ink.text, { dash: [2, 5], width: 1.25 });
         }
       }
       if (split) {
         const { ctx } = p;
-        ctx.fillStyle = '#a0aec0';
+        ctx.fillStyle = ink.text2;
         ctx.font = '12px "Segoe UI Variable Text", "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(kind === 'input' ? 'Entrée' : 'Sortie calculée', p.cx - p.w / 2 + 12, p.cy - p.h / 2 + 8);
       }
     };
-    const deps = [view, polar, canvas.width, canvas.height, stacked, devicePixelRatio, cIn, cOut, art, shape, other, view === 'density' ? dens : null];
+    const deps = [view, polar, canvas.width, canvas.height, stacked, devicePixelRatio, ink, art, shape, other, view === 'density' ? dens : null];
     if (deps.some((d, i) => d !== backDeps[i])) {
       backDeps = deps;
       const b = back.getContext('2d');
@@ -165,7 +166,7 @@
       }
       const s = frame.trace[app.side];
       if (kind === 'both' && !analysis) {
-        ctx.strokeStyle = '#a0aec0';
+        ctx.strokeStyle = ink.text2;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(p.cx + s.raw.x * p.r, p.cy - s.raw.y * p.r);
@@ -174,7 +175,7 @@
       }
       if (kind !== 'input' && !analysis) marker(p, s.output, 'diamond', cOut);
       if (kind !== 'output') marker(p, s.raw, 'ring', cIn);
-      if (kind !== 'input' && frame.observed) marker(p, frame.observed[app.side], 'cross', color('--ok'));
+      if (kind !== 'input' && frame.observed) marker(p, frame.observed[app.side], 'cross', ink.ok);
       if (kind !== 'output' || alone) look(p, cIn, cOut);
     }
   }

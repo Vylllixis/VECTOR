@@ -12,6 +12,10 @@ use vector_core::Profile;
 
 pub const HISTORY: usize = 20;
 pub const MAX_PROFILES: usize = 200;
+/// Le premier est celui de départ ; « system » suit Windows.
+pub const THEMES: [&str; 7] = [
+    "vector", "black", "graphite", "violet", "light", "sand", "system",
+];
 
 // Fichiers de profil en cause au démarrage, par ce qu'il y a à en faire.
 const LATER: &str = "Bloqués, à retrouver en relançant VECTOR";
@@ -28,6 +32,8 @@ pub struct Settings {
     pub active_profile: String,
     pub compare_profile: Option<String>,
     pub rate_hz: u32,
+    /// Un des `THEMES`. Les couleurs sont dans `ui/src/lib/themes.json`.
+    pub theme: String,
     pub accent: String,
     /// "system", "full" ou "reduced".
     pub motion: String,
@@ -58,6 +64,7 @@ impl Default for Settings {
             active_profile: NATIVE_ID.into(),
             compare_profile: None,
             rate_hz: 1000,
+            theme: THEMES[0].into(),
             accent: "#54D6FF".into(),
             motion: "system".into(),
             sidebar_collapsed: false,
@@ -78,6 +85,9 @@ impl Settings {
             && self.accent[1..].bytes().all(|b| b.is_ascii_hexdigit());
         if !hex {
             return Err("Couleur d’accent invalide.".into());
+        }
+        if !THEMES.contains(&self.theme.as_str()) {
+            return Err("Thème inconnu.".into());
         }
         if !crate::engine::RATES.contains(&self.rate_hz) {
             return Err("Fréquence de lecture non prise en charge.".into());
@@ -236,6 +246,7 @@ fn read_settings(text: &str) -> Option<(Settings, Vec<&'static str>)> {
                 "activeProfile" => "profil actif",
                 "compareProfile" => "profil B",
                 "rateHz" => "fréquence de lecture",
+                "theme" => "thème",
                 "accent" => "couleur",
                 "motion" => "animations",
                 "rules" => "règles d’activation",

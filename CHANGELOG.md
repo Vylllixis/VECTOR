@@ -4,23 +4,27 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.4.0] - 2027-01-01
+
+Réglages mieux protégés, premier lancement mieux expliqué.
+
 ### Ajouté
-- Les réglages non enregistrés sont retrouvés après un plantage, une coupure ou un arrêt de Windows.
-- Zoom de toute l'interface : `Ctrl` avec la molette, `+`, `-` ou `0`.
-- Stick Lab : les flèches déplacent un point sur le graphique pour lire la sortie calculée. La traînée de sortie est plus épaisse que celle d'entrée.
-- Premier lancement : une manette branchée pendant la simulation est signalée, une manette illisible n'est plus dite absente, et les boutons indisponibles expliquent pourquoi.
-- Calibration : une étape ratée se refait aussitôt, et une direction oubliée est signalée. Les résultats simulés sont signalés comme tels.
-- Les erreurs s'affichent dans les dialogues, et la calibration annonce ses étapes aux lecteurs d'écran.
+- Les réglages non enregistrés sont retrouvés après un plantage ou un arrêt brutal.
+- Zoom de toute l'interface : `Ctrl` avec la molette, `+`, `-` ou `0`. Le graphique du Stick Lab se lit aussi aux flèches.
+- Une manette branchée pendant la simulation est signalée, une manette illisible n'est plus dite absente, et un bouton
+  indisponible explique pourquoi.
+
+### Modifié
+- Calibration : une étape ratée se refait aussitôt, une direction oubliée est signalée, et un résultat simulé est annoncé
+  comme tel.
+- L'affichage passe à 30 images par seconde quand un autre programme, comme un jeu, est au premier plan. La lecture de la
+  manette ne change pas.
 
 ### Corrigé
-- Un réglage modifié pendant un enregistrement n'est plus perdu.
-- Après une veille, une manette éteinte n'est plus affichée comme connectée.
-- Un profil venu d'une version plus récente est laissé intact au lieu d'être mis à l'écart.
-- Calibration : changer de mode l'arrête au lieu de fausser le résultat ; un relâchement raté ne fait plus tout reprendre.
-- La fenêtre est réduite à la taille de l'écran au premier lancement.
-- Une mesure coupée par un débranchement, une veille ou un changement de mode est annoncée comme interrompue.
-- Une valeur tapée est prise en compte par `Ctrl+S`. Un choix refusé par le disque n'est plus affiché comme actif.
-- Stick Lab : la légende et l'état du stick ne recouvrent plus le graphique.
+- Un réglage modifié pendant un enregistrement n'est plus perdu. Un profil bloqué au démarrage, ou venu d'une
+  version plus récente, n'est jamais remplacé.
+- Après une veille, une manette éteinte n'est plus affichée comme connectée. Une mesure coupée est annoncée comme interrompue.
+- La fenêtre tient dans l'écran au premier lancement, et la légende du Stick Lab ne recouvre plus le graphique.
 
 ## [0.3.0] - 2027-01-01
 
@@ -57,5 +61,6 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.3.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.4.0...develop
+[0.4.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.3.0

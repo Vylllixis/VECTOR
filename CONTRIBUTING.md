@@ -8,7 +8,7 @@ VECTOR n'a pas encore de licence publique. Avant d'écrire du code, parlez-en da
 ## Compiler
 
 Il faut Windows, [Rust](https://rustup.rs) avec les « Build Tools for Visual Studio » (charge C++), et Node.js 26.
-L'interface se construit **avant** l'application, qui l'embarque.
+L'interface se construit **avant** l'application, qui l'embarque. Si PowerShell refuse `npm`, utilisez l'Invite de commandes.
 
 ```
 cd ui
@@ -37,6 +37,9 @@ npm run installateur
 | Parcours complet, VECTOR fermé | `node ui/e2e/run.mjs target/release/vector.exe` |
 | Coût, mémoire, réseau | `node ui/e2e/mesures.mjs target/release/vector.exe` |
 | Captures de la documentation | `node ui/e2e/captures.mjs target/release/vector.exe` |
+
+Pour le parcours complet, débranchez les manettes et n'utilisez pas un terminal administrateur : WebView2 y ferme le port
+de débogage.
 
 `tools/vector-verify` est un projet séparé : ses tests se lancent dans son dossier.
 

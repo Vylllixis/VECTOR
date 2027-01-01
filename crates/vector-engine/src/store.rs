@@ -99,8 +99,10 @@ pub struct Store {
     root: PathBuf,
     pub settings: Settings,
     pub profiles: Vec<Profile>,
-    /// Messages à montrer au démarrage (fichier corrompu, fermeture inattendue).
+    /// Messages à montrer : fichier corrompu ou mis de côté, fermeture inattendue.
     pub warnings: Vec<String>,
+    /// Profils présents sur le disque mais non chargés : leur fichier ne doit jamais être remplacé.
+    unread: Vec<String>,
 }
 
 pub fn now_ms() -> u64 {
@@ -127,7 +129,7 @@ pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
 
 /// Lit un texte. Un fichier tenu un instant par un autre programme (antivirus, synchronisation) est relu :
 /// le croire absent ou abîmé ferait perdre son contenu au prochain enregistrement.
-fn read_text(path: &Path) -> std::io::Result<String> {
+pub(crate) fn read_text(path: &Path) -> std::io::Result<String> {
     let mut tries = 0;
     loop {
         match fs::read_to_string(path) {
@@ -154,6 +156,7 @@ impl Store {
             settings: Settings::default(),
             profiles: Vec::new(),
             warnings: Vec::new(),
+            unread: Vec::new(),
         };
         let path = root.join("parametres.json");
         match read_text(&path) {
@@ -162,11 +165,13 @@ impl Store {
                 .and_then(|v| v.validate().map(|()| v))
             {
                 Ok(v) => s.settings = v,
-                Err(_) => s.quarantine(&path, "Les paramètres étaient illisibles"),
+                Err(_) => {
+                    s.quarantine(&path, "Les paramètres étaient illisibles");
+                }
             },
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) if e.kind() == ErrorKind::InvalidData => {
-                s.quarantine(&path, "Les paramètres étaient illisibles")
+                s.quarantine(&path, "Les paramètres étaient illisibles");
             }
             // Démarrer quand même remplacerait les réglages par les valeurs par défaut.
             Err(e) => {
@@ -176,7 +181,7 @@ impl Store {
                 ))
             }
         }
-        s.load_profiles();
+        s.load_profiles()?;
         if s.get(&s.settings.active_profile).is_none() {
             s.settings.active_profile = NATIVE_ID.into();
         }
@@ -188,7 +193,7 @@ impl Store {
     }
 
     /// Met de côté un fichier illisible au lieu de le supprimer.
-    fn quarantine(&mut self, path: &Path, what: &str) {
+    fn quarantine(&mut self, path: &Path, what: &str) -> bool {
         let name = format!(
             "{}.illisible-{}",
             path.file_name().unwrap_or_default().to_string_lossy(),
@@ -202,18 +207,26 @@ impl Store {
                 "{what} : fichier bloqué ou protégé, laissé tel quel et ignoré pour cette session."
             )
         });
+        kept
     }
 
-    fn load_profiles(&mut self) {
+    fn load_profiles(&mut self) -> Result<(), String> {
         let mut all = builtin_profiles();
+        // Sans cette liste, un profil modifié passerait pour absent et finirait remplacé.
         let mut files: Vec<PathBuf> = fs::read_dir(self.root.join("profils"))
-            .into_iter()
-            .flatten()
+            .map_err(|e| format!("Dossier des profils inaccessible : {e}"))?
             .flatten()
             .map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|e| e == "json"))
             .collect();
         files.sort();
+        let id = |f: &Path| {
+            f.file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned()
+        };
+        self.unread = files.iter().skip(MAX_PROFILES).map(|f| id(f)).collect();
         for f in files.into_iter().take(MAX_PROFILES) {
             let text = fs::metadata(&f)
                 .ok()
@@ -222,9 +235,10 @@ impl Store {
             if text.as_deref().is_some_and(Profile::is_newer) {
                 // Rien à réparer : il reviendra avec une version à jour.
                 self.warnings.push(format!(
-                    "Profil « {} » ignoré : il vient d’une version plus récente de VECTOR. Son fichier n’est pas modifié.",
-                    f.file_stem().unwrap_or_default().to_string_lossy()
+                    "Profil « {} » ignoré : il vient d’une version plus récente de VECTOR. Son fichier est conservé.",
+                    id(&f)
                 ));
+                self.unread.push(id(&f));
                 continue;
             }
             match text.and_then(|t| Profile::from_json(&t).ok()) {
@@ -235,15 +249,14 @@ impl Store {
                     }
                 }
                 _ => {
-                    let what = format!(
-                        "Profil « {} » illisible",
-                        f.file_stem().unwrap_or_default().to_string_lossy()
-                    );
-                    self.quarantine(&f, &what);
+                    if !self.quarantine(&f, &format!("Profil « {} » illisible", id(&f))) {
+                        self.unread.push(id(&f));
+                    }
                 }
             }
         }
         self.profiles = all;
+        Ok(())
     }
 
     /// Dossier des données, et celui des fichiers exportés.
@@ -298,7 +311,22 @@ impl Store {
             self.archive(o)?;
         }
         p.updated_at = now_ms();
-        write_atomic(&self.path(&p.id)?, &p.to_json())?;
+        let path = self.path(&p.id)?;
+        let aside = self.set_aside(&p.id, &path)?;
+        if let Err(e) = write_atomic(&path, &p.to_json()) {
+            if let Some(a) = aside {
+                let _ = fs::rename(a, &path); // rien n'a été enregistré : le fichier reprend sa place
+            }
+            return Err(e);
+        }
+        self.unread.retain(|u| !u.eq_ignore_ascii_case(&p.id));
+        if let Some(a) = aside {
+            self.warnings.push(format!(
+                "Une autre version de « {} », non chargée au démarrage, est conservée sous « {} ».",
+                p.name,
+                a.file_name().unwrap_or_default().to_string_lossy()
+            ));
+        }
         match self.profiles.iter_mut().find(|q| q.id == p.id) {
             Some(q) => *q = p.clone(),
             None => self.profiles.push(p.clone()),
@@ -306,9 +334,29 @@ impl Store {
         Ok(p)
     }
 
+    /// Range à part un fichier présent mais non chargé, avant d'écrire sous le même nom.
+    fn set_aside(&self, id: &str, from: &Path) -> Result<Option<PathBuf>, String> {
+        // Windows ne distingue pas les majuscules dans un nom de fichier.
+        if !self.unread.iter().any(|u| u.eq_ignore_ascii_case(id)) || !from.exists() {
+            return Ok(None);
+        }
+        let to = from.with_file_name(format!("{id}.json.ecarte-{}", now_ms()));
+        fs::rename(from, &to).map_err(|e| {
+            format!("Une version de ce profil n’a pas pu être lue au démarrage et reste bloquée. Rien n’a été enregistré, pour ne pas la remplacer : {e}")
+        })?;
+        Ok(Some(to))
+    }
+
     fn archive(&self, p: &Profile) -> Result<(), String> {
         let dir = self.history_dir(&p.id)?;
         fs::create_dir_all(&dir).map_err(|e| format!("Historique inaccessible : {e}"))?;
+        // Après un enregistrement refusé, cette version y est déjà : la répéter chasserait les anciennes.
+        if let Some(last) = self.history(&p.id)?.first() {
+            let text = fs::read_to_string(dir.join(format!("{}.json", last.rev)));
+            if text.is_ok_and(|t| t == p.to_json()) {
+                return Ok(());
+            }
+        }
         let mut at = now_ms();
         while dir.join(format!("{at}.json")).exists() {
             at += 1;
@@ -443,8 +491,6 @@ impl Store {
         }
         // L'historique garde la dernière version : une suppression reste récupérable à la main.
         self.archive(&p)?;
-        fs::remove_file(self.path(id)?).map_err(|e| format!("Suppression impossible : {e}"))?;
-        self.profiles.retain(|q| q.id != id);
         let mut s = self.settings.clone();
         if s.active_profile == id {
             s.active_profile = NATIVE_ID.into();
@@ -453,7 +499,16 @@ impl Store {
             s.compare_profile = None;
         }
         s.rules.retain(|r| r.profile != id);
-        self.save_settings(s)
+        // Une coupure entre les deux laisse au pire un profil présent mais inactif.
+        let file = self.path(id)?;
+        let before = self.settings.clone();
+        self.save_settings(s)?;
+        if let Err(e) = fs::remove_file(file) {
+            let _ = self.save_settings(before);
+            return Err(format!("Suppression impossible : {e}"));
+        }
+        self.profiles.retain(|q| q.id != id);
+        Ok(())
     }
 
     pub fn export(&self, id: &str) -> Result<PathBuf, String> {
@@ -497,12 +552,17 @@ impl Store {
             Err(e) if e.kind() == ErrorKind::NotFound => return None,
             r => r.ok().and_then(|t| Profile::from_json(&t).ok()),
         };
-        if let Some(p) = found.filter(|p| p.id == self.active().id) {
-            if self.differs(&p) {
+        if let Some(mut p) = found.filter(|p| p.id == self.active().id) {
+            if !self.differs(&p) {
+                let _ = fs::remove_file(&path); // déjà enregistré
+                return None;
+            }
+            // Une autre date : le profil a été enregistré depuis, par une version qui ignorait cette copie.
+            // Si le profil lui-même n'a pas pu être chargé, cette copie est au contraire le plus sûr.
+            if p.updated_at == self.active().updated_at || self.unread.contains(&p.id) {
+                p.updated_at = self.active().updated_at;
                 return Some(p);
             }
-            let _ = fs::remove_file(&path); // déjà enregistré
-            return None;
         }
         let name = format!("brouillon.json.ecarte-{}", now_ms());
         if fs::rename(&path, path.with_file_name(&name)).is_ok() {

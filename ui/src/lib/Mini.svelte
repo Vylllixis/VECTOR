@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { app } from './app.svelte';
   import { pct } from './format';
-  import { MODE_LABEL, SIDE_LABEL } from './labels';
+  import { BUTTONS, MODE_LABEL, SIDE_LABEL } from './labels';
   import Icon from './Icon.svelte';
   import StickPlot from './StickPlot.svelte';
   import { tip } from './tip';
@@ -16,6 +16,8 @@
   });
   let who = $derived(app.listeningB && app.compare ? (app.chosenB ? `B : ${app.compare.name}` : 'Avant modification') : app.draft.name);
   let other = $derived(app.side === 'left' ? 'right' : 'left') as 'left' | 'right';
+  /** Boutons tenus : ceux de la manette en analyse, sinon ceux de la sortie. */
+  let held = $derived(app.view?.connected ? (app.mode === 'analysis' ? app.view.raw : app.view.trace.output).buttons : 0);
 </script>
 
 <main class="mini">
@@ -32,6 +34,7 @@
       <div><b>{t.toUpperCase()}</b><span class="track" aria-hidden="true"><i class="i" style="transform:scaleX({i})"></i><i class="o" style="transform:scaleX({o})"></i></span><span class="mono">{pct(app.mode === 'analysis' ? i : o, 0)}</span></div>
     {/each}
   </div>
+  <div class="held">{#each BUTTONS as b (b.bit)}{#if held & b.bit}<span>{b.label}</span>{/if}{/each}</div>
   <p class="small dim">{app.view?.connected ? `${MODE_LABEL[app.mode]}, ${who}` : (app.absent?.title ?? 'Aucune manette')}</p>
 </main>
 
@@ -49,8 +52,11 @@
   .o { bottom: 0; background: var(--out); }
   /* Largeur fixe : la barre ne bouge pas quand le nombre change. */
   .bars .mono { flex: none; width: 5ch; text-align: right; }
+  /* Hauteur réservée : le graphique ne saute pas à chaque appui. */
+  .held { display: flex; justify-content: center; gap: 4px; height: 22px; padding: 0 10px; overflow: hidden; font-size: 12px; font-weight: 600; }
+  .held span { flex: none; min-width: 22px; padding: 0 5px; line-height: 20px; text-align: center; border: 1px solid var(--out); border-radius: 4px; }
   /* Fenêtre très petite ou zoom fort : la place va d'abord au stick. */
-  @media (max-height: 280px), (max-width: 200px) { .bars { display: none; } }
+  @media (max-height: 280px), (max-width: 200px) { .bars, .held { display: none; } }
   p { padding: 2px 10px 8px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .stop { background: var(--err); border-color: var(--err); color: var(--on-err); }
 </style>

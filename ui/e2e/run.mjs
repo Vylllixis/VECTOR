@@ -531,6 +531,9 @@ try {
     await shot('compacte');
     // Les gâchettes du signal de test montent puis descendent.
     await a.until('gâchette', "return [...document.querySelectorAll('.mini .bars .mono')].some(x=>parseInt(x.innerText)>0)", 15000);
+    // Le signal de test appuie sur un bouton après l'autre.
+    await a.ev('window.held=new Set()');
+    await a.until('boutons', "const s=document.querySelector('.mini .held');s.querySelectorAll('span').forEach(x=>window.held.add(x.innerText));return window.held.size>=3&&s.clientHeight===22", 15000);
     assert.equal(await a.ev('return document.documentElement.scrollWidth<=innerWidth'), true);
     await a.click('Voir le stick droit');
     await a.until('autre stick', "return document.querySelector('.mini .btn').innerText==='Stick droit'");
@@ -912,6 +915,21 @@ try {
       await a.until('dialogue rouvert', "return !!document.querySelector('dialog')");
       assert.equal(await a.ev(`return ${box}.checked`), want);
       assert.equal((await a.inv('boot')).settings.rumble, want);
+    }
+    await closeDialog();
+  });
+  await test('sortie active, jouée à la place du moteur : contrôle de la manette virtuelle', async () => {
+    await a.ev("const real=window.fetch;window.realFetch=real;window.echo=true;window.fetch=async(u,...r)=>{const got=await real.call(window,u,...r);if(!String(u).endsWith('/frame')||!got.ok)return got;const f=await got.json();f.mode='output';f.virtualSlot=1;f.trace.output={left:{x:0.8,y:0},right:{x:0,y:0},lt:0,rt:0,buttons:0};f.observed=window.echo?f.trace.output:null;return new Response(JSON.stringify(f),{status:got.status,headers:got.headers})}");
+    try {
+      await a.click('Diagnostic');
+      await a.until('sortie affichée', "return [...document.querySelectorAll('.page button')].some(b=>b.innerText.includes('Gérer la sortie'))");
+      await a.click('Gérer la sortie');
+      await a.until('contrôle réussi', "return document.querySelector('dialog [role=status]')?.innerText.includes('Contrôle réussi')");
+      await shot('sortie-controle');
+      await a.ev('window.echo=false');
+      await a.until('absence signalée', "return document.querySelector('dialog [role=status]')?.innerText.includes('ne montre pas la manette')");
+    } finally {
+      await a.ev('window.fetch=window.realFetch;delete window.realFetch;delete window.echo');
     }
     await closeDialog();
   });

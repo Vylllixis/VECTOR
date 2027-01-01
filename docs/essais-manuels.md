@@ -44,7 +44,7 @@ Grille à remplir pour ce que les tests automatiques ne couvrent pas : une main 
 | B10 | Calibrer le stick gauche deux fois de suite, une seule manette branchée | Deux lignes dans **Suivi de ce stick**, écart inférieur à 0,5 point | | |
 | B11 | Gâchettes, butées mécaniques courtes, **Régler sur ma gâchette** | 100 % atteint en butée | | |
 | B12 | Boutons, **Recompter depuis zéro**, vingt appuis sur A | Vingt appuis comptés, aucun réappui signalé | | |
-| B13 | Jeu en mode fenêtré, **Vue compacte** | Visible devant le jeu, stick et gâchettes en direct | | |
+| B13 | Jeu en mode fenêtré, **Vue compacte** | Visible devant le jeu ; stick, gâchettes et boutons en direct | | |
 | B14 | Vue compacte sur un second écran, le débrancher, **Fenêtre complète** | Fenêtre complète visible sur l'écran restant | | |
 | B15 | Manette sans fil, charge lue par Windows | Niveau plausible en haut de la fenêtre | | |
 

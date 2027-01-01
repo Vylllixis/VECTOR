@@ -4,6 +4,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.18.0] - 2027-01-02
+
+Savoir tout de suite si la sortie fonctionne, et voir ses boutons pendant une partie.
+Vérifié en simulation et sur machine virtuelle, pas encore avec ViGEmBus ni devant un vrai jeu.
+
+### Ajouté
+- Sortie vers les jeux : après l'activation, sa fenêtre reste ouverte, vérifie que la manette virtuelle montre bien ce que VECTOR envoie, et dit quoi faire sinon.
+- Vue compacte : les boutons tenus s'affichent sous les gâchettes.
+
 ## [0.17.0] - 2027-01-01
 
 Les vibrations du jeu sont renvoyées à votre manette quand la sortie est active.
@@ -284,7 +293,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.17.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.18.0...develop
+[0.18.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.18.0
 [0.17.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.17.0
 [0.16.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.16.0
 [0.15.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.15.0

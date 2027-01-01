@@ -24,6 +24,10 @@ fn profils_invalides_refuses() {
     assert!(edit(&|_| {}).is_ok());
     assert!(Profile::from_json("").is_err());
     assert!(Profile::from_json("[]").is_err());
+    // Un fichier piégé ne choisit ni la taille ni la mise en page du message d'erreur.
+    let trap = format!("{{\"schema\":{SCHEMA},\"{}\":1}}", "a\\n".repeat(20_000));
+    let e = Profile::from_json(&trap).unwrap_err().join("");
+    assert!(e.chars().count() < 200 && !e.contains('\n'), "{e}");
     assert!(Profile::from_json("{\"schema\":1}").is_err());
     assert!(Profile::from_json(&"x".repeat(MAX_JSON + 1)).is_err());
     assert!(edit(&|v| v["schema"] = 99.into()).is_err());

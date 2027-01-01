@@ -80,6 +80,6 @@
   .cols { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.3fr) minmax(220px, 0.9fr); gap: 28px; }
   .ed { max-height: 460px; transition: opacity var(--t3); }
   .ed.off { opacity: 0.35; }
-  @media (max-width: 1080px) { .cols { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 1400px) { .cols { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
 </style>

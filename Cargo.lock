@@ -3235,7 +3235,7 @@ dependencies = [
 
 [[package]]
 name = "vector"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3247,7 +3247,7 @@ dependencies = [
 
 [[package]]
 name = "vector-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3255,7 +3255,7 @@ dependencies = [
 
 [[package]]
 name = "vector-engine"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",

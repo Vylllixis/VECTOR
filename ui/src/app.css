@@ -28,6 +28,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .row { display: flex; align-items: center; gap: 8px; }
 .wrap { flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 
 .btn {
@@ -52,7 +53,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .select { padding-right: 6px; cursor: pointer; }
 option { background: var(--surface); }
 
-.page { height: 100%; overflow: auto; padding: 24px 28px 40px; animation: page var(--t4) var(--ease); }
+.page { height: 100%; overflow: auto; padding: 24px max(28px, calc((100% - 1560px) / 2)) 40px; animation: page var(--t4) var(--ease); }
 .page > header { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .page > header p { color: var(--text2); max-width: 70ch; }
 @keyframes page { from { opacity: 0; transform: translateY(6px); } }
@@ -79,3 +80,20 @@ td.mono, th.n { text-align: right; }
 code { font-family: var(--mono); font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; user-select: text; }
 
 .tip { position: fixed; z-index: 90; max-width: 320px; padding: 9px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: var(--r); font-size: 12.5px; line-height: 1.5; box-shadow: 0 6px 20px #0008; pointer-events: none; animation: page var(--t2) var(--ease); }
+
+/* Contraste élevé de Windows : fonds et ombres disparaissent, or ce sont eux qui montrent le choix en cours. */
+@media (forced-colors: active) {
+  .seg [aria-checked='true'], nav [aria-current], .btn[aria-pressed='true'], .chip.on, .led.on {
+    forced-color-adjust: none; background: Highlight !important; color: HighlightText !important;
+  }
+  nav [aria-current] svg { color: HighlightText !important; }
+  [role='switch'] span { forced-color-adjust: none; background: ButtonText !important; }
+  [role='switch'][aria-checked='true'] { forced-color-adjust: none; background: Highlight !important; }
+  [role='switch'][aria-checked='true'] span { background: HighlightText !important; }
+  /* Couleurs porteuses de sens : graphiques, barres, pastilles et voyants gardent les leurs, fond compris. */
+  .plot, .ed { background: #090c11 !important; }
+  .btn[aria-pressed='true'] .dim { color: HighlightText !important; }
+  canvas, .plot, .track, .fill, .ed, .top .led, .sw[style] { forced-color-adjust: none; }
+  .sw[aria-pressed='true'] { outline: 3px solid Highlight; outline-offset: 3px; }
+  .sw[aria-pressed='true']:focus-visible { outline: 7px double CanvasText; }
+}

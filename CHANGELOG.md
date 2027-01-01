@@ -4,6 +4,26 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.5.0] - 2027-01-01
+
+Entrée plus fiable, interface plus lisible. Les corrections d'entrée sont vérifiées en simulation, pas encore sur une
+vraie manette.
+
+### Modifié
+- Dialogues : bouton Fermer partout, refus affichés dedans, et le focus du clavier revient au bouton d'origine. Les messages
+  restent plus longtemps, trente secondes pour une erreur, et attendent tant qu'ils sont survolés.
+- Le contraste élevé de Windows, le lecteur d'écran et les forts zooms sont mieux pris en compte. Lecteur d'écran non
+  essayé réellement.
+- Historique du Stick Lab : entrée en tirets, sortie en trait épais. La zone plafonnée a un contour visible.
+
+### Corrigé
+- Une lecture manquée de la manette coupait l'entrée pendant une seconde : elle reprend en quelques millisecondes.
+- Filtre de bruit : stick relâché dans la zone morte, la sortie revient toujours à zéro.
+- Gâchette en mode numérique : elle se relâche même avec un seuil très bas, et son état est oublié après un débranchement.
+- Anti-zone morte par axe : stick à fond dans une direction, l'autre axe ne saute plus au moindre bruit (sauf
+  rampe réglée à 0).
+- Un fichier de profil invalide ne peut plus remplir l'écran avec son message d'erreur.
+
 ## [0.4.0] - 2027-01-01
 
 Réglages mieux protégés, premier lancement mieux expliqué.
@@ -61,6 +81,7 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.4.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.5.0...develop
+[0.5.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.3.0

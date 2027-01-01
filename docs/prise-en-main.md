@@ -29,6 +29,9 @@ Passez en **Prévisualisation** et ouvrez **Stick Lab**. Le cercle bleu est votr
 | Aller parfaitement droit | **Aimant d'angle** : près d'un axe, le stick se cale dessus |
 | Garder l'autre axe à zéro, même stick poussé à fond | **Zones mortes**, mode axial |
 
+Vous jouez sans la sortie de VECTOR ? **Calibration** donne aussi une zone morte à essayer dans les réglages du jeu. C'est un point
+de départ calculé sur votre manette, pas une valeur vérifiée dans chaque jeu.
+
 Le fond du graphique montre l'effet réel du réglage : il est calculé par le même moteur que la sortie.
 
 ## 4. Enregistrer

@@ -337,6 +337,7 @@ try {
     await sleep(2400);
     await a.click('Terminer et analyser');
     await a.until('résultat', "return document.querySelector('.page').innerText.includes('Rayon maximal par secteur')");
+    assert.match(await text('.page'), /Direction la plus courte : \d+/);
     await shot('diagnostic');
     // Choisir l'autre stick ne renomme pas un résultat déjà obtenu.
     await a.click('Droit');
@@ -356,6 +357,10 @@ try {
       await a.click('Démarrer la capture');
     }
     await a.until('résultats', "return document.querySelector('.page').innerText.includes('Centre au repos')", 12000);
+    // Une valeur à reporter dans un jeu ne sort jamais de données simulées.
+    const said = await text('.page');
+    assert.match(said, /Lâché, le stick s’arrête à/);
+    assert.doesNotMatch(said, /à essayer dans le jeu/);
     await shot('calibration');
     await a.click('Appliquer au brouillon');
     await a.until('brouillon modifié', "return !!document.querySelector('.dirty')");

@@ -12,6 +12,7 @@
   import Polar from '../lib/Polar.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import type { EngineStats, Measures, ReportStats, Summary } from '../lib/types';
+  import { measureWords } from '../lib/verdict';
 
   let stats = $state.raw<EngineStats | null>(null);
   let rep = $state.raw<ReportStats | null>(null);
@@ -117,6 +118,7 @@
     {#if m}
       {#if source === 'simulation'}<div class="note warn" style="margin-top:12px"><Icon name="warn" /><span>Données simulées : ces résultats ne décrivent pas votre manette.</span></div>{/if}
       <p class="dim" style="margin-top:12px">{SIDE_LABEL[side]} : {m.samples} lectures sur {num(m.durationS, 1)} s, à la cadence de lecture de VECTOR.</p>
+      <ul style="margin-top:8px">{#each measureWords(m) as t (t)}<li>{t}</li>{/each}</ul>
       {#if m.rest}
         <h3>Repos</h3>
         <p class="dim small">Drift moyen {signed(m.rest.mean.x, 4)} ; {signed(m.rest.mean.y, 4)}. Bruit (écart-type) {num(m.rest.noise.x, 4)} en X et {num(m.rest.noise.y, 4)} en Y. Déplacement du centre pendant la mesure : {num(m.rest.wander, 4)}. Une zone morte de Synapse masque ces défauts.</p>

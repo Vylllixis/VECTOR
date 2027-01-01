@@ -25,6 +25,7 @@
   let analysis = $derived(app.mode === 'analysis');
   const norm = (a: Vec2): number => Math.hypot(a.x, a.y);
   let zone = $derived(t && v?.connected && app.map && !analysis && norm(t.raw) > 0.02 ? app.map.zoneAt(t.raw) : null);
+  let status = $derived(frozen ? { kind: 'free', text: 'Affichage figé' } : zone && t ? { kind: zone, text: describe(zone, t.output) } : null);
   const views: { id: View; label: string; hint: string }[] = [
     { id: 'overlay', label: 'Superposition', hint: 'Entrée et sortie sur le même graphique' },
     { id: 'split', label: 'Côte à côte', hint: 'Deux graphiques séparés' },
@@ -79,10 +80,11 @@
       <div class="inset"><StickPlot view="overlay" {polar} {trails} {frozen} /></div>
       <div class="which"><Segmented label="Mouvement affiché" value={shown} options={[{ id: 'input', label: 'Entrée', hint: 'Les sticks suivent votre main' }, { id: 'output', label: 'Sortie', hint: 'Les sticks suivent la sortie calculée' }]} onchange={(x) => (shown = x)} /></div>
     {:else}<StickPlot {view} {polar} {trails} {frozen} />{/if}
-    {#if frozen}<span class="badge">Affichage figé</span>{:else if zone && t && view !== 'history' && view !== 'density'}<span class="badge {zone}" class:low={view === 'split'}>{describe(zone, t.output)}</span>{/if}
+    {#if view === 'pad3d' && status}<span class="badge {status.kind}">{status.text}</span>{/if}
     {#if !v?.connected}<div class="empty"><Icon name="plug" size={26} /><p>Aucune manette détectée.</p><button class="btn" onclick={() => app.setMode('simulation')}>Lancer la simulation</button></div>{/if}
     </div>
     {#if view !== 'pad3d'}<ul class="legend" class:line={view === 'history'} aria-label="Légende">
+      {#if view !== 'history' && view !== 'density'}<li class="now {status?.kind ?? ''}">{status?.text ?? '—'}</li>{:else if frozen}<li class="now">Affichage figé</li>{/if}
       {#if view !== 'density'}<li><svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="none" stroke="var(--accent)" stroke-width="2" /></svg>Entrée</li>
       {#if !analysis}<li><svg width="16" height="16"><path d="M8 2l6 6-6 6-6-6z" fill="var(--out)" /></svg>Sortie calculée</li>{/if}
       {#if v?.observed}<li><svg width="16" height="16"><path d="M8 1v14M1 8h14" stroke="var(--ok)" stroke-width="2" /></svg>Sortie observée (XInput)</li>{/if}
@@ -142,10 +144,11 @@
   .badge { position: absolute; top: 12px; left: 14px; color: var(--text2); font-size: 13px; pointer-events: none; }
   .inset { position: absolute; left: 12px; bottom: 12px; width: min(250px, 34%); aspect-ratio: 1; background: #090c11d9; border: 1px solid var(--line); border-radius: var(--r); }
   .which { position: absolute; right: 12px; top: 12px; }
-  .badge.low { top: 30px; }
-  .badge.dead { color: var(--warn); }
-  .badge.locked { color: var(--ok); }
-  .badge.saturated { color: var(--err); }
+  /* Largeur fixe : les repères voisins ne bougent pas quand l'état change. */
+  .now { min-width: 178px; font-size: 13px; }
+  .dead { color: var(--warn); }
+  .locked { color: var(--ok); }
+  .saturated { color: var(--err); }
   .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text2); background: #090c11c0; }
   .readout { border-top: 1px solid var(--line); padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; background: var(--bg2); min-height: 58px; }
   dl { display: flex; flex-wrap: wrap; gap: 4px 20px; flex: 1; }

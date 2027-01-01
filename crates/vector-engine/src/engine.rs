@@ -405,7 +405,7 @@ impl Engine {
             .trail
             .since(since)
             .enumerate()
-            .filter(|(i, _)| (n - 1 - i).is_multiple_of(step))
+            .filter(|(i, p)| (n - 1 - i).is_multiple_of(step) || p.left[0].is_nan())
             .map(|(_, p)| {
                 let v = if side == Side::Left { p.left } else { p.right };
                 [
@@ -618,6 +618,7 @@ impl Worker {
                 if activation && !self.slept {
                     // Réussie ou non, l'activation a pris du temps : ce n'est pas une veille.
                     previous = Instant::now();
+                    self.fresh = true;
                 }
             }
             let now = Instant::now();
@@ -946,6 +947,8 @@ impl Worker {
                 self.sim_index = 0;
                 self.pipe.reset();
             }
+            // Renvoyée à chaque enregistrement des paramètres : inchangée, elle n'efface rien.
+            Cmd::Rate(hz) if period(hz) == self.period => {}
             Cmd::Rate(hz) => {
                 self.period = period(hz);
                 self.fresh = true;

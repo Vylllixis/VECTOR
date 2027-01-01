@@ -6,9 +6,9 @@ import { calibWords, gameDeadzone, gameWords, measureWords } from './verdict';
 const summary = (v: number, over: Partial<Summary> = {}): Summary => ({ count: 100, mean: v, min: v, max: v, median: v, stdDev: 0, p95: v, p99: v, ...over });
 const sectors = (weak: number, r: number, others = 1): number[] => Array.from({ length: 36 }, (_, i) => (i === weak ? r : others));
 const report = (x: number, y: number, p99: number, releaseError: number, s = sectors(22, 0.91)): CalibReport => ({
-  center: { x, y }, rest: summary(0, { p99 }), sectors: s, coverage: 1, circularityError: 0, cardinals: [1, 1, 1, 1], diagonals: [1, 1, 1, 1], releaseError, proposal: {} as StickConfig, notes: [],
+  center: { x, y }, rest: summary(0, { p99 }), sectors: s, dips: [], coverage: 1, circularityError: 0, cardinals: [1, 1, 1, 1], diagonals: [1, 1, 1, 1], releaseError, proposal: {} as StickConfig, notes: [],
 });
-const turn = (s: number[], coverage: number, median: number): Measures['circularity'] => ({ sectors: s, coverage, radius: summary(median), unitError: 0, axisMax: [1, 1, 1, 1] });
+const turn = (s: number[], coverage: number, median: number): Measures['circularity'] => ({ sectors: s, dips: [], coverage, radius: summary(median), unitError: 0, axisMax: [1, 1, 1, 1] });
 const returns = (events: number, median: number, max: number): Measures['returns'] => ({ events, settleMs: null, overshoot: summary(median, { max }), residual: summary(0) });
 const words = (m: Partial<Measures>): string => measureWords({ samples: 2000, durationS: 4, rest: null, circularity: null, returns: null, ...m }).join(' ').replaceAll('\u00a0', ' ');
 
@@ -21,13 +21,16 @@ test('calibration : ce que fait le stick, et dans quelle direction', () => {
   // Un écart infime n'a pas de direction, un secteur non parcouru n'est pas le plus court.
   const flat = calibWords(report(0.001, 0, 0, 0, sectors(0, 0)));
   expect(flat[0]).not.toContain('vers');
-  expect(flat[2]).toContain('le maximum dans toutes les directions');
+  expect(flat[2]).toContain('le maximum dans toutes les directions parcourues');
   expect(calibWords(report(0, 0, 0, 0, sectors(0, 0.9, 0.9)))[2]).toContain('aussi loin dans toutes les directions : 90');
   // Butée carrée : jamais « 102 % du maximum ». Deux creux égaux sont nommés tous les deux.
   expect(calibWords(report(0, 0, 0, 0, sectors(4, 1.41, 1.02)))[2]).not.toContain('102');
   const two = sectors(9, 0.9);
   two[27] = 0.905;
-  expect(calibWords(report(0, 0, 0, 0, two))[2]).toContain('vers le haut, le bas : 90');
+  expect(calibWords(report(0, 0, 0, 0, two))[2]).toContain('vers le haut et le bas : 90');
+  // Un creux signalé par l'analyse n'est pas présenté comme la butée.
+  const hole = calibWords({ ...report(0, 0, 0, 0, sectors(4, 0.6)), dips: [4] })[2];
+  expect(hole).toContain('le maximum dans toutes les directions, sauf un creux vers le haut à droite, à 60');
 });
 
 test('zone morte du jeu : elle couvre le centre décalé, le retour et le tremblement', () => {

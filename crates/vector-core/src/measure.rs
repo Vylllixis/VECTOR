@@ -1,5 +1,5 @@
 //! Mesures sur capture brute : repos, circularité, retour au centre. Aucun lissage.
-use crate::calib::{sector_maxima, SECTORS};
+use crate::calib::{dips, sector_maxima, SECTORS};
 use crate::state::Vec2;
 use crate::stats::Summary;
 use serde::Serialize;
@@ -29,6 +29,8 @@ pub struct Rest {
 #[serde(rename_all = "camelCase")]
 pub struct Circularity {
     pub sectors: Vec<f64>,
+    /// Secteurs creux, sans doute mal appuyés.
+    pub dips: Vec<usize>,
     pub coverage: f64,
     /// Rayon maximal par secteur parcouru.
     pub radius: Summary,
@@ -95,6 +97,7 @@ pub fn circularity(s: &[Timed]) -> Option<Circularity> {
         radius: Summary::of(seen.iter().copied())?,
         unit_error: 100.0 * seen.iter().map(|r| (r - 1.0).abs()).sum::<f64>() / seen.len() as f64,
         axis_max: [max(|v| v.x), max(|v| v.y), max(|v| -v.x), max(|v| -v.y)],
+        dips: dips(&sectors),
         sectors,
     })
 }

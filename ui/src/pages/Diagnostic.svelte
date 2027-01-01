@@ -136,7 +136,7 @@
 
   <section class="section">
     <h2>Cadence et coût interne</h2>
-    <p>{stats ? `Depuis ${num(stats.elapsedS, 0)} s : ${stats.reads} lectures, ${stats.newPackets} avec un nouvel état, ${stats.missed} états intermédiaires non lus, ${stats.overruns} tours en retard.` : ''} Statistiques sur les 8 192 dernières valeurs.</p>
+    <p>{stats ? `Depuis ${num(stats.elapsedS, 0)} s : ${stats.reads} lectures, ${app.mode === 'simulation' ? 'aucun paquet de manette en simulation' : `${stats.newPackets} avec un nouvel état, ${stats.missed} états intermédiaires non lus`}, ${stats.overruns} tours en retard.` : ''} Statistiques sur les 8 192 dernières valeurs.</p>
     <div class="scroll"><table>{@render head()}<tbody>
       {#if stats}{#each rows(stats) as r (r[0])}{@render summary(r[0], r[1], r[2], r[3])}{/each}{/if}
       {#if rep && (rep.active || rep.messages)}{@render summary('Messages HID des manettes', rep.intervalUs, 'µs', `${rep.messages} messages, ${rep.reports} rapports en ${num(rep.elapsedS, 1)} s${rep.elapsedS > 0.5 ? `, soit ${num(rep.reports / rep.elapsedS, 0)} rapports/s` : ''}. Toutes les manettes confondues, sortie de VECTOR comprise. Mesure la file de messages Windows, pas l’USB.`)}{/if}

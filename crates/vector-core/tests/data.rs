@@ -344,6 +344,10 @@ fn calibration_ne_chiffre_pas_une_capture_douteuse() {
     }
     // Lâché trop tard, ou jamais poussé.
     assert!(release(3900).unwrap_err().contains("plus tôt"));
+    let late = calibrated_with(Step::Release, 5000, |i| {
+        at(if (3800..4200).contains(&i) { 1.0 } else { 0.0 }, 0.0)
+    });
+    assert!(late.unwrap_err().contains("trop tard"));
     assert!(release(0).unwrap_err().contains("pas été poussé"));
     // Effleuré 80 ms sur 4 s au repos.
     let touched = calibrated_with(Step::Rest, 4000, |i| {
@@ -357,7 +361,9 @@ fn calibration_ne_chiffre_pas_une_capture_douteuse() {
     let two = calibrated_with(Step::Cardinals, 400, |i| {
         at(1.0, if i < 200 { 45.0 } else { 225.0 })
     });
-    assert!(two.unwrap_err().contains("directions"));
+    assert!(two.unwrap_err().contains(
+        "directions : poussez à fond et bien droit vers la droite, le haut, la gauche, le bas"
+    ));
 }
 
 #[test]
@@ -376,6 +382,20 @@ fn calibration_un_creux_isole_ne_fausse_pas_la_correction() {
         .notes
         .iter()
         .any(|n| n.contains("Vers le haut à droite") && n.contains("60 %")));
+    assert_eq!(r.dips, [4]);
+    assert!(r.circularity_error < 0.1);
+    // Un creux de 40° est exclu en entier, et la phrase le dit.
+    let r = turn(|a| if (40.0..80.0).contains(&a) { 0.6 } else { 0.97 });
+    assert_eq!(r.dips, [4, 5, 6, 7]);
+    assert!((r.proposal.deadzone.outer_x - 0.035).abs() < 2e-3);
+    assert!(r.notes.iter().any(|n| n.contains("hors creux")));
+    // Butée carrée dont une face est un peu usée : à corriger, pas à écarter.
+    let r = turn(|a| {
+        let (s, c) = a.to_radians().sin_cos();
+        let worn = if c > 0.98 { 0.96 } else { 1.0 };
+        worn / s.abs().max(c.abs())
+    });
+    assert!(r.dips.is_empty() && r.proposal.deadzone.outer_x > 0.02);
     // Une butée carrée varie progressivement : rien à signaler.
     let square = |a: f64| {
         let (s, c) = a.to_radians().sin_cos();
@@ -404,6 +424,19 @@ fn calibration_signale_les_pics_rares() {
     })
     .unwrap();
     assert!(r.proposal.deadzone.inner_x < 0.01);
+    // Effleuré à 14 % pendant 41 ms : la zone morte proposée vient de là, et c'est dit.
+    let touched = calibrated_with(Step::Rest, 4000, |i| {
+        at(
+            if (1000..1041).contains(&i) {
+                0.14
+            } else {
+                0.004
+            },
+            f64::from(i),
+        )
+    })
+    .unwrap();
+    assert!(touched.notes.iter().any(|n| n.contains("effleuré")));
     assert!(
         r.notes
             .iter()

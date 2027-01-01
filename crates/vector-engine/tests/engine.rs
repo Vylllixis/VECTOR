@@ -470,12 +470,28 @@ fn mesures_sans_attente_ni_geste_de_l_autre_stick() {
     let passes = |s| e.density(s).0.iter().sum::<u32>();
     assert!(passes(Side::Left) >= 5);
     assert_eq!(passes(Side::Right), 1);
+    // Enregistrer un paramètre renvoie la même cadence : rien ne s'efface. Une autre cadence repart de zéro.
+    let reads = e.stats().reads;
+    e.set_rate(1000).unwrap();
+    std::thread::sleep(Duration::from_millis(30));
+    assert!(e.stats().reads > reads);
+    e.set_rate(500).unwrap();
+    until("statistiques reparties", || e.stats().reads < reads);
     // Débranchée : le tracé s'interrompt, la dernière valeur n'est pas prolongée.
     let since = frame(&e).seq;
     w.lock().unwrap().pads[0] = None;
     until("déconnexion", || !frame(&e).connected);
     let f = e.frame(Side::Left, since, 2000);
     assert!(f.trail.last().unwrap()[1].is_nan());
+    // Revenue, puis beaucoup de points : la rupture survit à l'allègement.
+    w.lock().unwrap().pads[0] = pad(0.0, 0.0, 50);
+    until("reconnexion", || frame(&e).connected);
+    for i in 0..60u32 {
+        w.lock().unwrap().pads[0] = pad(f64::from(i) * 0.01, 0.0, i + 51);
+        std::thread::sleep(Duration::from_millis(3));
+    }
+    let f = e.frame(Side::Left, since, 5);
+    assert!(f.trail.iter().any(|p| p[1].is_nan()));
     // Simulation : aucun paquet XInput, donc aucune cadence de manette.
     e.set_mode(Mode::Simulation).unwrap();
     e.reset_stats();

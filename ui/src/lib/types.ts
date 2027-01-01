@@ -56,11 +56,11 @@ export type ServiceState = 'absent' | 'stopped' | 'running';
 export interface SystemInfo { slots: { slot: number; wireless: boolean; vibration: boolean }[]; devices: { vid: number; pid: number; name: string; xinput: boolean }[]; vigem: ServiceState; hidhide: ServiceState; hotkey: boolean }
 export type Signal = 'rotation' | 'diagonals' | 'ramp' | 'release' | 'noise' | 'drift' | 'extremes' | 'tour';
 export type CalibStep = 'rest' | 'rotation' | 'cardinals' | 'diagonals' | 'release';
-export interface CalibReport { center: Vec2; rest: Summary; sectors: number[]; coverage: number; circularityError: number; cardinals: number[]; diagonals: number[]; releaseError: number; proposal: StickConfig; notes: string[] }
+export interface CalibReport { center: Vec2; rest: Summary; sectors: number[]; dips: number[]; coverage: number; circularityError: number; cardinals: number[]; diagonals: number[]; releaseError: number; proposal: StickConfig; notes: string[] }
 export interface Measures {
   samples: number; durationS: number;
   rest: { mean: Vec2; noise: Vec2; distance: Summary; wander: number } | null;
-  circularity: { sectors: number[]; coverage: number; radius: Summary; unitError: number; axisMax: number[] } | null;
+  circularity: { sectors: number[]; dips: number[]; coverage: number; radius: Summary; unitError: number; axisMax: number[] } | null;
   returns: { events: number; settleMs: Summary | null; overshoot: Summary | null; residual: Summary | null } | null;
 }
 /** Cibles que Windows peut ouvrir, même liste que `Target` côté Rust. */

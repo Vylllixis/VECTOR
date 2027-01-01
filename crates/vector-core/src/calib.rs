@@ -60,6 +60,8 @@ pub struct Report {
     pub rest: Summary,
     /// Rayon maximal par secteur de 10° ; 0 = secteur non parcouru.
     pub sectors: Vec<f64>,
+    /// Secteurs creux, sans doute mal appuyés : hors correction et hors dispersion.
+    pub dips: Vec<usize>,
     pub coverage: f64,
     /// Coefficient de variation du rayon maximal (%). 0 = cercle parfait.
     pub circularity_error: f64,
@@ -102,14 +104,26 @@ fn way(sector: usize) -> &'static str {
     WAYS[((sector as f64 + 0.5) / SECTORS as f64 * 8.0).round() as usize % 8]
 }
 
-/// Secteurs nettement plus courts que ce qui les entoure des deux côtés. Une butée, même usée ou carrée, varie
-/// progressivement : un tel creux vient presque toujours d'un tour mal appuyé.
-fn dips(sectors: &[f64]) -> Vec<usize> {
+/// Creux de 40° au plus, nettement plus courts que la butée des deux côtés. Une butée, même usée ou carrée, varie
+/// progressivement : un tel creux vient presque toujours d'un tour mal appuyé. Près de 1, rien n'est douteux.
+pub fn dips(sectors: &[f64]) -> Vec<usize> {
     let n = sectors.len();
-    let best = |from: usize| (0..3).map(|k| sectors[(from + k) % n]).fold(0.0, f64::max);
-    (0..n)
-        .filter(|&i| sectors[i] > 0.0 && sectors[i] < 0.85 * best(i + 1).min(best(i + n - 3)))
-        .collect()
+    let at = |i: usize| sectors[i % n];
+    let mut low = vec![false; n];
+    for i in 0..n {
+        for w in 1..=4 {
+            let run = || (i..i + w).map(at);
+            let top = run().fold(0.0, f64::max);
+            let sides =
+                f64::max(at(i + n - 1), at(i + n - 2)).min(f64::max(at(i + w), at(i + w + 1)));
+            // Une butée carrée courte creuse déjà ses faces de 15 % sur 30°.
+            let share = if w <= 2 { 0.85 } else { 0.8 };
+            if run().all(|r| r > 0.0) && top < 0.9 && top < share * sides {
+                (i..i + w).for_each(|k| low[k % n] = true);
+            }
+        }
+    }
+    (0..n).filter(|&i| low[i]).collect()
 }
 
 pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
@@ -125,7 +139,7 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     // P99, celui de la zone morte proposée : un effleurement de 80 ms suffirait à la fausser.
     if rest_stats.p99 > 0.15 {
         return Err(
-            "Étape repos : le stick a bougé. Recommencez cette étape sans le toucher.".into(),
+            "Étape repos : le stick a bougé. Recommencez cette étape sans le toucher. S’il ne l’était pas, c’est un défaut matériel.".into(),
         );
     }
     if center.norm() > 0.3 {
@@ -143,7 +157,15 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     if s.median < 0.7 {
         return Err("Étape rotation : le stick n’a pas atteint la butée. Tournez-le en appui contre le bord.".into());
     }
-    let circularity_error = 100.0 * s.std_dev / s.mean.max(1e-9);
+    let low = dips(&sectors);
+    let clean = Summary::of(
+        (0..SECTORS)
+            .filter(|i| !low.contains(i))
+            .map(|i| sectors[i])
+            .filter(|r| *r > 0.0),
+    )
+    .unwrap_or_default();
+    let circularity_error = 100.0 * clean.std_dev / clean.mean.max(1e-9);
 
     // À moins de 25° de la direction demandée : une diagonale ne compte pas pour deux directions.
     let max_dot = |step: Step, dx: f64, dy: f64| {
@@ -157,17 +179,25 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     let cardinals = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)]
         .map(|(x, y)| max_dot(Step::Cardinals, x, y));
     // Une direction oubliée donnerait un maximum proche de zéro, affiché comme une mesure.
-    let missed = |v: &[f64; 4]| v.iter().any(|m| *m < 0.5 * s.median);
-    if missed(&cardinals) {
-        return Err(
-            "Étape directions : poussez à fond à droite, en haut, à gauche et en bas.".into(),
-        );
+    let missed = |v: &[f64; 4], first: usize| {
+        let names: Vec<_> = (0..4)
+            .filter(|&i| v[i] < 0.5 * s.median)
+            .map(|i| way(first + i * 9))
+            .collect();
+        (!names.is_empty()).then(|| names.join(", "))
+    };
+    if let Some(w) = missed(&cardinals, 0) {
+        return Err(format!(
+            "Étape directions : poussez à fond et bien droit vers {w}."
+        ));
     }
     let k = std::f64::consts::FRAC_1_SQRT_2;
     let diagonals =
         [(k, k), (-k, k), (-k, -k), (k, -k)].map(|(x, y)| max_dot(Step::Diagonals, x, y));
-    if missed(&diagonals) {
-        return Err("Étape diagonales : poussez à fond dans les quatre diagonales.".into());
+    if let Some(w) = missed(&diagonals, 4) {
+        return Err(format!(
+            "Étape diagonales : poussez à fond vers {w}, à mi-chemin entre les deux axes."
+        ));
     }
 
     let rel = rec.samples(Step::Release);
@@ -177,7 +207,11 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     let (before, tail) = rel.split_at(rel.len() - rel.len() / 4);
     // Sans poussée, « erreur de retour 0 % » serait une fausse mesure.
     let from_center = |v: &Vec2| (v.x - center.x).hypot(v.y - center.y);
-    if before.iter().map(from_center).fold(0.0, f64::max) < 0.5 * s.median {
+    let pushed = |v: &[Vec2]| v.iter().map(from_center).fold(0.0, f64::max) >= 0.5 * s.median;
+    if !pushed(before) && pushed(tail) {
+        return Err("Étape relâchement : le stick a été poussé trop tard. Poussez-le et lâchez-le dès le début, puis n’y touchez plus.".into());
+    }
+    if !pushed(before) {
         return Err("Étape relâchement : le stick n’a pas été poussé. Poussez-le à fond, lâchez-le d’un coup, puis n’y touchez plus.".into());
     }
     // Médiane : la fin d'un relâchement tardif ne s'y mélange pas au repos.
@@ -186,7 +220,7 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     let release_error = from_center(&end);
 
     if release_error > 0.15 {
-        return Err("Étape relâchement : le stick n’est pas revenu au centre. Lâchez-le complètement avant la fin de la capture.".into());
+        return Err("Étape relâchement : le stick n’est pas revenu au centre. Lâchez-le complètement avant la fin de la capture. S’il l’était, c’est un défaut matériel.".into());
     }
     let spread = Summary::of(tail.iter().map(|v| (v.x - end.x).hypot(v.y - end.y)));
     if spread.is_some_and(|d| d.p95 > 0.05 + rest_stats.p99) {
@@ -211,9 +245,16 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
                 .into(),
         );
     }
-    // Le P99 ignore 1 % des lectures, soit dix par seconde : un pic bien plus haut se dit.
-    if rest_stats.max > 0.01_f64.max(2.0 * dz) {
-        notes.push(format!("Au repos, de rares pics atteignent {:.1} % et dépassent cette zone morte. S’ils reviennent à chaque calibration, montez-la à la main.", rest_stats.max * 100.0));
+    let inner = match proposal.deadzone.mode {
+        DeadzoneMode::None => 0.0,
+        _ => proposal.deadzone.inner_x.min(proposal.deadzone.inner_y),
+    };
+    // Un tremblement ordinaire a un P99 voisin de trois fois sa médiane. Bien au-delà, quelques instants ont décidé.
+    if rest_stats.p99 > 0.03 && rest_stats.p99 > 5.0 * rest_stats.median {
+        notes.push("Cette zone morte vient de quelques instants agités, pas d’un tremblement régulier. Si le stick a été effleuré pendant l’étape repos, recommencez avant d’appliquer.".into());
+    } else if rest_stats.max > 0.01_f64.max(2.0 * dz).max(inner) {
+        // Le P99 ignore 1 % des lectures, soit dix par seconde : un pic bien plus haut se dit.
+        notes.push(format!("Au repos, de rares pics atteignent {:.1} % et ne sont pas couverts. S’ils reviennent à chaque calibration, montez la zone morte à la main.", rest_stats.max * 100.0));
     }
     if seen.len() < SECTORS {
         notes.push(format!("{} secteurs sur {SECTORS} n’ont pas été parcourus pendant la rotation : rien n’est dit de la butée à ces endroits.", SECTORS - seen.len()));
@@ -228,9 +269,11 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
         .map(|v| centering.process(*v, 0.0).centered)
         .collect();
     let reach = sector_maxima(&recentered, Vec2::ZERO);
-    let low = dips(&reach);
-    if let Some(&i) = low.iter().min_by(|a, b| reach[**a].total_cmp(&reach[**b])) {
-        notes.push(format!("Vers {}, le stick est allé nettement moins loin que juste à côté : {:.0} %. Ce creux n’est pas compté dans la correction. Recommencez en gardant le stick appuyé contre le bord ; s’il revient, la butée est abîmée à cet endroit.", way(i), reach[i] * 100.0));
+    if let Some(&i) = low
+        .iter()
+        .min_by(|a, b| sectors[**a].total_cmp(&sectors[**b]))
+    {
+        notes.push(format!("Vers {}, le stick est allé nettement moins loin que juste à côté : {:.0} %. Ce creux n’est pas compté dans la correction. Recommencez en gardant le stick appuyé contre le bord ; s’il revient, la butée est abîmée à cet endroit.", way(i), sectors[i] * 100.0));
     }
     let weakest = (0..SECTORS)
         .filter(|i| reach[*i] > 0.0 && !low.contains(i))
@@ -243,10 +286,17 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
         if proposal.deadzone.mode == DeadzoneMode::Axial {
             proposal.deadzone.mode = DeadzoneMode::Radial;
         }
-        notes.push(if o <= 0.3 {
-            format!("Zone morte extérieure proposée : {:.1} %, pour atteindre 100 % même dans la direction la plus faible.", o * 100.0)
+        let but = if low.is_empty() {
+            ""
         } else {
-            format!("Zone morte extérieure proposée : 30 %, le maximum conseillé. La direction la plus faible n’atteindra que {:.0} %.", weakest / 0.7 * 100.0)
+            ", hors creux signalé"
+        };
+        // Course obtenue avant la courbe, avec la zone morte intérieure.
+        let gets = (weakest - inner) / (0.7 - inner);
+        notes.push(if gets >= 0.995 {
+            format!("Zone morte extérieure proposée : {:.1} %, pour atteindre 100 % même dans la direction la plus faible{but}.", o.min(0.3) * 100.0)
+        } else {
+            format!("Zone morte extérieure proposée : 30 %, le maximum conseillé. La direction la plus faible{but} n’atteindra que {:.0} % de course.", gets * 100.0)
         });
     }
     if base.deadzone.mode != DeadzoneMode::None && proposal.deadzone.mode != base.deadzone.mode {
@@ -271,6 +321,7 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
         center,
         rest: rest_stats,
         sectors,
+        dips: low,
         coverage,
         circularity_error,
         cardinals,

@@ -46,7 +46,7 @@ c'est suffisant. Si vous désinstallez quand même, ne cochez pas la suppression
 | Dossier | Contenu |
 |---|---|
 | `%LOCALAPPDATA%\Programs\VECTOR` | Le programme |
-| `%LOCALAPPDATA%\VECTOR` | Profils, historique, exports, réglages, suivi des calibrations, journal facultatif |
+| `%LOCALAPPDATA%\VECTOR` | Profils, historique, exports, réglages, suivi des calibrations, place de la vue compacte, journal facultatif |
 
 Avant la version 0.3.0, un dossier `data` pouvait se trouver à côté de l'exécutable. VECTOR le copie s'il en trouve un au
 même endroit que lui. Sinon, fermez VECTOR et copiez vous-même son contenu dans `%LOCALAPPDATA%\VECTOR`.

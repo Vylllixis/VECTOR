@@ -41,6 +41,12 @@ Grille à remplir pour ce que les tests automatiques ne couvrent pas : une main 
 | B7 | Zone morte axiale 10 %, stick le long de chaque axe | Croix visible jusqu'aux bords, autre axe à 0 | | |
 | B8 | Accueil en 3D, bouger et presser chaque commande | Bonne pièce, bon sens, sans retard visible | | |
 | B9 | Comparer la 3D à la manette, face, tranche et dos | Noter les écarts de forme | | |
+| B10 | Calibrer le stick gauche deux fois de suite, une seule manette branchée | Deux lignes dans **Suivi de ce stick**, écart inférieur à 0,5 point | | |
+| B11 | Gâchettes, butées mécaniques courtes, **Régler sur ma gâchette** | 100 % atteint en butée | | |
+| B12 | Boutons, **Recompter depuis zéro**, vingt appuis sur A | Vingt appuis comptés, aucun réappui signalé | | |
+| B13 | Jeu en mode fenêtré, **Vue compacte** | Visible devant le jeu, stick et gâchettes en direct | | |
+| B14 | Vue compacte sur un second écran, le débrancher, **Fenêtre complète** | Fenêtre complète visible sur l'écran restant | | |
+| B15 | Manette sans fil, charge lue par Windows | Niveau plausible en haut de la fenêtre | | |
 
 ## C. Sortie effective, après `sortie.md`
 

@@ -9,7 +9,9 @@ use std::time::Duration;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
-use vector_engine::win::{error_box, running_executables, MessageThread, SingleInstance};
+use vector_engine::win::{
+    error_box, running_executables, MessageThread, SingleInstance, WINDOW_CLASS,
+};
 use vector_engine::{vigem::Vigem, xinput::XInput, Engine};
 
 pub struct App {
@@ -162,6 +164,7 @@ fn main() {
             // La fenêtre est créée ici pour ranger les données WebView2 avec celles de l'application.
             WebviewWindowBuilder::new(t, "main", WebviewUrl::default())
                 .title(TITLE)
+                .window_classname(WINDOW_CLASS)
                 .inner_size(1360.0, 860.0)
                 .min_inner_size(760.0, 540.0)
                 .center()

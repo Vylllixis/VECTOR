@@ -455,6 +455,10 @@ pub fn error_box(title: &str, text: &str) {
     };
 }
 
+/// Classe propre à la fenêtre de VECTOR : un dossier nommé « VECTOR » ouvert dans l'Explorateur porte le
+/// même titre. L'installateur s'en sert aussi pour demander la fermeture (`src-tauri/nsis/hooks.nsh`).
+pub const WINDOW_CLASS: &str = "VectorFenetre";
+
 /// Empêche deux VECTOR simultanés. Renvoie None si une instance existe déjà (elle est mise au premier plan).
 pub struct SingleInstance(HANDLE);
 // SAFETY : le handle n'est que fermé, une seule fois, à l'abandon.
@@ -474,7 +478,7 @@ impl SingleInstance {
             let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
             if !h.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
                 CloseHandle(h);
-                let w = FindWindowW(std::ptr::null(), wide(title).as_ptr());
+                let w = FindWindowW(wide(WINDOW_CLASS).as_ptr(), wide(title).as_ptr());
                 if !w.is_null() {
                     ShowWindow(w, SW_RESTORE);
                     SetForegroundWindow(w);

@@ -12,7 +12,7 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 ## Comparer
 
 - **Comparer** affiche les réglages qui diffèrent du profil actif.
-- **Choisir en B** ajoute un bouton dans le Stick Lab pour passer d'un profil à l'autre en direct.
+- **Essayer en B** ajoute un bouton dans le Stick Lab pour passer d'un profil à l'autre en direct.
 
 ## Revenir en arrière
 

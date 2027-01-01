@@ -308,6 +308,33 @@ try {
     await a.key('Escape', 'Escape');
     await a.until('effacé', `return ${spoken}===''`);
   });
+  await test('débutant : indisponibilités expliquées, sortie de la simulation proposée', async () => {
+    const acts = ".list li:first-child .acts button";
+    await a.click('Profils');
+    await a.until('liste', `return !!document.querySelector('${acts}')`);
+    await a.ev(`document.querySelector('${acts}[aria-label^=Supprimer]').click()`);
+    await a.until('raison', "return document.querySelector('.toasts').innerText.includes('ne peut pas être supprimé')");
+    assert.equal(await a.ev("return !!document.querySelector('dialog')"), false);
+    await a.inv('set_signal', { signal: 'rotation', seed: 1 });
+    await a.click('Calibration');
+    await a.until('avertissement', "return document.querySelector('.page').innerText.includes('seule une vraie manette')");
+    await a.click('Commencer');
+    await a.until('repos', "return document.querySelector('.page').innerText.includes('Démarrer la capture')");
+    await a.click('Démarrer la capture');
+    // Le stick tourne pendant l'étape repos : refusée tout de suite, sans passer à la rotation.
+    await a.until('échec immédiat', "return document.querySelector('.note.error')?.innerText.includes('repos')", 12000);
+    assert.equal(await a.ev("return document.querySelectorAll('.steps .done').length"), 0);
+    await a.click('Abandonner');
+    await a.click('Accueil');
+    await a.click('Quitter la simulation');
+    await a.until('analyse', "return document.querySelector('.dev').innerText.includes('Aucune manette')");
+    await shot('accueil-sans-manette');
+    await a.click('Boutons');
+    await a.until('explication', "return !!document.querySelector('.note.analysis')");
+    await shot('boutons-analyse');
+    await a.click('Simulation');
+    await a.until('simulation', "return document.querySelector('.dev').innerText.includes('Simulation')");
+  });
   await test('animations réduites et accent', async () => {
     const s = (await a.inv('boot')).settings;
     await a.click('Paramètres');

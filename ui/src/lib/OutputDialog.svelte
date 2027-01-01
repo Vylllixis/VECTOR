@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { app } from './app.svelte';
   import Ext from './Ext.svelte';
   import Icon from './Icon.svelte';
@@ -8,11 +9,16 @@
   let busy = $state(false);
   let s = $derived(app.system);
   let checks = $derived([
-    { ok: app.view?.connected && app.mode !== 'simulation', yes: 'Manette physique détectée', no: app.mode === 'simulation' ? 'Quittez la simulation : elle n’est jamais transmise' : 'Aucune manette physique détectée' },
-    { ok: s?.vigem === 'running', yes: 'Pilote ViGEmBus actif', no: s?.vigem === 'stopped' ? 'Pilote ViGEmBus installé mais arrêté' : 'Pilote ViGEmBus absent. VECTOR ne l’installe jamais lui-même.' },
+    { ok: app.view?.connected && app.mode !== 'simulation', yes: 'Manette physique détectée', no: app.mode === 'simulation' ? 'Quittez la simulation : elle n’est jamais transmise' : 'Aucune manette physique détectée : branchez-la, ce message se met à jour seul' },
+    { ok: s?.vigem === 'running', yes: 'Pilote ViGEmBus actif', no: s?.vigem === 'stopped' ? 'Pilote ViGEmBus installé mais arrêté : redémarrez Windows, puis réinstallez-le si rien ne change' : 'Pilote ViGEmBus absent. VECTOR ne l’installe jamais lui-même.' },
     { ok: s?.hidhide === 'running', yes: 'HidHide actif : vérifiez que la Wolverine est bien masquée', no: 'HidHide absent : le jeu verra sans doute deux manettes', soft: true },
     { ok: s?.hotkey, yes: 'Arrêt d’urgence Ctrl+Alt+F12 prêt', no: 'Raccourci d’urgence indisponible, bouton Arrêter seulement', soft: true },
   ]);
+  // Le pilote ou la manette peuvent arriver pendant que ce dialogue est ouvert.
+  onMount(() => {
+    const id = setInterval(() => void app.watchSystem(), 2000);
+    return () => clearInterval(id);
+  });
   let ready = $derived(checks.every((c) => c.ok || c.soft));
   async function activate(): Promise<void> {
     busy = true;

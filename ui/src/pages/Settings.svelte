@@ -7,7 +7,9 @@
   import { SIGNALS } from '../lib/labels';
   import type { Settings, Signal } from '../lib/types';
   const accents = [['#54D6FF', 'Cyan'], ['#7AA2FF', 'Bleu'], ['#4FE3C1', 'Turquoise'], ['#B8E986', 'Vert tendre'], ['#FFA86B', 'Orange'], ['#F1F5F9', 'Blanc']] as const;
+  import { onMount } from 'svelte';
   let slots = $derived(app.system?.slots ?? []);
+  onMount(() => void app.refreshSystem());
 </script>
 
 <div class="page">
@@ -16,7 +18,7 @@
     <section class="section" style="border-top:0;padding-top:0">
       <h2>Lecture</h2>
       <label class="line"><span>Manette à lire<br /><span class="dim small">Automatique suit la première manette détectée, jamais la sortie de VECTOR.</span></span>
-        <select class="select" value={app.slot} onchange={(e) => { const v = Number(e.currentTarget.value); app.slot = v; void app.run(() => api.selectSlot(v < 0 ? null : v)); }}><option value={-1}>Automatique</option>{#each slots as s (s.slot)}<option value={s.slot}>Emplacement {s.slot + 1}{s.slot === app.view?.virtualSlot ? ' (sortie VECTOR)' : ''}</option>{/each}</select></label>
+        <select class="select" value={app.slot} onchange={(e) => void app.chooseSlot(Number(e.currentTarget.value))}><option value={-1}>Automatique</option>{#if app.slot >= 0 && !slots.some((s) => s.slot === app.slot)}<option value={app.slot}>Emplacement {app.slot + 1} (vide)</option>{/if}{#each slots as s (s.slot)}<option value={s.slot}>Emplacement {s.slot + 1}{s.slot === app.view?.virtualSlot ? ' (sortie VECTOR)' : ''}</option>{/each}</select></label>
       <label class="line"><span>Lectures par seconde<br /><span class="dim small">Plus élevé : moins d’états manqués, plus de processeur. 1 000 convient à la plupart des usages.</span></span>
         <select class="select" value={app.settings.rateHz} onchange={async (e) => { const list = e.currentTarget; if (!(await app.saveSettings({ rateHz: Number(list.value) }))) list.value = String(app.settings.rateHz); }}>{#each [250, 500, 1000, 2000] as r (r)}<option value={r}>{r} Hz</option>{/each}</select></label>
       <label class="line"><span>Signal de simulation<br /><span class="dim small">Même séquence à chaque lancement.</span></span>

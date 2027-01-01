@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AnalysisNote from '../lib/AnalysisNote.svelte';
   import { app } from '../lib/app.svelte';
   import Icon from '../lib/Icon.svelte';
   import { BUTTONS } from '../lib/labels';
@@ -14,6 +15,7 @@
     <div class="grow"><h1>Boutons</h1><p>Un bouton en remplace un autre. Pas de macro, de répétition automatique ni d’enchaînement.</p></div>
     <button class="btn" disabled={!changed} onclick={() => app.edit('boutons.raz', (p) => (p.buttons = p.buttons.map((_, i) => i)))}><Icon name="reset" />Rétablir l’ordre d’origine</button>
   </header>
+  <AnalysisNote />
   <div class="cols">
     <table>
       <thead><tr><th>Bouton physique</th><th>État</th><th>Devient</th><th></th></tr></thead>

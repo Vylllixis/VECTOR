@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AnalysisNote from '../lib/AnalysisNote.svelte';
   import { app, live } from '../lib/app.svelte';
   import CurveEditor from '../lib/CurveEditor.svelte';
   import Field from '../lib/Field.svelte';
@@ -20,6 +21,7 @@
     <Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => { app.side = s; void app.refreshCompare(); }} />
     <div class="row"><button class="btn icon" aria-label="Annuler" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" /></button><button class="btn icon" aria-label="Rétablir" disabled={!app.canRedo} onclick={() => app.redo()}><Icon name="redo" /></button></div>
   </header>
+  <AnalysisNote />
   <div class="body">
     <div class="ed">
       {#if p}<CurveEditor bind:this={ed} curve={c} samples={p.curve} compare={app.comparePreview?.curve ?? null}

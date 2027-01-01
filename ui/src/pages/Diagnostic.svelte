@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Act from '../lib/Act.svelte';
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
   import { num, pct, signed } from '../lib/format';
@@ -15,6 +16,8 @@
   let rep = $state.raw<ReportStats | null>(null);
   let m = $state.raw<Measures | null>(null);
   let measuring = $state(false);
+  let source = $state(app.mode);
+  let cut = $state(false);
   let dialog = $state(false);
   let sys = $derived(app.system);
   let slots = $derived(sys?.slots.length ?? 0);
@@ -22,7 +25,7 @@
 
   onMount(() => {
     const tick = async (): Promise<void> => {
-      if (document.hidden) return;
+      if (app.minimized) return;
       stats = (await app.run(() => api.stats())) ?? stats;
       rep = (await app.run(() => api.reportStats())) ?? rep;
     };
@@ -35,12 +38,21 @@
       if (measuring) void api.stopRecording();
     };
   });
+  // Le moteur a arrêté l'enregistrement : analyser ce morceau comme une mesure complète tromperait.
+  $effect(() => {
+    if (!measuring || (app.view?.connected && app.mode === source)) return;
+    measuring = false;
+    cut = true;
+    void api.stopRecording();
+  });
   async function toggleMeasure(): Promise<void> {
     if (measuring) {
       measuring = false;
       m = (await app.run(() => api.measureEnd())) ?? null;
     } else {
       m = null;
+      cut = false;
+      source = app.mode;
       await app.run(() => api.measureBegin(app.side));
       measuring = true;
     }
@@ -90,9 +102,11 @@
     <h2>Mesurer le stick</h2>
     <p>Démarrez, puis laissez le stick au repos pour mesurer drift et bruit, tournez-le en butée pour la circularité, ou relâchez-le plusieurs fois pour le retour au centre. 60 000 lectures au maximum, soit une minute à 1 000 Hz.</p>
     <div class="row wrap"><Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => { if (!measuring) app.side = s; }} />
-      <button class="btn" class:primary={!measuring} disabled={!app.view?.connected} onclick={toggleMeasure}>{measuring ? 'Terminer et analyser' : 'Démarrer la mesure'}</button>
+      <Act kind={measuring ? '' : 'primary'} why={!app.view?.connected && 'Branchez une manette ou lancez la simulation pour mesurer.'} onclick={toggleMeasure}>{measuring ? 'Terminer et analyser' : 'Démarrer la mesure'}</Act>
       {#if measuring}<span class="mono dim">{app.view?.recorded ?? 0} lectures</span>{/if}</div>
+    {#if cut}<div class="note warn" role="alert" style="margin-top:12px"><Icon name="warn" /><span>Mesure interrompue : la manette s’est débranchée ou le mode a changé. Recommencez-la.</span></div>{/if}
     {#if m}
+      {#if source === 'simulation'}<div class="note warn" style="margin-top:12px"><Icon name="warn" /><span>Données simulées : ces résultats ne décrivent pas votre manette.</span></div>{/if}
       <p class="dim" style="margin-top:12px">{SIDE_LABEL[app.side]} : {m.samples} lectures sur {num(m.durationS, 1)} s, à la cadence de lecture de VECTOR.</p>
       {#if m.rest}
         <h3>Repos</h3>

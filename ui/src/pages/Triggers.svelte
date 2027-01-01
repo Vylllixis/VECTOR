@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AnalysisNote from '../lib/AnalysisNote.svelte';
   import { app, live } from '../lib/app.svelte';
   import { api } from '../lib/api';
   import CurveEditor from '../lib/CurveEditor.svelte';
@@ -36,6 +37,7 @@
     <button class="btn" onclick={() => { const from = which; const to: T = from === 'lt' ? 'rt' : 'lt'; app.edit('copie', (p) => (p[to] = structuredClone(p[from]))); app.toast('ok', `Réglages copiés vers ${to.toUpperCase()}.`); }}><Icon name="copy" />Copier vers {which === 'lt' ? 'RT' : 'LT'}</button>
   </header>
 
+  <AnalysisNote />
   <div class="bars">
     {#each ['lt', 'rt'] as const as t (t)}
       {@const i = app.view?.raw[t] ?? 0}{@const o = app.view?.trace.output[t] ?? 0}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Act from '../lib/Act.svelte';
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
   import { diff } from '../lib/diff';
@@ -74,6 +75,7 @@
     }
   }
   const rules = async (r: Rule[]): Promise<boolean> => app.saveSettings({ rules: r });
+  const LOCKED = 'Native est verrouillé pour rester une référence. Dupliquez-le pour obtenir un profil modifiable.';
 </script>
 
 <div class="page">
@@ -91,12 +93,12 @@
         </div>
         <div class="row acts">
           <button class="btn ghost" onclick={() => open('new', p)}>Dupliquer</button>
-          <button class="btn ghost" onclick={() => open('compare', p)} disabled={on}>Comparer</button>
-          <button class="btn ghost" aria-pressed={p.id === app.settings.compareProfile} onclick={() => app.saveSettings({ compareProfile: p.id === app.settings.compareProfile ? null : p.id })}>Choisir en B</button>
-          <button class="btn ghost" disabled={p.id === 'native'} onclick={() => { if (!on || guard()) void open('rename', p); }}>Renommer</button>
-          <button class="btn ghost" disabled={p.id === 'native'} onclick={() => open('history', p)}>Historique</button>
+          <Act kind="ghost" why={on && 'C’est le profil actif : choisissez-en un autre à lui comparer.'} onclick={() => void open('compare', p)}>Comparer</Act>
+          <Act kind="ghost" hint="Ajoute au Stick Lab un bouton pour passer du profil actif à celui-ci" pressed={p.id === app.settings.compareProfile} onclick={() => void app.saveSettings({ compareProfile: p.id === app.settings.compareProfile ? null : p.id })}>Essayer en B</Act>
+          <Act kind="ghost" why={p.id === 'native' && LOCKED} onclick={() => { if (!on || guard()) void open('rename', p); }}>Renommer</Act>
+          <Act kind="ghost" why={p.id === 'native' && 'Native ne change jamais : il n’a pas d’historique.'} onclick={() => void open('history', p)}>Historique</Act>
           <button class="btn ghost" onclick={() => app.run(async () => app.toast('ok', `Exporté : ${await api.exportProfile(p.id)}`))}>Exporter</button>
-          <button class="btn ghost icon danger" aria-label="Supprimer {p.name}" disabled={p.builtin} onclick={() => open('delete', p)}><Icon name="trash" /></button>
+          <Act kind="ghost icon danger" label="Supprimer {p.name}" why={p.builtin && 'Profil fourni avec VECTOR : il ne peut pas être supprimé.'} onclick={() => void open('delete', p)}><Icon name="trash" /></Act>
         </div>
       </li>
     {/each}
@@ -150,8 +152,8 @@
   .tag { margin-left: 9px; font-size: 12px; color: var(--text2); }
   .tag.act { color: var(--accent); }
   .acts { gap: 0; flex-wrap: wrap; }
-  .acts .btn { padding: 0 9px; font-size: 13px; }
-  .acts .btn.icon { width: 32px; padding: 0; }
+  .acts :global(.btn) { padding: 0 9px; font-size: 13px; }
+  .acts :global(.btn.icon) { width: 32px; padding: 0; }
   .rule { padding: 6px 0; border-bottom: 1px solid var(--line); }
   form.row { padding-top: 10px; }
   .revs li { padding: 6px 0; border-bottom: 1px solid var(--line); }

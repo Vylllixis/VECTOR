@@ -18,7 +18,7 @@
   let failure = $state('');
   let before = $state(false);
   let timer = 0;
-  let source = app.mode;
+  let source = $state(app.mode);
   let cur = $derived(CALIB[step]);
 
   const stop = (): void => {
@@ -66,17 +66,29 @@
       const done = step;
       await app.run(() => api.stopRecording());
       if (step !== done) return; // abandonnée entre-temps
-      step += 1;
-      if (step === 5) await finish();
+      await finish(done);
     }, 50);
   }
-  async function finish(): Promise<void> {
+  /** Une étape ratée se refait tout de suite, sans attendre la fin des cinq. */
+  async function finish(done: number): Promise<void> {
     try {
-      report = await api.calibReport(app.draft[app.side]);
+      const r = await api.calibReport(app.draft[app.side]);
+      if (step !== done) return;
+      if (done === 4) {
+        report = r;
+        step = 5;
+        return;
+      }
     } catch (e) {
-      failure = String(e);
-      step = failure.includes('rotation') ? 1 : failure.includes('relâchement') ? 4 : 0;
+      const text = String(e);
+      const at = text.includes('rotation') ? 1 : text.includes('relâchement') ? 4 : 0;
+      if (at <= done && step === done) {
+        failure = text;
+        step = at;
+        return;
+      }
     }
+    if (step === done) step += 1;
   }
   function apply(): void {
     const r = report;
@@ -86,6 +98,8 @@
     app.toast('ok', 'Correction appliquée au brouillon. Annuler reste possible avec Ctrl+Z.');
   }
 </script>
+
+{#snippet fake(text: string)}<div class="note warn"><Icon name="warn" /><span>{text}</span></div>{/snippet}
 
 <div class="page">
   <header>
@@ -102,6 +116,7 @@
     <div class="stack">
       {#if step === -1}
         <h2>{SIDE_LABEL[app.side]}</h2>
+        {#if app.mode === 'simulation'}{@render fake('Simulation en cours : vous pouvez découvrir les étapes, mais seule une vraie manette peut être calibrée.')}{/if}
         <p class="dim">Comptez environ une minute. Commencez manette posée, sans toucher le stick.</p>
         <button class="btn primary" onclick={begin}>Commencer</button>
       {:else if cur}
@@ -114,6 +129,7 @@
       {:else if report}
         {@const r = report}
         <h2>Résultats, {SIDE_LABEL[app.side].toLowerCase()}</h2>
+        {#if source === 'simulation'}{@render fake('Données simulées : ces résultats et cette correction ne décrivent pas votre manette.')}{/if}
         <table><tbody>
           <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>
           <tr><td>Bruit au repos, P99</td><td class="mono">{pct(r.rest.p99, 2)}</td></tr>

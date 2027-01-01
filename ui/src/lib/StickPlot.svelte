@@ -186,7 +186,7 @@
   onMount(() => {
     const off = onFrame(paint);
     const id = setInterval(() => {
-      if (view === 'density' && !frozen && !document.hidden) api.density(app.side).then((d) => (dens = d)).catch(() => {});
+      if (view === 'density' && !frozen && !app.minimized) api.density(app.side).then((d) => (dens = d)).catch(() => {});
     }, 250);
     return () => {
       off();

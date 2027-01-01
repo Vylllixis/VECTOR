@@ -2,6 +2,7 @@
 //! Les mathématiques restent dans `vector-core` et ignorent ces interfaces.
 pub mod engine;
 pub mod io;
+pub mod reprise;
 pub mod store;
 pub mod vigem;
 pub mod win;

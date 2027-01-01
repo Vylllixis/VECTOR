@@ -441,6 +441,24 @@ fn message_loop(
     }
 }
 
+/// Message d'erreur système, pour les échecs survenus avant que la fenêtre existe.
+pub fn error_box(title: &str, text: &str) {
+    let (title, text) = (wide(title), wide(text));
+    // SAFETY : chaînes terminées par zéro, vivantes pendant l'appel ; aucune fenêtre parente.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+        )
+    };
+}
+
+/// Classe propre à la fenêtre de VECTOR : un dossier nommé « VECTOR » ouvert dans l'Explorateur porte le
+/// même titre. L'installateur s'en sert aussi pour demander la fermeture (`src-tauri/nsis/hooks.nsh`).
+pub const WINDOW_CLASS: &str = "VectorFenetre";
+
 /// Empêche deux VECTOR simultanés. Renvoie None si une instance existe déjà (elle est mise au premier plan).
 pub struct SingleInstance(HANDLE);
 // SAFETY : le handle n'est que fermé, une seule fois, à l'abandon.
@@ -460,7 +478,7 @@ impl SingleInstance {
             let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
             if !h.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
                 CloseHandle(h);
-                let w = FindWindowW(std::ptr::null(), wide(title).as_ptr());
+                let w = FindWindowW(wide(WINDOW_CLASS).as_ptr(), wide(title).as_ptr());
                 if !w.is_null() {
                     ShowWindow(w, SW_RESTORE);
                     SetForegroundWindow(w);

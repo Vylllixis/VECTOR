@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "resources": {
+      "../docs/LICENCES-TIERS.txt": "LICENCES-TIERS.txt",
+      "../tools/vector-verify/target/release/vector-verify.exe": "vector-verify.exe"
+    }
+  }
+}

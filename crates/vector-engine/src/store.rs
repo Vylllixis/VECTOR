@@ -110,7 +110,7 @@ pub fn now_ms() -> u64 {
 }
 
 /// Écrit à côté puis renomme : une coupure laisse l'ancien ou le nouveau fichier, jamais un mélange.
-fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
+pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     let tmp = path.with_extension("tmp");
     let run = || -> std::io::Result<()> {
         let mut f = fs::File::create(&tmp)?;

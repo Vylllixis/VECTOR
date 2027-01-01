@@ -142,7 +142,7 @@ class AppState {
   toast(level: Toast['level'], text: string): void {
     const id = ++this.toastId;
     // Un message répété remplace le précédent au lieu de s'empiler.
-    this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-3), { id, level, text }];
+    this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-5), { id, level, text }];
     this.expireAfter(id, Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
   }
   /** Le délai recommence au retour dans VECTOR : un message arrivé pendant un jeu n'a pas été lu. */

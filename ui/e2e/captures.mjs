@@ -20,7 +20,7 @@ const stick = async (test) => {
 };
 try {
   await a.size(1280, 800, 1.5);
-  await a.until('démarrage', "return !!document.querySelector('.shell')");
+  await a.ready();
   const p = await a.inv('create_profile', { from: 'rl-hybrid-50', name: 'Conduite précise' });
   p.left.magnet = { ...p.left.magnet, enabled: true, angleDeg: 8, blendDeg: 8 };
   p.left.deadzone = { ...p.left.deadzone, mode: 'radial', innerX: 0.05, innerY: 0.05 };

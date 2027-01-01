@@ -196,9 +196,7 @@ pub fn activate_if_clean(app: &App, id: &str) -> R<bool> {
 }
 fn activate_locked(app: &App, mut s: MutexGuard<'_, Store>, id: &str) -> R<Profile> {
     let p = s.get(id).cloned().ok_or("Profil introuvable.")?;
-    let mut set = s.settings.clone();
-    set.active_profile = id.into();
-    s.save_settings(set)?;
+    s.choose(id)?;
     app.clean();
     app.engine.set_profile(&p)?;
     Ok(p)

@@ -470,14 +470,14 @@ impl Profile {
             return Err(vec!["Fichier trop volumineux pour un profil.".into()]);
         }
         let mut v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
-            .map_err(|e| vec![format!("JSON illisible : {e}")])?;
+            .map_err(|e| vec![format!("Ce fichier est abîmé, ou a été modifié à la main : demandez une nouvelle copie, ou exportez-le à nouveau. Détail : {e}")])?;
         match v.get("schema").and_then(serde_json::Value::as_u64) {
             Some(s) if s == u64::from(SCHEMA) => {}
             // 1 → 2 : l'aimant absent prend sa valeur par défaut, désactivé. La réponse ne change pas.
             Some(1) => v["schema"] = SCHEMA.into(),
             Some(s) => {
                 return Err(vec![format!(
-                    "Version de format {s} non prise en charge (attendue : {SCHEMA})."
+                    "Ce profil vient d’une version plus récente de VECTOR : mettez VECTOR à jour pour l’ouvrir. Version de format {s}, attendue : {SCHEMA}."
                 )])
             }
             None => {

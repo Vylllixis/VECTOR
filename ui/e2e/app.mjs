@@ -65,8 +65,14 @@ export async function launch(exe, { port = 9333, data, extra = '' } = {}) {
       await sleep(50);
     }
   };
+  /** Interface prête. Une machine ralentie dépasse parfois six secondes : la durée est affichée, pas cachée. */
+  const ready = async () => {
+    const t = Date.now();
+    await until('démarrage', "return !!document.querySelector('.shell')", 20000);
+    if (Date.now() - t > 4000) console.log(`info interface prête après ${Date.now() - t} ms`);
+  };
   return {
-    child, dir, logs, requests, cmd, ev, until,
+    ready, child, dir, logs, requests, cmd, ev, until,
     inv: (name, args = {}) => ev(`return await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(name)}, ${JSON.stringify(args)})`),
     /** Clique sur le premier élément interactif visible portant ce libellé. */
     click: (label) => ev(`const l=${JSON.stringify(label)};const e=[...document.querySelectorAll('button,summary,[role=button]')].find(b=>b.offsetParent!==null||b instanceof SVGElement?(b.getAttribute('aria-label')===l||b.textContent.trim()===l):false);if(!e)throw new Error('introuvable : '+l);e.dispatchEvent(new MouseEvent('click',{bubbles:true}));`),

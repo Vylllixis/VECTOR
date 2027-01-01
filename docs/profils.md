@@ -33,5 +33,12 @@ VECTOR lit seulement la liste des noms, sans ouvrir aucun programme. La sortie n
 
 ## Un profil a disparu ?
 
-Un fichier illisible est mis de côté dans `%LOCALAPPDATA%\VECTOR\profils`, avec le suffixe `.illisible`, et VECTOR l'annonce au
-démarrage. Un profil supprimé reste récupérable dans le dossier `historique`.
+VECTOR n'efface jamais un fichier de profil qu'il ne comprend pas. Dans `%LOCALAPPDATA%\VECTOR\profils` :
+
+- **Abîmé** : l'original reçoit le suffixe `.illisible`, et la dernière version saine de l'historique le remplace s'il y en a une.
+- **Copié à la main** dans ce dossier : il rejoint la liste au lancement suivant, sous un nom libre.
+- **Modifié par un autre programme pendant que VECTOR est ouvert** : cette version est gardée avec le suffixe `.ecarte` avant
+  tout enregistrement.
+- **Bloqué ou venu d'une version plus récente** : il reste tel quel, et reviendra au lancement où il sera lisible.
+
+VECTOR l'annonce à chaque fois. Un profil supprimé reste récupérable dans le dossier `historique`.

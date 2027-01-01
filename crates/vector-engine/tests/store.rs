@@ -347,3 +347,235 @@ fn profil_bloque_garde_son_brouillon_et_son_fichier() {
     s.save(draft).unwrap();
     assert_eq!(s.get("rl-square").unwrap().left.saturation, 0.8);
 }
+
+/// Fichiers du dossier dont le nom contient `mark`, avec leur contenu.
+fn apart(dir: &std::path::Path, mark: &str) -> Vec<String> {
+    fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains(mark))
+        .map(|e| fs::read_to_string(e.path()).unwrap())
+        .collect()
+}
+
+#[test]
+fn modification_exterieure_jamais_ecrasee() {
+    let d = Dir::new("exterieur");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Duel").unwrap();
+    let dir = d.0.join("profils");
+    let file = dir.join("duel.json");
+    // Modifié dans un autre programme pendant que VECTOR est ouvert, puis enregistré ici.
+    fs::write(&file, "ailleurs").unwrap();
+    s.save(p.clone()).unwrap();
+    assert_eq!(apart(&dir, "ecarte"), ["ailleurs"]);
+    assert!(s.warnings[0].contains("en dehors de VECTOR"));
+    // Sans changement extérieur, rien n'est mis de côté.
+    s.save(p.clone()).unwrap();
+    assert!(s.warnings.len() == 1 && apart(&dir, "ecarte").len() == 1);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    fs::write(&file, "encore").unwrap();
+    s.delete(&p.id).unwrap();
+    assert!(!file.exists() && apart(&dir, "ecarte").contains(&"encore".to_string()));
+    fs::write(d.0.join("parametres.json"), "{}").unwrap();
+    s.save_settings(s.settings.clone()).unwrap();
+    assert_eq!(apart(&d.0, "ecarte"), ["{}"]);
+}
+
+#[test]
+fn profil_actif_bloque_reste_choisi() {
+    let d = Dir::new("choix");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Duel").unwrap();
+    s.choose(&p.id).unwrap();
+    let file = d.0.join("profils/duel.json");
+    let lock = hold(&file);
+    let mut s = Store::open(&d.0).unwrap();
+    assert_eq!(s.settings.active_profile, "native");
+    assert!(s.warnings.iter().any(|w| w.contains("Native est utilisé")));
+    // Changer une couleur ne fait pas oublier le profil.
+    let mut set = s.settings.clone();
+    set.accent = "#FFA86B".into();
+    s.save_settings(set).unwrap();
+    drop(lock);
+    let mut s = Store::open(&d.0).unwrap();
+    assert_eq!(s.settings.active_profile, p.id);
+    assert_eq!(s.settings.accent, "#FFA86B");
+    // Choisir Native, en revanche, le remplace vraiment.
+    let lock = hold(&file);
+    s = Store::open(&d.0).unwrap();
+    s.choose("native").unwrap();
+    drop(lock);
+    assert_eq!(Store::open(&d.0).unwrap().settings.active_profile, "native");
+}
+
+#[test]
+fn parametres_repares_champ_par_champ() {
+    let d = Dir::new("repares");
+    drop(Store::open(&d.0).unwrap());
+    let path = d.0.join("parametres.json");
+    let text = r##"{"accent":"#FFA86B","rateHz":1500,"motion":null,"inconnu":1,
+        "rules":[{"exe":"un.exe","profile":"native"},{"exe":"deux.exe"},{"exe":"trois.exe","profile":"native"}]}"##;
+    fs::write(&path, text).unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert_eq!(s.settings.accent, "#FFA86B");
+    assert_eq!(
+        (s.settings.rate_hz, s.settings.motion.as_str()),
+        (1000, "system")
+    );
+    let exes: Vec<_> = s.settings.rules.iter().map(|r| r.exe.as_str()).collect();
+    assert_eq!(exes, ["un.exe", "trois.exe"]);
+    assert!(s.warnings.len() == 1 && s.warnings[0].contains("fréquence de lecture"));
+    assert_eq!(apart(&d.0, "illisible"), [text]);
+    assert!(Store::open(&d.0).unwrap().warnings.is_empty());
+    // L'en-tête invisible ajouté par le Bloc-notes ne compte pas comme une erreur.
+    fs::write(&path, "\u{feff}{\"accent\":\"#FFA86B\"}").unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert!(s.settings.accent == "#FFA86B" && s.warnings.is_empty());
+}
+
+#[test]
+fn copie_manuelle_ajoutee_a_la_liste() {
+    let d = Dir::new("copie");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut p = s.create("native", "Duel").unwrap();
+    let dir = d.0.join("profils");
+    fs::write(dir.join("duel - identique.json"), p.to_json()).unwrap();
+    p.left.saturation = 0.8;
+    fs::write(dir.join("duel - Copie.json"), p.to_json()).unwrap();
+    let s = Store::open(&d.0).unwrap();
+    let c = s
+        .profiles
+        .iter()
+        .find(|q| q.name == "Duel (copie)")
+        .unwrap();
+    assert!(c.left.saturation == 0.8 && c.id == "duel-copie");
+    assert_eq!(s.get("duel").unwrap().left.saturation, 1.0);
+    assert_eq!(apart(&dir, "ecarte").len(), 2);
+    let again = Store::open(&d.0).unwrap();
+    assert!(again.warnings.is_empty() && again.profiles.len() == s.profiles.len());
+}
+
+#[test]
+fn profil_abime_repris_de_son_historique() {
+    let d = Dir::new("repris");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut p = s.create("native", "Duel").unwrap();
+    p.left.saturation = 0.8;
+    p = s.save(p).unwrap();
+    p.left.saturation = 0.6;
+    s.save(p).unwrap();
+    s.choose("duel").unwrap();
+    fs::write(d.0.join("profils/duel.json"), "{").unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert_eq!(s.active().left.saturation, 0.8);
+    assert!(s.warnings.len() == 1 && s.warnings[0].contains("historique"));
+    assert!(Store::open(&d.0).unwrap().warnings.is_empty());
+}
+
+#[test]
+fn nombreux_fichiers_en_cause_un_seul_message() {
+    let d = Dir::new("groupe");
+    drop(Store::open(&d.0).unwrap());
+    for i in 0..8 {
+        fs::write(d.0.join(format!("profils/p{i}.json")), "{").unwrap();
+    }
+    let s = Store::open(&d.0).unwrap();
+    assert!(s.warnings.len() == 1 && s.warnings[0].starts_with("8 fichiers"));
+}
+
+#[test]
+fn brouillon_bloque_conserve_avant_le_suivant() {
+    let d = Dir::new("brouillon-bloque");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Duel").unwrap();
+    let file = d.0.join("brouillon.json");
+    fs::write(&file, "précieux").unwrap();
+    let lock = hold(&file);
+    let write = s.draft_writer();
+    assert!(s.take_draft().is_none() && s.warnings[0].contains("bloqué"));
+    assert!(write(Some(&p)).is_err());
+    drop(lock);
+    write(Some(&p)).unwrap();
+    assert_eq!(apart(&d.0, "ecarte"), ["précieux"]);
+    assert_eq!(fs::read_to_string(&file).unwrap(), p.to_json());
+}
+
+#[test]
+fn un_export_ne_remplace_pas_le_precedent() {
+    let d = Dir::new("export");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut p = s.create("native", "Duel").unwrap();
+    let a = s.export(&p.id).unwrap();
+    assert_eq!(s.export(&p.id).unwrap(), a);
+    p.left.saturation = 0.8;
+    s.save(p.clone()).unwrap();
+    assert_ne!(s.export(&p.id).unwrap(), a);
+}
+
+#[test]
+fn reprise_de_l_historique_retentee_si_l_ecriture_echoue() {
+    let d = Dir::new("repris-echec");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut p = s.create("native", "Duel").unwrap();
+    p.left.saturation = 0.8;
+    s.save(p).unwrap();
+    s.choose("duel").unwrap();
+    let file = d.0.join("profils/duel.json");
+    fs::write(&file, "{").unwrap();
+    let block = file.with_extension("tmp");
+    fs::create_dir(&block).unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert!(s.settings.active_profile == "duel" && s.warnings[0].contains("réessaiera"));
+    assert_eq!(fs::read_to_string(&file).unwrap(), "{");
+    fs::remove_dir(&block).unwrap();
+    assert!(Store::open(&d.0).unwrap().warnings[0].contains("conservé sous"));
+    assert!(Store::open(&d.0).unwrap().warnings.is_empty());
+}
+
+#[test]
+fn profil_actif_disparu_annonce_une_seule_fois() {
+    let d = Dir::new("disparu");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Duel").unwrap();
+    s.choose(&p.id).unwrap();
+    fs::remove_file(d.0.join("profils/duel.json")).unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert!(s.warnings.len() == 1 && s.warnings[0].contains("n’existe plus"));
+    assert!(Store::open(&d.0).unwrap().warnings.is_empty());
+}
+
+#[test]
+fn profil_personnel_bloque_retrouve_son_brouillon() {
+    let d = Dir::new("perso-bloque");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Duel").unwrap();
+    s.choose(&p.id).unwrap();
+    let mut b = p.clone();
+    b.left.saturation = 0.8;
+    s.draft_writer()(Some(&b)).unwrap();
+    let lock = hold(&d.0.join("profils/duel.json"));
+    assert!(Store::open(&d.0).unwrap().take_draft().is_none());
+    drop(lock);
+    assert_eq!(Store::open(&d.0).unwrap().take_draft(), Some(b));
+}
+
+#[test]
+fn ecriture_retentee_si_le_fichier_est_tenu_un_instant() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = Dir::new("ecriture-tenue");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Duel").unwrap();
+    // Lecture partagée, mais pas le remplacement : le cas courant d'un antivirus.
+    let f = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(d.0.join("profils/duel.json"))
+        .unwrap();
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        drop(f);
+    });
+    s.save(p).unwrap();
+    t.join().unwrap();
+}

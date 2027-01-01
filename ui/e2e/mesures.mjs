@@ -26,7 +26,7 @@ const run = async (name, seconds) => {
   console.log(`   boucle ${f(s.loopUs)} ; calcul ${f(s.computeUs)} ; lectures ${s.reads}, retards ${s.overruns}`);
 };
 try {
-  await a.until('démarrage', "return !!document.querySelector('.shell')");
+  await a.ready();
   // Sans le focus, l'affichage passe à 30 images/s : la mesure porte sur la pleine cadence.
   await a.cmd('Emulation.setFocusEmulationEnabled', { enabled: true });
   await sleep(1500);

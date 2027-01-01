@@ -17,6 +17,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
   la fermeture.
 - Écoute du profil B juste après un réglage : le moteur pouvait rester sur le profil A. Son contour suit aussi le bon stick.
 - Un VECTOR lancé en administrateur est reconnu : un second ne s'ouvre plus à côté (non essayé).
+- Profil ou paramètres modifiés par un autre programme pendant que VECTOR est ouvert : cette version est mise de côté au lieu
+  d'être écrasée.
+- Profil abîmé : sa version précédente est reprise de l'historique. Profil actif bloqué au démarrage : il reste votre choix.
+- Une valeur invalide dans les paramètres ne remet plus tous les autres à zéro.
+- Un profil copié à la main dans le dossier des profils rejoint la liste, et un export ne remplace plus le précédent.
 - `Ctrl+Z` annule aussi un réglage depuis son champ, et les flèches partent de la valeur tapée.
 - `F5` ne recharge plus l'interface, ce qui effaçait l'annulation et les mesures. Une flèche n'efface plus les résultats d'une
   calibration.

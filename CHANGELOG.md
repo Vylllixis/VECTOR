@@ -12,6 +12,7 @@ Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie mane
 - Guide de dépannage : chaque message important de l'écran y a sa ligne.
 
 ### Corrigé
+- Calibration et Diagnostic : une large zone où le stick va moins loin n'est plus signalée à moitié comme un tour mal appuyé. Elle compte dans la correction, et un message propose de refaire la rotation en cas de doute.
 - Les messages ne couvrent plus la page : quatre au plus, une seule confirmation à la fois, et les erreurs restent en priorité.
 - Exporter fonctionne même quand le moteur est arrêté ou ne répond plus.
 - Si le pilote provoque lui-même une erreur interne, la manette virtuelle est retirée et l'arrêt s'affiche.

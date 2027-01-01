@@ -4,23 +4,22 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
-Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
+## [0.8.1] - 2027-01-01
+
+Une mise à jour plus sûre, et la sortie mieux arrêtée. Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie
+manette.
 
 ### Corrigé
 - Mise à jour : l'installateur remplace directement l'ancienne version. Il conseillait de désinstaller d'abord, ce qui menait à une case
   effaçant les profils.
-- À la fermeture, la sortie est coupée avant l'affichage, même si celui-ci tarde à se fermer.
+- La sortie s'arrête aussi quand on change d'utilisateur Windows ou que l'on ferme un bureau à distance. À la fermeture de VECTOR,
+  elle est coupée avant tout le reste.
 - Relancer VECTOR pendant qu'il se ferme fonctionne après une courte attente, au lieu de ne rien faire.
-- Aimant d'angle : les curseurs ne proposent plus d'angle au-delà de 30°, que VECTOR refusait d'enregistrer.
-- Aimant d'angle : « Réinitialiser » ne mène plus à un réglage refusé.
-- La calibration prévient si elle change le type de votre zone morte.
-- Guides relus bouton par bouton : arrêt de la sortie, calibration, profil supprimé, et un petit lexique.
-- La sortie s'arrête aussi quand on change d'utilisateur Windows ou que l'on ferme un bureau à distance. Elle ne repart jamais
-  seule.
 - Heure du PC qui recule : l'historique d'un profil ne perd plus la version qu'il vient de garder.
-- Activation de la sortie très lente : refusée avec la vraie raison, au lieu d'être annoncée puis coupée.
+- Aimant d'angle : les curseurs et « Réinitialiser » ne mènent plus à un réglage que VECTOR refuse d'enregistrer.
 - Manette 3D interrompue par la carte graphique : elle reste choisie, au lieu d'être désactivée pour de bon.
-- L'activation automatique ne réagit plus aux jeux lancés dans la session Windows d'une autre personne.
+- Messages plus justes : activation trop lente de la sortie, et calibration qui change le type de votre zone morte.
+- Guides relus bouton par bouton, avec un petit lexique.
 
 ## [0.8.0] - 2027-01-01
 
@@ -166,7 +165,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.8.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.8.1...develop
+[0.8.1]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.6.0

@@ -146,15 +146,16 @@ $null = $p.CloseMainWindow()
 Assert ($p.WaitForExit(15000)) 'nouvelle version refermée'
 Assert (-not (Get-ChildItem $data -Recurse -File | Where-Object Name -Match 'illisible|ecarte')) 'aucune donnée écartée'
 
-if ($Ancien) {
+if ($Ancien -and $old -ne $new) { # relancé après la publication, l'essai partirait de la même version
     Write-Host '--- Mise à jour page par page'
     Uninstall
     Install -File $Ancien
     $before = Get-Print
     $texts = Install-Visible
     $texts | ForEach-Object { Write-Host "     | $_" }
-    Assert ($texts -match 'VECTOR') 'pages affichées'
+    Assert ([bool]($texts -match 'VECTOR')) 'pages affichées'
     Assert (-not ($texts -match 'désinstaller')) 'aucune page ne propose de désinstaller pour mettre à jour'
+    Assert (-not ($texts -match 'dossier d.installation|Parcourir')) 'le dossier déjà choisi est gardé'
     Assert ((Get-ItemProperty $key).DisplayVersion -eq $new) "version $new en place"
     # La dernière page lance VECTOR.
     Assert (Wait-Until { Get-Process VECTOR -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } }) 'VECTOR lancé à la fin'

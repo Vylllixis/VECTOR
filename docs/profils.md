@@ -11,6 +11,7 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 
 ## Comparer
 
+- **Avant / après**, dans le Stick Lab, apparaît dès qu'un réglage change : il fait réécouter la version enregistrée.
 - **Comparer** affiche les réglages qui diffèrent du profil actif.
 - **Essayer en B** ajoute un bouton dans le Stick Lab pour passer d'un profil à l'autre en direct.
 

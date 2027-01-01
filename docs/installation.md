@@ -20,6 +20,9 @@ Pour vérifier le fichier, comparez son empreinte à celle affichée sur la page
 Get-FileHash .\VECTOR-Setup-x.y.z.exe
 ```
 
+Une empreinte identique prouve que le téléchargement est intact. Elle ne remplace pas une signature : ne téléchargez VECTOR que
+depuis cette page.
+
 ## Mettre à jour
 
 Ouvrez le nouvel installateur : il ferme VECTOR et remplace l'ancienne version. Vos données sont conservées.

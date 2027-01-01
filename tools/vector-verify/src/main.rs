@@ -1,6 +1,7 @@
 //! Outil de vérification indépendant : lit ce que Windows expose, sans rien partager avec VECTOR.
 //! Les accents passent dans toute console : la bibliothèque standard y écrit en UTF-16, et en
 //! UTF-8 quand la sortie est redirigée.
+#![deny(clippy::undocumented_unsafe_blocks)]
 
 mod args;
 mod calcul;

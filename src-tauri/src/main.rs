@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+#![deny(clippy::undocumented_unsafe_blocks)]
 //! Application de bureau : relie l'interface au moteur. Aucune logique de calcul ici.
 mod commands;
 

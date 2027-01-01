@@ -36,8 +36,8 @@ marques de leurs propriétaires, citées pour désigner le matériel.
 | @tauri-apps/cli, NSIS (installateur) | 2.13.1, fourni par l'outil | npm, github.com/tauri-apps |
 | Vite, TypeScript, svelte-check, Vitest | voir `ui/package-lock.json` | npm |
 
-Archives vérifiées par SHA-256. `npm audit` au 29 décembre 2026 : aucune vulnérabilité connue. Les crates Rust n'ont pas
-été confrontées à la base RustSec.
+Archives vérifiées par SHA-256. `npm audit` et `cargo audit` (base RustSec) au 1er janvier 2027 : aucune
+vulnérabilité connue. Le contrôle est refait chaque semaine par `.github/workflows/failles.yml`.
 
 ## Fournies par l'utilisateur, jamais incluses
 

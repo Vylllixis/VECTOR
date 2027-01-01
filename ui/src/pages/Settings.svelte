@@ -33,7 +33,7 @@
     </section>
     <section class="section">
       <h2>Confidentialité</h2>
-      <Toggle label="Journal local" checked={app.settings.logging} hint="Démarrages, arrêts, changements de mode et coupures de la sortie. 1 Mo au maximum, dans le dossier de données." onchange={(v) => void app.saveSettings({ logging: v })} />
+      <Toggle label="Journal local" checked={app.settings.logging} hint="Démarrages, arrêts, changements de mode et coupures non demandées de la sortie. 1 Mo au maximum, dans le dossier de données." onchange={(v) => void app.saveSettings({ logging: v })} />
       <p class="dim">VECTOR n’a ni compte, ni télémétrie, ni mise à jour automatique, et fonctionne hors ligne. L’affichage repose sur WebView2, un composant de Microsoft : ses services en ligne facultatifs sont coupés.</p>
       <p><Ext to="data">Ouvrir le dossier des données</Ext></p>
     </section>
@@ -44,7 +44,7 @@
         <tr><td><code>Ctrl+Z</code> <code>Ctrl+Y</code></td><td>Annuler, rétablir un réglage</td></tr>
         <tr><td><code>Ctrl+S</code></td><td>Enregistrer le profil</td></tr>
         <tr><td><code>Ctrl+plus</code> <code>Ctrl+moins</code> <code>Ctrl+0</code></td><td>Agrandir, réduire ou rétablir la taille de l’interface. <code>Ctrl+molette</code> aussi.</td></tr>
-        <tr><td><code>Échap</code></td><td>Fermer le dernier message, ou le panneau de réglages en fenêtre étroite</td></tr>
+        <tr><td><code>Échap</code></td><td>Fermer le dernier message, ou le panneau de réglages depuis celui-ci, en fenêtre étroite</td></tr>
         <tr><td>Flèches</td><td>Sur le graphique du Stick Lab, lire la sortie calculée en un point</td></tr>
         <tr><td><code>Ctrl+1</code> à <code>Ctrl+9</code></td><td>Changer de page</td></tr>
       </tbody></table>

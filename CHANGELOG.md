@@ -10,7 +10,8 @@ Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie mane
 - À la fermeture, la sortie est coupée avant l'affichage, même si celui-ci tarde à se fermer.
 - Relancer VECTOR pendant qu'il se ferme fonctionne après une courte attente, au lieu de ne rien faire.
 - Aimant d'angle : les curseurs ne proposent plus d'angle au-delà de 30°, que VECTOR refusait d'enregistrer.
-- La calibration prévient si elle remplace une zone morte axiale.
+- Aimant d'angle : « Réinitialiser » ne mène plus à un réglage refusé.
+- La calibration prévient si elle change le type de votre zone morte.
 - Guides relus bouton par bouton : arrêt de la sortie, calibration, profil supprimé, et un petit lexique.
 - La sortie s'arrête aussi quand on change d'utilisateur Windows ou que l'on ferme un bureau à distance. Elle ne repart jamais
   seule.

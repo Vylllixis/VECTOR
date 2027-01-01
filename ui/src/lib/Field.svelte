@@ -43,7 +43,7 @@
     <label for={id}>{label}</label>
     {#if tech}<button class="help" type="button" aria-label="Détail technique : {label}" use:tip={`${tech}\nDéfaut : ${num(def * u.k, u.d)} ${u.s}. Maj + clic sur − ou + : pas dix fois plus grand.`}><Icon name="info" size={14} /></button>{/if}
     <span class="grow"></span>
-    {#if modified}<button class="help" type="button" {disabled} aria-label="Réinitialiser {label}" use:tip={`Revenir à ${num(def * u.k, u.d)} ${u.s}`} onclick={() => { onchange(def); document.getElementById(id)?.focus(); }}><Icon name="reset" size={14} /></button>{/if}
+    {#if modified}<button class="help" type="button" {disabled} aria-label="Réinitialiser {label}" use:tip={`Revenir à ${num(def * u.k, u.d)} ${u.s}`} onclick={() => { set(def); document.getElementById(id)?.focus(); }}><Icon name="reset" size={14} /></button>{/if}
     <span class="num">
       <button type="button" tabindex="-1" {disabled} aria-label="Diminuer {label}" onclick={(e) => nudge(e, -1)}><Icon name="minus" size={11} /></button>
       <input class="mono" {disabled} inputmode="decimal" aria-label="{label}, valeur exacte" aria-invalid={bad} data-draft={typing !== null} value={typing ?? shown}

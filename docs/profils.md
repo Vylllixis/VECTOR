@@ -12,8 +12,8 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 ## Comparer
 
 - **Avant / après** : dans le Stick Lab, un bouton **Après** apparaît dès qu'un réglage change, sauf si un profil B est choisi. Cliquez :
-  il devient **Avant** et fait réécouter la version enregistrée. Il faut être en Prévisualisation ou en Simulation. Quitter le Stick
-  Lab rend la main à vos réglages.
+  il devient **Avant** et fait réécouter la version enregistrée. Il n'agit pas en Analyse. Si la sortie est active, le jeu
+  reçoit la version choisie. Quitter le Stick Lab rend la main à vos réglages.
 - **Comparer** superpose la forme et la courbe de chaque stick qui diffère, puis liste les réglages qui diffèrent du profil actif.
 - **Essayer en B** ajoute au Stick Lab un bouton marqué **A** ou **B** pour passer d'un profil à l'autre en direct.
 
@@ -52,4 +52,5 @@ VECTOR n'efface jamais un fichier de profil qu'il ne comprend pas. Dans `%LOCALA
 - **Bloqué ou venu d'une version plus récente** : il reste tel quel, et reviendra au lancement où il sera lisible.
 
 VECTOR l'annonce à chaque fois. Un profil supprimé reste récupérable : **Paramètres**, **Ouvrir le dossier des données**, `historique`,
-puis le dossier à son nom. Importez le fichier au plus grand nombre avec **Importer un profil**.
+puis le dossier qui ressemble au nom qu'il avait à sa création, accents et espaces remplacés par des tirets (« Mon réglage » :
+`mon-r-glage`). Importez le fichier au plus grand nombre avec **Importer un profil**.

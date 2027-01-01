@@ -586,6 +586,18 @@ unsafe impl Send for SingleInstance {}
 // SAFETY: aucune méthode ne touche au handle par référence partagée.
 unsafe impl Sync for SingleInstance {}
 
+/// Fenêtre visible, réduite comprise. Pendant la fermeture, elle est cachée mais existe encore : elle ne compte plus.
+fn shown_window(class: &str, title: &str) -> HWND {
+    // SAFETY: chaînes terminées par zéro, vivantes pendant l'appel ; un handle périmé est accepté.
+    unsafe {
+        let w = FindWindowW(wide(class).as_ptr(), wide(title).as_ptr());
+        if w.is_null() || IsWindowVisible(w) == 0 {
+            return std::ptr::null_mut();
+        }
+        w
+    }
+}
+
 /// Temps laissé à un VECTOR sans fenêtre pour finir de se fermer, ou de s'ouvrir.
 const CLOSING: Duration = Duration::from_secs(10);
 
@@ -609,7 +621,7 @@ impl SingleInstance {
                     if !h.is_null() {
                         CloseHandle(h);
                     }
-                    let w = FindWindowW(wide(WINDOW_CLASS).as_ptr(), wide(title).as_ptr());
+                    let w = shown_window(WINDOW_CLASS, title);
                     if !w.is_null() {
                         // Sans attendre : l'autre VECTOR peut être occupé.
                         ShowWindowAsync(w, SW_RESTORE);
@@ -619,14 +631,14 @@ impl SingleInstance {
                     if refused && !trial {
                         error_box(title, "VECTOR est déjà ouvert en administrateur. Utilisez sa fenêtre, ou fermez-le d’abord.");
                     }
-                    // Verrou sans fenêtre : l'autre VECTOR se ferme, ou s'ouvre à peine. Le double-clic ne doit pas rester sans effet.
+                    // Verrou sans fenêtre visible : l'autre VECTOR se ferme, ou s'ouvre à peine. Le double-clic ne doit pas rester sans effet.
                     if w.is_null() && !refused {
                         if start.elapsed() < CLOSING {
                             std::thread::sleep(Duration::from_millis(100));
                             continue;
                         }
                         if !trial {
-                            error_box(title, "VECTOR est encore en train de se fermer. Réessayez dans un instant.\n\nSi ce message revient, redémarrez Windows.");
+                            error_box(title, "VECTOR est déjà lancé, mais sa fenêtre n’est pas disponible : il s’ouvre, se ferme ou affiche un message. Réessayez dans un instant.\n\nSi ce message revient, redémarrez Windows.");
                         }
                     }
                     return None;
@@ -664,15 +676,41 @@ mod tests {
     #[test]
     fn relance_pendant_la_fermeture() {
         let old = SingleInstance::acquire("fenêtre absente", true).unwrap();
-        let t = std::thread::spawn(|| {
-            let start = Instant::now();
+        let start = Instant::now();
+        let t = std::thread::spawn(move || {
             let new = SingleInstance::acquire("fenêtre absente", true);
             (new.is_some(), start.elapsed())
         });
         std::thread::sleep(Duration::from_millis(400));
         drop(old);
         let (started, waited) = t.join().unwrap();
-        assert!(started && waited > Duration::from_millis(200));
+        assert!(started && waited >= Duration::from_millis(400));
+    }
+
+    /// Une fenêtre cachée, comme celle d'un VECTOR qui se ferme, ne doit pas arrêter la relance.
+    #[test]
+    fn fenetre_cachee_ignoree() {
+        let (class, title) = (wide("STATIC"), wide("VECTOR, essai de fenêtre cachée"));
+        // SAFETY: classe fournie par Windows, chaînes vivantes, fenêtre détruite par le même fil.
+        unsafe {
+            let w = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                title.as_ptr(),
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            );
+            assert!(!w.is_null() && FindWindowW(class.as_ptr(), title.as_ptr()) == w);
+            assert!(shown_window("STATIC", "VECTOR, essai de fenêtre cachée").is_null());
+            DestroyWindow(w);
+        }
     }
 
     #[test]

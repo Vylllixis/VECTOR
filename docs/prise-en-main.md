@@ -65,7 +65,7 @@ Le fond du graphique montre l'effet réel du réglage : il est calculé par le m
 | `Ctrl+S` | Enregistrer le profil |
 | `Ctrl+Z`, `Ctrl+Y` | Annuler, rétablir |
 | `Ctrl+1` à `Ctrl+9` | Changer de page |
-| `Échap` | Fermer le dernier message, ou le panneau de réglages en fenêtre étroite |
+| `Échap` | Fermer le dernier message, ou le panneau de réglages depuis celui-ci, en fenêtre étroite |
 | Flèches, sur le graphique du Stick Lab | Lire la sortie calculée en un point |
 | `Ctrl+molette`, `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Agrandir, réduire, taille normale |
 

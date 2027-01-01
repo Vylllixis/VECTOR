@@ -19,8 +19,10 @@ Windows 11, 64 bits. Gratuit, sans compte et sans télémétrie.
 - **Voir** en direct ce que le stick envoie et ce que votre réglage en fait.
 - **Régler** zones mortes, courbes, forme de sortie, gâchettes et boutons.
 - **Garder le stick droit** : l'aimant d'angle cale sur l'axe un geste presque droit.
-- **Enregistrer** des profils, les comparer, revenir en arrière, et les partager par un code à coller.
-- **Vérifier** sa manette : précision du stick, appuis doubles d'un bouton usé.
+- **Regarder votre stick pendant une partie** : la vue compacte reste devant un jeu en mode fenêtré.
+- **Enregistrer** des profils, les comparer, reprendre une seule partie d'un autre, et les partager par un code à coller.
+- **Tout sauvegarder** dans un fichier, pour changer de PC ou garder une copie.
+- **Vérifier** sa manette : précision du stick, décalage du centre au fil du temps, appuis doubles d'un bouton usé.
 - **Transmettre aux jeux** par une manette virtuelle, si vous installez le pilote. C'est expérimental.
 
 VECTOR est pensé pour la Razer Wolverine V4 Pro. Les autres manettes XInput devraient être lues, mais n'ont pas été essayées.
@@ -41,6 +43,8 @@ Pas de manette sous la main ? Le mode **Simulation** permet de tout essayer.
 | La manette en 3D suit vos gestes | La courbe se dessine point par point |
 | <img src="docs/images/themes.png" alt="Choix du thème et de la couleur d'accent, en Nuit violette."> | <img src="docs/images/stick-lab-clair.png" alt="Le Stick Lab avec le thème Clair."> |
 | Six thèmes, et la couleur de votre choix | Le même Stick Lab, en clair |
+| <img src="docs/images/suivi.png" alt="Page Calibration : suivi d'un stick, avec deux mesures d'exemple."> | <img src="docs/images/comparer.png" alt="Comparaison de deux profils, avec les boutons pour reprendre une partie."> |
+| Le centre du stick, suivi dans le temps (mesures d'exemple) | Comparer deux profils, et n'en reprendre qu'une partie |
 
 ## À savoir
 

@@ -275,6 +275,20 @@ try {
     assert.equal(await a.ev("return document.querySelector('.top .note.error')?.innerText??''"), '');
     await type('Zone morte basse, valeur exacte', '0');
     await type('Zone morte haute, valeur exacte', '0');
+    // Le signal de test bouge sans cesse : la mesure le refuse, sans rien changer.
+    await a.click('Régler sur ma gâchette');
+    await a.until('refus', "return /bouge|est enfoncée/.test(document.querySelector('.cols [role=status]').innerText)");
+    await reads('Zone morte haute', '0,0');
+    // Gâchette raccourcie par une butée, jouée à la place du moteur : 2 % au repos, 45 % à fond.
+    await a.ev("const k=window.__TAURI_INTERNALS__,real=k.invoke;k.real=real;const t0=performance.now();k.invoke=async(n,...r)=>{const f=await real(n,...r);if(n==='frame')f.raw.lt=performance.now()-t0<2500?0.02:0.45;return f}");
+    await a.click('Régler sur ma gâchette');
+    await shot('gachette-mesure');
+    await a.until('mesurée', "return document.querySelector('.toasts').innerText.includes('réglée sur sa course réelle')", 8000);
+    await a.ev('const k=window.__TAURI_INTERNALS__;k.invoke=k.real;delete k.real');
+    await reads('Zone morte basse', '3,0');
+    await reads('Zone morte haute', '55,5');
+    await type('Zone morte basse, valeur exacte', '0');
+    await type('Zone morte haute, valeur exacte', '0');
     await a.click('Mode numérique');
     await a.until('ignorées', "return document.querySelector('[aria-label=\"Zone morte basse, valeur exacte\"]').disabled");
     await a.until('seuil', "return !!document.querySelector('[aria-label=\"Seuil, valeur exacte\"]')");

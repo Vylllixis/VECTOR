@@ -5,6 +5,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ## [Non publié]
 
 ### Ajouté
+- Page Gâchettes, **Régler sur ma gâchette** : mesure la course réelle et règle les zones mortes, pour atteindre 100 % même avec des butées.
+
+### Ajouté
 - Partager un profil par un code à coller dans une conversation : page Profils, **Partager**. **Importer un profil** accepte ce code, même au milieu d'un message,
   ou un fichier.
 - Page Boutons : les appuis sont comptés, et un bouton qui se réappuie moins de 30 ms après un relâchement est signalé. Utile pour repérer un contact usé.

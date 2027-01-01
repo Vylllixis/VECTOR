@@ -1,6 +1,6 @@
 //! Commandes exposées à l'interface. Toute donnée reçue est validée avant usage.
 use crate::App;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::ipc::Invoke;
@@ -13,7 +13,9 @@ use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConf
 use vector_engine::engine::{EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
 use vector_engine::store::{Revision, Settings};
-use vector_engine::win::{game_devices, service_state, GameDevice, ReportStats, ServiceState};
+use vector_engine::win::{
+    game_devices, open_in_windows, service_state, GameDevice, ReportStats, ServiceState,
+};
 use vector_engine::Mode;
 
 type A<'a> = State<'a, Arc<App>>;
@@ -301,6 +303,38 @@ fn export_diagnostic(app: A) -> R<String> {
     Ok(short(&p))
 }
 
+/// Seules cibles que l'interface peut faire ouvrir : elle n'envoie jamais d'adresse ni de chemin.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Target {
+    Help,
+    OutputGuide,
+    Troubleshooting,
+    Report,
+    Vigem,
+    Data,
+    Exports,
+}
+
+#[tauri::command(async)]
+fn open(app: A, target: Target) -> R<()> {
+    let folder = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    let t = match target {
+        Target::Help => concat!(env!("CARGO_PKG_HOMEPAGE"), "#readme").into(),
+        Target::OutputGuide => {
+            concat!(env!("CARGO_PKG_HOMEPAGE"), "/blob/main/docs/sortie.md").into()
+        }
+        Target::Troubleshooting => {
+            concat!(env!("CARGO_PKG_HOMEPAGE"), "/blob/main/docs/depannage.md").into()
+        }
+        Target::Report => concat!(env!("CARGO_PKG_HOMEPAGE"), "/issues/new/choose").into(),
+        Target::Vigem => "https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0".to_string(),
+        Target::Data => folder(app.store().folder()),
+        Target::Exports => folder(&app.store().exports()),
+    };
+    open_in_windows(&t)
+}
+
 #[tauri::command]
 fn calib_begin(app: A) {
     app.engine.calib_begin();
@@ -362,6 +396,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         save_settings,
         system_info,
         export_diagnostic,
+        open,
         calib_begin,
         calib_step,
         stop_recording,

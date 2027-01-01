@@ -310,6 +310,16 @@ try {
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
     await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Comparer').click()");
     await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
+    // Une seule partie reprise, puis annulée.
+    await shot('reprendre');
+    const grab = "[...document.querySelectorAll('dialog .grab button')].find(b=>b.innerText==='Boutons')";
+    await a.ev(`${grab}.click()`);
+    await a.until('repris', `return !${grab}&&!!document.querySelector('.dirty')&&![...document.querySelectorAll('dialog tbody td')].some(t=>t.innerText.startsWith('Bouton '))`);
+    await closeDialog();
+    await a.key('z', 'KeyZ', CTRL);
+    await a.until('reprise annulée', "return !document.querySelector('.dirty')");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Comparer').click()");
+    await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
     // Les deux contours sont tracés, et diffèrent : forme libre à 0,8 en diagonale contre le rond de Precision.
     await a.until('dessins', "return document.querySelectorAll('dialog figure path.a').length>=2");
     assert.equal(await a.ev("const f=document.querySelector('dialog figure');return f.querySelector('path.a').getAttribute('d')!==f.querySelector('path.b').getAttribute('d')"), true);
@@ -734,6 +744,15 @@ try {
     assert.ok(Array.isArray(d.slots) && d.data.profiles > 1 && d.rateHz >= 250);
     const names = (await a.inv('boot')).profiles.map((p) => p.name);
     for (const s of [...names, a.dir, process.env.USERNAME]) assert.ok(!s || !raw.includes(JSON.stringify(s).slice(1, -1)), 'donnée personnelle dans le diagnostic');
+    // Copié : même contenu, aux mesures près. Une vraie touche, le presse-papiers n'obéit qu'à un geste.
+    await a.click('Diagnostic');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Diagnostic'");
+    await a.ev("[...document.querySelectorAll('header button')].find(b=>b.innerText.trim()==='Copier').focus()");
+    await a.key('Enter', 'Enter');
+    await a.until('copié', "return document.querySelector('.toasts').innerText.includes('Diagnostic copié')");
+    const clip = JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-Clipboard -Raw'], { encoding: 'utf8' }));
+    assert.deepEqual(Object.keys(clip), Object.keys(d));
+    assert.equal(clip.version, d.version);
   });
   await test('calibration guidée jusqu’à la correction', async () => {
     await a.click('Calibration');

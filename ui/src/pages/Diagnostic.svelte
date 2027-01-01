@@ -66,6 +66,12 @@
       measuring = true;
     }
   }
+  const copy = async (): Promise<void> => {
+    const text = await app.run(() => api.diagnosticText());
+    if (text === undefined) return;
+    if (await navigator.clipboard.writeText(text).then(() => true, () => false)) app.toast('ok', 'Diagnostic copié. Collez-le dans votre message.');
+    else app.toast('error', 'Copie refusée par Windows. Utilisez Exporter.');
+  };
   const svc = { absent: 'Absent', stopped: 'Installé, arrêté', running: 'Actif', unknown: 'État inconnu : Windows refuse la consultation' };
   const rows = (s: EngineStats): [string, Summary | null, string, string][] => [
     ['Intervalle entre deux lectures', s.loopUs, 'µs', 'Régularité de la boucle VECTOR. Dépend du minuteur Windows, pas de la manette.'],
@@ -85,9 +91,10 @@
 <div class="page">
   <header><div class="grow"><h1>Diagnostic</h1><p>État du système et mesures, avec leurs limites. Aucune de ces valeurs n’est une latence physique : il faudrait filmer ou instrumenter la manette.</p>
       <p class="small">Un problème ? <Ext to="troubleshooting">Dépannage</Ext> · <Ext to="report">Le signaler</Ext> · <Ext to="exports">Ouvrir le dossier des exports</Ext></p>
-      <p class="small">Exporter crée un fichier sur ce PC : versions, pilotes, modèles de manettes et mesures. Ni nom, ni profil, ni numéro de série. Rien n’est envoyé.</p></div>
+      <p class="small">Exporter crée un fichier sur ce PC, Copier donne le même texte à coller dans un message : versions, pilotes, modèles de manettes et mesures. Ni nom, ni profil, ni numéro de série. Rien n’est envoyé.</p></div>
     <button class="btn" onclick={() => app.refreshSystem()}><Icon name="reset" />Actualiser</button>
-    <button class="btn" onclick={() => app.run(async () => app.toast('ok', `Enregistré : ${await api.exportDiagnostic()}`))}>Exporter</button></header>
+    <button class="btn" onclick={() => app.run(async () => app.toast('ok', `Enregistré : ${await api.exportDiagnostic()}`))}>Exporter</button>
+    <button class="btn" onclick={() => void copy()}><Icon name="copy" />Copier</button></header>
 
   <section class="section" style="border-top:0;padding-top:0">
     <h2>Sortie et doubles entrées</h2>

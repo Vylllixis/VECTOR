@@ -56,6 +56,13 @@ try {
   await a.shot(join(out, 'partager.png'));
   await a.click('Fermer');
   await a.until('fermé', "return !document.querySelector('dialog')");
+  await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Comparer').click()");
+  await a.until('comparaison', "return !!document.querySelector('dialog .grab')&&document.querySelectorAll('dialog figure path.a').length>=2");
+  await a.ev('document.activeElement?.blur()');
+  await sleep(500);
+  await a.shot(join(out, 'comparer.png'));
+  await a.click('Fermer');
+  await a.until('fermé', "return !document.querySelector('dialog')");
   await page('Boutons');
   await a.shot(join(out, 'boutons.png'));
   const theme = async (id) => {

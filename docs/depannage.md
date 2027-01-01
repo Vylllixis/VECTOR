@@ -35,7 +35,9 @@
 
 ## Envoyer un diagnostic
 
-Page **Diagnostic**, bouton **Exporter**, **avant** de redémarrer VECTOR : la raison d'une coupure ne survit pas à un redémarrage.
+Page **Diagnostic**, **avant** de redémarrer VECTOR : la raison d'une coupure ne survit pas à un redémarrage. **Copier** met le texte dans le
+presse-papiers, à coller dans un message. **Exporter** en fait un fichier, à joindre.
+
 Le fichier `diagnostic.json` est créé dans `%LOCALAPPDATA%\VECTOR\exports`. Il contient les versions de Windows, de WebView2 et de
 VECTOR, l'état des pilotes, les modèles de manettes, la dernière activation de la sortie, sa dernière coupure, la dernière erreur
 interne et des mesures. Aucun nom d'utilisateur, de profil ou de programme, aucun numéro de série. Rien n'est envoyé : c'est vous qui le joignez.

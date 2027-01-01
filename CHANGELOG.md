@@ -4,6 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Modifié
+- Utilisation au clavier seul : forme libre réglable point par point, contenu qui défile dès l'arrivée sur une page, `Échap`
+  pour fermer le dernier message ou le panneau de réglages en fenêtre étroite.
+
+### Corrigé
+- `Alt+F4` puis `Entrée` quittait sans enregistrer : le choix sans perte est maintenant proposé en premier.
+- Une flèche sur la liste des profils activait chaque profil traversé : elle ouvre la liste.
+- Deux paramètres changés coup sur coup : l'un des deux pouvait être perdu.
+- `Ctrl+Z` annule aussi un réglage depuis son champ, et les flèches partent de la valeur tapée.
+- `F5` ne recharge plus l'interface, ce qui effaçait l'annulation et les mesures. Une flèche n'efface plus les résultats d'une
+  calibration.
+
 ## [0.6.0] - 2027-01-01
 
 VECTOR plus léger et plus régulier derrière un jeu, et plus clair quand une manette se débranche. Vérifié en simulation

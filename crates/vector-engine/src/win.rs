@@ -72,8 +72,9 @@ impl Drop for Ticker {
     }
 }
 
-/// Priorité légèrement relevée pour le seul fil appelant, sans l'économie d'énergie que Windows 11 applique aux
-/// programmes cachés ou réduits : VECTOR l'est justement pendant un jeu. Refusé par un Windows ancien : sans effet.
+/// Priorité relevée pour le seul fil appelant, qui dort presque tout le temps (docs/mesures.md), et refus de
+/// l'économie d'énergie que Windows 11 applique aux programmes cachés ou réduits : VECTOR l'est justement pendant
+/// un jeu. Sans effet sur un Windows ancien.
 pub fn raise_thread_priority() {
     let fast = THREAD_POWER_THROTTLING_STATE {
         Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
@@ -87,7 +88,7 @@ pub fn raise_thread_priority() {
     };
     // SAFETY: pseudo-handles du fil et du processus courants ; structures locales de la taille annoncée.
     unsafe {
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
         SetThreadInformation(
             GetCurrentThread(),
             ThreadPowerThrottling,

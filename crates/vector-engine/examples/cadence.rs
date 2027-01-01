@@ -66,11 +66,11 @@ fn main() {
             .collect();
         // Dès le deuxième groupe, le réglage du minuteur posé par « VECTOR » vaut pour tout le processus.
         measure("priorité normale", seconds, || {});
-        measure("VECTOR", seconds, raise_thread_priority);
-        measure("la plus haute", seconds, || {
+        measure("priorité relevée", seconds, || {
             raise_thread_priority();
-            priority(THREAD_PRIORITY_HIGHEST);
+            priority(THREAD_PRIORITY_ABOVE_NORMAL);
         });
+        measure("VECTOR", seconds, raise_thread_priority);
         stop.store(true, Ordering::Relaxed);
         for b in busy {
             let _ = b.join();

@@ -39,3 +39,30 @@ test('lignes de niveau au bon rayon', () => {
 test('tampon incohérent refusé', () => {
   expect(() => new ResponseMap(new ArrayBuffer(10))).toThrow();
 });
+test('contours : droits, fermés, à moins d’un demi-pas de la vraie limite', () => {
+  // Secteurs de 8° autour des axes, comme l'aimant d'angle.
+  const lock = (x: number, y: number): [number, number] => {
+    const [r, a] = [Math.hypot(x, y), Math.atan2(y, x)];
+    const k = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
+    const b = Math.abs(a - k) <= (8 * Math.PI) / 180 ? k : a;
+    return [(r * Math.cos(b)) / 1.5, (r * Math.sin(b)) / 1.5];
+  };
+  const n = 321;
+  const rings = map(lock, n).regions('locked');
+  expect(rings.length).toBe(4);
+  // Bord haut du secteur de droite : chaque point reste sur la droite à 8°.
+  const edge = rings.flat().filter(([x, y]) => x > 0.15 && x < 0.95 && y > 0 && y < 0.3);
+  expect(edge.length).toBeGreaterThan(100);
+  const off = edge.map(([x, y]) => Math.abs(y - x * Math.tan((8 * Math.PI) / 180)) * ((n - 1) / 2));
+  expect(Math.max(...off)).toBeLessThan(1);
+  // Et sans marche d'escalier : la pente varie peu d'un point à l'autre.
+  const turns = edge.slice(2).map(([x, y], i) => Math.abs((y - (edge[i + 1]?.[1] ?? 0)) / (x - (edge[i + 1]?.[0] ?? 1))));
+  expect(turns.filter((s) => s > 0.3).length).toBeLessThan(edge.length * 0.05);
+});
+test('contours : une croix touche les quatre bords, un disque reste rond', () => {
+  const cross = map((x, y) => [ax(x), ax(y)]).regions('locked').flat();
+  for (const s of [-1, 1]) for (const i of [0, 1]) expect(cross.some((q) => (q[i] ?? 0) * s >= 1)).toBe(true);
+  const disc = map((x, y) => (Math.hypot(x, y) < 0.2 ? [0, 0] : [x, y])).regions('dead');
+  expect(disc.length).toBe(1);
+  for (const [x, y] of disc[0] ?? []) expect(Math.abs(Math.hypot(x, y) - 0.2)).toBeLessThan(0.02);
+});

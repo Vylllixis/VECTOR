@@ -1,4 +1,5 @@
 //! Vue compacte : une petite fenêtre, gardée devant les autres, avec le seul graphique du stick.
+use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::{LogicalSize, PhysicalPosition, PhysicalSize, WebviewWindow};
 
@@ -7,8 +8,8 @@ pub const MIN: (f64, f64) = (760.0, 440.0);
 const MINI: (f64, f64) = (300.0, 360.0);
 const MARGIN: i32 = 16;
 
-/// Fenêtre complète à retrouver, en pixels de l'écran où elle était.
-#[derive(Clone, Copy)]
+/// Fenêtre à retrouver, en pixels de l'écran où elle était.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 struct Full {
     size: (f64, f64),
     at: (f64, f64),
@@ -16,7 +17,7 @@ struct Full {
     max: bool,
 }
 /// Partie utile d'un écran, hors barre des tâches.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Area {
     at: (f64, f64),
     size: (f64, f64),
@@ -33,10 +34,8 @@ impl From<&tauri::Monitor> for Area {
     }
 }
 
-/// Position et taille au retour. Si l'écran d'origine a disparu, la fenêtre se centre sur celui-ci : hors écran,
-/// elle serait perdue. La taille suit l'échelle de l'écran d'arrivée.
-fn target(f: &Full, all: &[Area], here: Area) -> ((f64, f64), (f64, f64)) {
-    // Largeur visible de la barre de titre : assez pour la saisir.
+/// Écran où la barre de titre peut encore être saisie, celui qui en montre le plus.
+fn visible(f: &Full, all: &[Area]) -> Option<Area> {
     let seen = |a: &Area| {
         let w = (f.at.0 + f.size.0).min(a.at.0 + a.size.0) - f.at.0.max(a.at.0);
         let y = f.at.1 - a.at.1;
@@ -48,7 +47,21 @@ fn target(f: &Full, all: &[Area], here: Area) -> ((f64, f64), (f64, f64)) {
         }
     };
     let best = all.iter().max_by(|a, b| seen(a).total_cmp(&seen(b)));
-    if let Some(a) = best.filter(|a| seen(a) > 0.0) {
+    best.filter(|a| seen(a) > 0.0).copied()
+}
+
+/// Place gardée de la petite fenêtre, si elle est plausible et encore visible. Le fichier a pu être modifié à la main.
+fn remembered(text: &str, all: &[Area]) -> Option<Full> {
+    let f: Full = serde_json::from_str(text).ok()?;
+    let sane = |v: f64| (100.0..=10_000.0).contains(&v);
+    let ok = sane(f.size.0) && sane(f.size.1) && (0.5..=8.0).contains(&f.scale) && !f.max;
+    (ok && visible(&f, all).is_some()).then_some(f)
+}
+
+/// Position et taille au retour. Si l'écran d'origine a disparu, la fenêtre se centre sur celui-ci : hors écran,
+/// elle serait perdue. La taille suit l'échelle de l'écran d'arrivée.
+fn target(f: &Full, all: &[Area], here: Area) -> ((f64, f64), (f64, f64)) {
+    if let Some(a) = visible(f, all) {
         let k = a.scale / f.scale;
         return (f.at, (f.size.0 * k, f.size.1 * k));
     }
@@ -66,9 +79,11 @@ fn target(f: &Full, all: &[Area], here: Area) -> ((f64, f64), (f64, f64)) {
 }
 static FULL: Mutex<Option<Full>> = Mutex::new(None);
 
-pub fn set(w: &WebviewWindow, on: bool) -> Result<(), String> {
-    let done = if on { shrink(w) } else { grow(w) };
-    done.map_err(|e| {
+/// `place` : dernière place de la petite fenêtre. Au retour, renvoie celle qu'elle vient de quitter.
+pub fn set(w: &WebviewWindow, on: bool, place: Option<&str>) -> Result<Option<String>, String> {
+    let left = if on { None } else { leaving(w) };
+    let done = if on { shrink(w, place) } else { grow(w) };
+    done.map(|()| left).map_err(|e| {
         // Jamais une petite fenêtre avec toute l'interface, ou l'inverse.
         let _ = grow(w);
         format!("Windows a refusé de changer la fenêtre. Détail : {e}")
@@ -79,7 +94,27 @@ fn full() -> std::sync::MutexGuard<'static, Option<Full>> {
     FULL.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn shrink(w: &WebviewWindow) -> tauri::Result<()> {
+fn spot(w: &WebviewWindow, max: bool) -> tauri::Result<Full> {
+    let (size, at) = (w.inner_size()?, w.outer_position()?);
+    Ok(Full {
+        size: (size.width.into(), size.height.into()),
+        at: (at.x.into(), at.y.into()),
+        scale: w.scale_factor()?,
+        max,
+    })
+}
+fn screens(w: &WebviewWindow) -> tauri::Result<Vec<Area>> {
+    Ok(w.available_monitors()?.iter().map(Area::from).collect())
+}
+/// Réduite ou agrandie, la petite fenêtre n'a pas de place à retenir.
+fn leaving(w: &WebviewWindow) -> Option<String> {
+    if full().is_none() || w.is_minimized().ok()? || w.is_maximized().ok()? {
+        return None;
+    }
+    serde_json::to_string(&spot(w, false).ok()?).ok()
+}
+
+fn shrink(w: &WebviewWindow, place: Option<&str>) -> tauri::Result<()> {
     if full().is_some() {
         return Ok(());
     }
@@ -87,16 +122,15 @@ fn shrink(w: &WebviewWindow) -> tauri::Result<()> {
     if max {
         w.unmaximize()?;
     }
-    let (size, at) = (w.inner_size()?, w.outer_position()?);
-    *full() = Some(Full {
-        size: (size.width.into(), size.height.into()),
-        at: (at.x.into(), at.y.into()),
-        scale: w.scale_factor()?,
-        max,
-    });
+    *full() = Some(spot(w, max)?);
     w.set_min_size(Some(LogicalSize::new(220.0, 260.0)))?;
-    w.set_size(LogicalSize::new(MINI.0, MINI.1))?;
     w.set_always_on_top(true)?;
+    let all = screens(w)?;
+    if let Some(f) = place.and_then(|t| remembered(t, &all)) {
+        let (at, size) = target(&f, &all, all[0]);
+        return put(w, at, size);
+    }
+    w.set_size(LogicalSize::new(MINI.0, MINI.1))?;
     if let Some(m) = w.current_monitor()? {
         // En haut à droite de l'écran de VECTOR, hors de la barre des tâches.
         let area = m.work_area();
@@ -107,6 +141,11 @@ fn shrink(w: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
+fn put(w: &WebviewWindow, at: (f64, f64), size: (f64, f64)) -> tauri::Result<()> {
+    w.set_position(PhysicalPosition::new(at.0 as i32, at.1 as i32))?;
+    w.set_size(PhysicalSize::new(size.0 as u32, size.1 as u32))
+}
+
 fn grow(w: &WebviewWindow) -> tauri::Result<()> {
     w.set_always_on_top(false)?;
     let Some(f) = full().take() else {
@@ -115,12 +154,11 @@ fn grow(w: &WebviewWindow) -> tauri::Result<()> {
     if w.is_maximized()? {
         w.unmaximize()?;
     }
-    let all: Vec<Area> = w.available_monitors()?.iter().map(Area::from).collect();
+    let all = screens(w)?;
     let here = w.current_monitor()?.as_ref().map(Area::from);
     if let Some(here) = here.or(all.first().copied()) {
         let (at, size) = target(&f, &all, here);
-        w.set_position(PhysicalPosition::new(at.0 as i32, at.1 as i32))?;
-        w.set_size(PhysicalSize::new(size.0 as u32, size.1 as u32))?;
+        put(w, at, size)?;
     }
     w.set_min_size(Some(LogicalSize::new(MIN.0, MIN.1)))?;
     if f.max {
@@ -174,5 +212,22 @@ mod tests {
         let f = full((2000.0, 50.0), (2800.0, 1600.0), 1.0);
         let (at, size) = target(&f, &[ONE], ONE);
         assert_eq!((at, size), ((0.0, 0.0), (1920.0, 1000.0)));
+    }
+
+    #[test]
+    fn la_petite_fenetre_ne_revient_que_la_ou_on_la_voit() {
+        let f = full((2000.0, 50.0), (450.0, 540.0), 1.5);
+        let text = serde_json::to_string(&f).unwrap();
+        assert_eq!(remembered(&text, &[ONE, TWO]), Some(f));
+        assert_eq!(remembered(&text, &[ONE]), None, "écran débranché");
+        for bad in [
+            "",
+            "{",
+            "{}",
+            &text.replace("450", "4"),
+            &text.replace("1.5", "0"),
+        ] {
+            assert_eq!(remembered(bad, &[ONE, TWO]), None, "{bad}");
+        }
     }
 }

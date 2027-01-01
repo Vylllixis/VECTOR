@@ -751,7 +751,11 @@ try {
     assert.deepEqual(a.requests.filter((u) => !/^(https?:\/\/(tauri|ipc)\.localhost|ipc:|data:|blob:)/.test(u)), []);
   });
   await a.inv('save_settings', { settings: { ...(await a.inv('boot')).settings, logging: true } });
-  await test('fermeture normale', async () => assert.equal(await a.close(), true));
+  await test('fermeture normale', async () => {
+    assert.equal(await a.close(), true);
+    // Le moteur, donc la sortie, s'arrête avant l'affichage, qui peut être lent à se fermer.
+    assert.match(readFileSync(join(a.dir, 'vector.log'), 'utf8'), /fermeture demandée\n\d+ fenêtre fermée, moteur arrêté\n\d+ arrêt\n$/);
+  });
   await test('relance : profil et réglages conservés, fichier corrompu mis de côté', async () => {
     writeFileSync(join(a.dir, 'profils', 'casse.json'), '{');
     writeFileSync(join(a.dir, 'sortie-active'), '1');

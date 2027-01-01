@@ -586,6 +586,9 @@ unsafe impl Send for SingleInstance {}
 // SAFETY: aucune méthode ne touche au handle par référence partagée.
 unsafe impl Sync for SingleInstance {}
 
+/// Temps laissé à un VECTOR sans fenêtre pour finir de se fermer, ou de s'ouvrir.
+const CLOSING: Duration = Duration::from_secs(10);
+
 impl SingleInstance {
     /// `trial` : verrou distinct pour les essais automatiques.
     pub fn acquire(title: &str, trial: bool) -> Option<Self> {
@@ -594,28 +597,42 @@ impl SingleInstance {
         } else {
             "Local\\VECTOR-Advanced-Controller-Studio"
         });
+        let start = Instant::now();
         // SAFETY: chaînes terminées par zéro ; handle fermé ici si une instance existe, sinon par `Drop`.
         unsafe {
-            let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
-            let e = GetLastError();
-            // Refusé : un VECTOR lancé en administrateur tient déjà ce nom.
-            let refused = h.is_null() && e == ERROR_ACCESS_DENIED;
-            if refused || (!h.is_null() && e == ERROR_ALREADY_EXISTS) {
-                if !h.is_null() {
-                    CloseHandle(h);
+            loop {
+                let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+                let e = GetLastError();
+                // Refusé : un VECTOR lancé en administrateur tient déjà ce nom.
+                let refused = h.is_null() && e == ERROR_ACCESS_DENIED;
+                if refused || (!h.is_null() && e == ERROR_ALREADY_EXISTS) {
+                    if !h.is_null() {
+                        CloseHandle(h);
+                    }
+                    let w = FindWindowW(wide(WINDOW_CLASS).as_ptr(), wide(title).as_ptr());
+                    if !w.is_null() {
+                        // Sans attendre : l'autre VECTOR peut être occupé.
+                        ShowWindowAsync(w, SW_RESTORE);
+                        SetForegroundWindow(w);
+                    }
+                    // Windows interdit d'agir sur la fenêtre d'un programme administrateur : sans ce message, rien ne se passerait.
+                    if refused && !trial {
+                        error_box(title, "VECTOR est déjà ouvert en administrateur. Utilisez sa fenêtre, ou fermez-le d’abord.");
+                    }
+                    // Verrou sans fenêtre : l'autre VECTOR se ferme, ou s'ouvre à peine. Le double-clic ne doit pas rester sans effet.
+                    if w.is_null() && !refused {
+                        if start.elapsed() < CLOSING {
+                            std::thread::sleep(Duration::from_millis(100));
+                            continue;
+                        }
+                        if !trial {
+                            error_box(title, "VECTOR est encore en train de se fermer. Réessayez dans un instant.\n\nSi ce message revient, redémarrez Windows.");
+                        }
+                    }
+                    return None;
                 }
-                let w = FindWindowW(wide(WINDOW_CLASS).as_ptr(), wide(title).as_ptr());
-                if !w.is_null() {
-                    ShowWindow(w, SW_RESTORE);
-                    SetForegroundWindow(w);
-                }
-                // Windows interdit d'agir sur la fenêtre d'un programme administrateur : sans ce message, rien ne se passerait.
-                if refused && !trial {
-                    error_box(title, "VECTOR est déjà ouvert en administrateur. Utilisez sa fenêtre, ou fermez-le d’abord.");
-                }
-                return None;
+                return Some(Self(h));
             }
-            Some(Self(h))
         }
     }
 }
@@ -641,6 +658,21 @@ mod tests {
         // Windows peut refuser cette liste : le programme se rabat alors sur l'autre.
         assert!(own_executables().is_none_or(|own| own.contains(&me)));
         session_on_screen(); // la réponse dépend de la machine, l'appel doit seulement aboutir
+    }
+
+    /// Relancé pendant que l'ancien finit de se fermer : il attend, puis démarre.
+    #[test]
+    fn relance_pendant_la_fermeture() {
+        let old = SingleInstance::acquire("fenêtre absente", true).unwrap();
+        let t = std::thread::spawn(|| {
+            let start = Instant::now();
+            let new = SingleInstance::acquire("fenêtre absente", true);
+            (new.is_some(), start.elapsed())
+        });
+        std::thread::sleep(Duration::from_millis(400));
+        drop(old);
+        let (started, waited) = t.join().unwrap();
+        assert!(started && waited > Duration::from_millis(200));
     }
 
     #[test]

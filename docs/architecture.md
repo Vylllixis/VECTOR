@@ -62,6 +62,7 @@ tout dans des tampons bornés ; seul l'affichage est allégé.
 | Activation trop lente | Refusée si la connexion au pilote dépasse 2 s. Après 10 s en tout, l'échec est annoncé et la sortie ne démarre plus |
 | Veille | Sortie coupée : Windows peut réattribuer les emplacements |
 | Session quittée | Changement d'utilisateur ou bureau à distance fermé : sortie coupée en deux secondes environ. Pas après un simple verrouillage |
+| Fermeture de la fenêtre | Sortie coupée avant de détruire l'affichage, qui peut être lent. Une relance attend la fin de l'ancien VECTOR, dix secondes au plus |
 | Plantage | Windows ferme la connexion, le pilote retire la manette ; VECTOR redémarre en lecture seule |
 | Simulation envoyée à un jeu | Impossible : la sortie exige une vraie manette |
 

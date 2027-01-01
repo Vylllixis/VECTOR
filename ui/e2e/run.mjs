@@ -559,10 +559,20 @@ try {
     await sleep(300);
     assert.notEqual(await pic(), p, 'la manette ne bouge pas');
     for (const v of ['Face', 'Tranche', 'Dos']) { await a.click(v); await shot(`3d-${v.toLowerCase()}`); }
+    const loads = () => a.requests.filter((u) => u.includes('manette') && u.includes('.glb')).length;
+    assert.equal(loads(), 1);
     await a.click('Stick Lab');
     await a.click('Manette 3D');
     await a.until('3D du Stick Lab', "return !!document.querySelector('canvas.ready')", 15000);
     await shot('3d-lab');
+    // Le modèle est gardé d'une page à l'autre, et se dessine toujours.
+    await a.click('Accueil');
+    await a.until('retour', "return !!document.querySelector('.pad canvas.ready')");
+    await sleep(300);
+    const back = await pic();
+    await sleep(300);
+    assert.ok(back.length > 60000 && (await pic()) !== back, 'manette figée ou vide au retour');
+    assert.equal(loads(), 1, 'modèle rechargé');
     assert.equal((await a.inv('boot')).settings.pad3d, true);
   });
   await test('aucune erreur JavaScript ni requête externe', () => {

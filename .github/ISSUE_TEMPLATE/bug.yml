@@ -2,23 +2,47 @@ name: Un problème
 description: VECTOR ne fait pas ce qu'il devrait
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: Ce signalement peut être lu par d'autres. Vérifiez qu'aucune capture ne montre votre nom ou autre chose de personnel.
+  - type: dropdown
+    attributes:
+      label: Type de problème
+      options:
+        - La manette n'est pas lue
+        - La sortie vers les jeux ne démarre pas ou s'arrête
+        - Le jeu réagit deux fois
+        - Un profil ou un réglage
+        - VECTOR ne s'ouvre pas ou se ferme
+        - L'installation
+        - Autre chose
+    validations:
+      required: true
   - type: textarea
     attributes:
       label: Que s'est-il passé ?
-      description: Ce que vous faisiez, ce que vous attendiez, ce qui est arrivé. Le message exact aide beaucoup.
+      description: Ce que vous faisiez, ce que vous attendiez, ce qui est arrivé. Le message exact aide beaucoup. Est-ce que cela se reproduit ?
     validations:
       required: true
   - type: input
     attributes:
       label: Version de VECTOR
-      description: En bas de la page Paramètres
+      description: En bas de la page Paramètres, ou dans « Applications installées » si VECTOR ne s'ouvre pas
     validations:
       required: true
   - type: input
     attributes:
       label: Manette et connexion
       placeholder: Wolverine V4 Pro, USB
+  - type: checkboxes
+    attributes:
+      label: Autres logiciels ouverts
+      options:
+        - label: Steam
+        - label: Razer Synapse
+        - label: HidHide
+        - label: DS4Windows, reWASD ou un outil semblable
   - type: textarea
     attributes:
       label: Diagnostic
-      description: Page Diagnostic, bouton Exporter, puis glissez ici le fichier de %LOCALAPPDATA%\VECTOR\exports. Il ne contient ni votre nom ni de numéro de série.
+      description: Page Diagnostic, bouton Exporter, puis glissez ici diagnostic.json, du dossier %LOCALAPPDATA%\VECTOR\exports. Ne joignez pas les fichiers .vector.json de ce dossier, qui sont vos profils.

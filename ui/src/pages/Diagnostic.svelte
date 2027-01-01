@@ -66,7 +66,7 @@
       measuring = true;
     }
   }
-  const svc = { absent: 'Absent', stopped: 'Installé, arrêté', running: 'Actif' };
+  const svc = { absent: 'Absent', stopped: 'Installé, arrêté', running: 'Actif', unknown: 'État inconnu : Windows refuse la consultation' };
   const rows = (s: EngineStats): [string, Summary | null, string, string][] => [
     ['Intervalle entre deux lectures', s.loopUs, 'µs', 'Régularité de la boucle VECTOR. Dépend du minuteur Windows, pas de la manette.'],
     ['Intervalle entre changements de paquet', s.packetUs, 'µs', app.mode === 'simulation' ? 'Aucun paquet en simulation : seule une vraie manette en envoie.' : 'Le compteur XInput n’avance que si l’état change : bougez le stick en continu. Jamais plus court que l’intervalle entre deux lectures.'],
@@ -84,7 +84,8 @@
 
 <div class="page">
   <header><div class="grow"><h1>Diagnostic</h1><p>État du système et mesures, avec leurs limites. Aucune de ces valeurs n’est une latence physique : il faudrait filmer ou instrumenter la manette.</p>
-      <p class="small">Un problème ? <Ext to="troubleshooting">Dépannage</Ext> · <Ext to="report">Le signaler</Ext> · <Ext to="exports">Ouvrir le dossier des exports</Ext></p></div>
+      <p class="small">Un problème ? <Ext to="troubleshooting">Dépannage</Ext> · <Ext to="report">Le signaler</Ext> · <Ext to="exports">Ouvrir le dossier des exports</Ext></p>
+      <p class="small">Exporter crée un fichier sur ce PC : versions, pilotes, modèles de manettes et mesures. Ni nom, ni profil, ni numéro de série. Rien n’est envoyé.</p></div>
     <button class="btn" onclick={() => app.refreshSystem()}><Icon name="reset" />Actualiser</button>
     <button class="btn" onclick={() => app.run(async () => app.toast('ok', `Enregistré : ${await api.exportDiagnostic()}`))}>Exporter</button></header>
 

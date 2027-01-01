@@ -1,6 +1,7 @@
 //! Tout ce qui touche au système : lecture, sortie, boucle de traitement, fichiers.
 //! Les mathématiques restent dans `vector-core` et ignorent ces interfaces.
 #![deny(clippy::undocumented_unsafe_blocks)]
+pub mod arret;
 pub mod engine;
 pub mod io;
 pub mod reprise;

@@ -4,11 +4,13 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use vector_core::stats::{Ring, Summary};
+use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::RemoteDesktop::*;
 use windows_sys::Win32::System::Services::*;
+use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VK_F12,
@@ -105,12 +107,29 @@ pub fn raise_thread_priority() {
     }
 }
 
+/// Version de Windows, par exemple « 10.0.26200 ».
+pub fn windows_version() -> String {
+    // SAFETY: la structure est à zéro, sa taille est renseignée et elle vit pendant tout l'appel.
+    let v = unsafe {
+        let mut v: OSVERSIONINFOW = std::mem::zeroed();
+        v.dwOSVersionInfoSize = size_of::<OSVERSIONINFOW>() as u32;
+        RtlGetVersion(&mut v);
+        v
+    };
+    format!(
+        "{}.{}.{}",
+        v.dwMajorVersion, v.dwMinorVersion, v.dwBuildNumber
+    )
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ServiceState {
     Absent,
     Stopped,
     Running,
+    /// Windows a refusé la consultation : ni présent, ni absent avec certitude.
+    Unknown,
 }
 
 /// État d'un service ou pilote, en lecture seule.
@@ -120,13 +139,19 @@ pub fn service_state(name: &str) -> ServiceState {
     unsafe {
         let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
         if scm.is_null() {
-            return ServiceState::Absent;
+            return ServiceState::Unknown;
         }
         let svc = OpenServiceW(scm, name.as_ptr(), SERVICE_QUERY_STATUS);
-        let mut out = ServiceState::Absent;
+        let mut out = if svc.is_null() && GetLastError() != ERROR_SERVICE_DOES_NOT_EXIST {
+            ServiceState::Unknown
+        } else {
+            ServiceState::Absent
+        };
         if !svc.is_null() {
             let mut st: SERVICE_STATUS = std::mem::zeroed();
-            out = if QueryServiceStatus(svc, &mut st) != 0 && st.dwCurrentState == SERVICE_RUNNING {
+            out = if QueryServiceStatus(svc, &mut st) == 0 {
+                ServiceState::Unknown
+            } else if st.dwCurrentState == SERVICE_RUNNING {
                 ServiceState::Running
             } else {
                 ServiceState::Stopped

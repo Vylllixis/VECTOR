@@ -47,7 +47,7 @@ impl OutputError {
             Self::VersionMismatch => {
                 "La version installée de ViGEmBus n’est pas compatible : installez la 1.22.0."
             }
-            Self::Failed => "La manette virtuelle n’a pas pu être créée ou mise à jour.",
+            Self::Failed => "La manette virtuelle n’a pas pu être créée ou mise à jour. Si cela se répète, redémarrez Windows, puis exportez un diagnostic.",
         }
     }
 }

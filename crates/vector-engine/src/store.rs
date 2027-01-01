@@ -261,11 +261,46 @@ fn read_tries(path: &Path, left: &mut u32) -> std::io::Result<String> {
     }
 }
 
+/// Emplacement tel qu'affiché : sans le nom d'utilisateur, car ces messages finissent dans des captures.
+fn shown(name: &str) -> String {
+    format!("%LOCALAPPDATA%\\VECTOR\\{name}")
+}
+
+/// État des données, en nombres seulement : ni nom de profil, ni chemin.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Health {
+    pub profiles: usize,
+    /// Profils présents sur le disque, mais pas chargés à ce lancement.
+    pub unread: usize,
+    /// Fichiers mis de côté parce qu'ils étaient illisibles ou remplacés.
+    pub set_aside: usize,
+}
+
 impl Store {
+    pub fn health(&self) -> Health {
+        let apart = |d: PathBuf| {
+            fs::read_dir(d).map_or(0, |r| {
+                r.flatten()
+                    .filter(|f| {
+                        let n = f.file_name();
+                        let n = n.to_string_lossy();
+                        n.contains(".ecarte-") || n.contains(".illisible-")
+                    })
+                    .count()
+            })
+        };
+        Health {
+            profiles: self.profiles.len(),
+            unread: self.unread.len(),
+            set_aside: apart(self.root.clone()) + apart(self.root.join("profils")),
+        }
+    }
+
     pub fn open(root: &Path) -> Result<Self, String> {
         for d in ["profils", "historique", "exports"] {
             fs::create_dir_all(root.join(d))
-                .map_err(|e| format!("Le dossier de données est inaccessible. Vérifiez que « {} » est un dossier où vous pouvez écrire. Détail : {e}", root.join(d).display()))?;
+                .map_err(|e| format!("Le dossier de données est inaccessible. Vérifiez que « {} » est un dossier où vous pouvez écrire. Détail : {e}", shown(d)))?;
         }
         let mut s = Self {
             root: root.into(),
@@ -299,7 +334,7 @@ impl Store {
             Err(e) => {
                 return Err(format!(
                     "Vos réglages sont bloqués par un autre programme ou inaccessibles ({e}). Ils n’ont pas été modifiés. Fichier : {}",
-                    path.display()
+                    shown("parametres.json")
                 ))
             }
         }

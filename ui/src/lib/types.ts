@@ -43,7 +43,7 @@ export interface PadTrace { left: StickTrace; right: StickTrace; output: Pad }
 /** Instant, entrée X et Y, sortie X et Y. `null` : manette perdue, le tracé s'interrompt. */
 export type TrailPoint = [number, ...([number, number, number, number] | [null, null, null, null])];
 export interface Frame {
-  seq: number; t: number; mode: Mode; connected: boolean; slot: number | null; virtualSlot: number | null; aside: number | null;
+  seq: number; t: number; mode: Mode; connected: boolean; slot: number | null; virtualSlot: number | null; aside: number | null; halted: boolean;
   raw: Pad; trace: PadTrace; observed: Pad | null; trail: TrailPoint[]; skipped: number; recorded: number; recording: boolean; noticeId: number;
 }
 export interface Notice { id: number; level: 'info' | 'ok' | 'warn' | 'error'; text: string; stopped: boolean }
@@ -52,7 +52,7 @@ export interface EngineStats { elapsedS: number; reads: number; newPackets: numb
 export interface ReportStats { active: boolean; messages: number; reports: number; elapsedS: number; intervalUs: Summary | null }
 export type Pt = [number, number];
 export interface StickPreview { contours: { inner: Pt[]; limit: Pt[]; target: Pt[] }; curve: Pt[]; corner: Vec2; errors: string[]; warnings: string[] }
-export type ServiceState = 'absent' | 'stopped' | 'running';
+export type ServiceState = 'absent' | 'stopped' | 'running' | 'unknown';
 export interface SystemInfo { slots: { slot: number; wireless: boolean; vibration: boolean }[]; devices: { vid: number; pid: number; name: string; xinput: boolean }[]; vigem: ServiceState; hidhide: ServiceState; hotkey: boolean }
 export type Signal = 'rotation' | 'diagonals' | 'ramp' | 'release' | 'noise' | 'drift' | 'extremes' | 'tour';
 export type CalibStep = 'rest' | 'rotation' | 'cardinals' | 'diagonals' | 'release';

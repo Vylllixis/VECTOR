@@ -174,3 +174,93 @@ fn directions_mesurees_et_nommees_une_a_une() {
         }
     }
 }
+
+/// Relâchement : `n` lectures, dont `held` poussées à `push`, puis la position donnée.
+fn released(
+    c: Vec2,
+    (n, held, push): (u32, u32, f64),
+    end: impl Fn(u32) -> Vec2,
+) -> Result<Report, String> {
+    with(
+        c,
+        Step::Release,
+        (0..n).map(|i| {
+            if i < held {
+                polar(c, push, 0.0)
+            } else {
+                end(i)
+            }
+        }),
+    )
+}
+
+#[test]
+fn relachement_seuils() {
+    // Stick décentré : tout se compte depuis son point d'arrêt.
+    let c = Vec2::new(0.1, -0.08);
+    let still = |r: f64| move |_| polar(c, r, 30.0);
+    assert!(released(c, (99, 30, 0.9), still(0.0))
+        .unwrap_err()
+        .contains("trop courte"));
+    assert!(released(c, (100, 30, 0.9), still(0.0)).is_ok());
+    // La poussée exigée est la moitié de la butée, ici 0,45.
+    assert!(released(c, (400, 100, 0.44), still(0.0))
+        .unwrap_err()
+        .contains("pas été poussé"));
+    assert!(released(c, (400, 100, 0.46), still(0.0)).is_ok());
+    let r = released(c, (400, 100, 0.9), still(0.03)).unwrap();
+    assert!((r.release_error - 0.03).abs() < 1e-9);
+    // 3 % et 25 % de marge, arrondis au millième supérieur.
+    assert_eq!(r.proposal.deadzone.inner_x, 0.038);
+    assert!(released(c, (400, 100, 0.9), still(0.149)).is_ok());
+    assert!(released(c, (400, 100, 0.9), still(0.151))
+        .unwrap_err()
+        .contains("pas revenu"));
+    let moving = |a: f64| move |i: u32| polar(c, a, f64::from(i) * 90.0);
+    assert!(released(c, (400, 100, 0.9), moving(0.045)).is_ok());
+    assert!(released(c, (400, 100, 0.9), moving(0.055))
+        .unwrap_err()
+        .contains("bougeait encore"));
+}
+
+#[test]
+fn notes_exactes() {
+    let c = Vec2::new(0.1, -0.08);
+    let has = |r: &Report, w: &str| r.notes.iter().any(|n| n.contains(w));
+    let calm = with(c, Step::Rest, vec![c; 500]).unwrap();
+    assert!(has(&calm, "Centre corrigé de -0,100 en X et +0,080 en Y."));
+    assert!(has(&calm, "aucune zone morte") && !has(&calm, "secteurs sur"));
+    assert!(!has(&calm, "agités") && !has(&calm, "pics"));
+    let o = Vec2::ZERO;
+    assert!(!has(
+        &with(o, Step::Rest, vec![o; 500]).unwrap(),
+        "Centre corrigé"
+    ));
+    // Agité 3 % du temps, ou tremblant régulièrement : la même zone morte, pas la même phrase.
+    let rest = |quiet: u32| {
+        let v = (0..1000u32).map(move |i| {
+            polar(
+                o,
+                if i % 100 < quiet { 0.0 } else { 0.05 },
+                f64::from(i) * 90.0,
+            )
+        });
+        with(o, Step::Rest, v).unwrap()
+    };
+    assert!(has(&rest(97), "instants agités") && !has(&rest(0), "instants agités"));
+    // Butée à 0,9 partout : 10 % et 0,5 % de marge.
+    let turn = |r: f64, to: f64| {
+        with(
+            o,
+            Step::Rotation,
+            (0..3600u32)
+                .map(move |i| f64::from(i) * 0.1 + 0.05)
+                .filter(move |d| *d < to)
+                .map(move |d| polar(o, r, d)),
+        )
+        .unwrap()
+    };
+    assert!((turn(0.9, 360.0).proposal.deadzone.outer_x - 0.1055).abs() < 0.0006);
+    assert_eq!(turn(0.996, 360.0).proposal.deadzone.outer_x, 0.0);
+    assert!(has(&turn(0.9, 340.0), "2 secteurs sur 36"));
+}

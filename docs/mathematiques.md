@@ -73,7 +73,7 @@ Exponentielle (e^(6kx)−1)/(e^(6k)−1) ; logarithmique, son inverse ; quadrati
 en S x+k(x²(3−2x)−x) ; progressive x^(1+2k) ; agressive x^(1/(1+2k)). k = 0 donne la droite.
 
 Points : cubique d'Hermite avec pentes de Fritsch–Carlson, sans dépassement ni inversion entre points croissants.
-Bézier : abscisses des poignées dans [0, 1], donc x(t) croissant, résolu par 40 dichotomies. Une courbe qui redescend
+Bézier : abscisses des poignées dans [0, 1], donc x(t) croissant, résolu par 40 dichotomies. Avec des ordonnées dans [0, 1], elle ne redescend jamais. Une courbe par points qui redescend
 reste possible, avec un avertissement.
 
 ## Stabilité

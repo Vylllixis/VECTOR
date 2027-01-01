@@ -646,6 +646,18 @@ try {
     await a.key('s', 'KeyS', CTRL);
     await a.until('tout est enregistré', "return !document.querySelector('.dirty')");
     assert.equal((await saved()).output.kind, 'diamond');
+    // Un refus corrigé au clavier, puis Ctrl+S sans Entrée : enregistré du premier coup.
+    await type('Extérieure, valeur exacte', '50');
+    await type('Intérieure, valeur exacte', '50');
+    await a.until('refus', "return !!document.querySelector('.top .note.error')");
+    await a.ev("const e=document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]');e.focus();e.select()");
+    await a.cmd('Input.insertText', { text: '7,5' });
+    await a.key('s', 'KeyS', CTRL);
+    await a.until('enregistré du premier coup', "return !document.querySelector('.dirty')&&!document.querySelector('.top .note.error')");
+    assert.equal((await saved()).deadzone.outerX, 0.5);
+    await type('Extérieure, valeur exacte', '0');
+    await a.key('s', 'KeyS', CTRL);
+    await a.until('remis', "return !document.querySelector('.dirty')");
   });
   await test('erreur visible dans un dialogue ouvert', async () => {
     await a.click('Profils');

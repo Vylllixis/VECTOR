@@ -1,9 +1,10 @@
 name: Release
 
-# Un tag vX.Y.Z publie. Un lancement manuel fait les mêmes étapes, sans publier.
+# Un tag vX.Y.Z publie. Une branche release/x.y.z répète les mêmes étapes, sans publier.
 on:
   push:
     tags: ['v*']
+    branches: ['release/**']
   workflow_dispatch:
 
 permissions:

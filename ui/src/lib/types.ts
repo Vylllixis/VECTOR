@@ -52,6 +52,8 @@ export interface EngineStats { elapsedS: number; reads: number; newPackets: numb
 export interface ReportStats { active: boolean; messages: number; reports: number; elapsedS: number; intervalUs: Summary | null }
 export type Pt = [number, number];
 export interface StickPreview { contours: { inner: Pt[]; limit: Pt[]; target: Pt[] }; curve: Pt[]; corner: Vec2; errors: string[]; warnings: string[] }
+/** Message bref au-dessus de la page. */
+export interface Toast { id: number; level: Notice['level']; text: string }
 export type ServiceState = 'absent' | 'stopped' | 'running' | 'unknown';
 export interface SystemInfo { slots: { slot: number; wireless: boolean; vibration: boolean }[]; devices: { vid: number; pid: number; name: string; xinput: boolean }[]; vigem: ServiceState; hidhide: ServiceState; hotkey: boolean }
 export type Signal = 'rotation' | 'diagonals' | 'ramp' | 'release' | 'noise' | 'drift' | 'extremes' | 'tour';

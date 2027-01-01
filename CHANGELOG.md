@@ -18,27 +18,28 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ### Corrigé
 - Comparaison de profils : les boutons changés et les points de courbe sont écrits en clair, au lieu de « 14 valeurs ».
 
+## [0.7.0] - 2027-01-01
+
+Moins de surprises : rien ne se perd par une touche de trop, un double clic ou un fichier modifié ailleurs. Vérifié en
+simulation et sur machine virtuelle, pas encore avec une vraie manette.
+
 ### Modifié
 - Utilisation au clavier seul : forme libre réglable point par point, contenu qui défile dès l'arrivée sur une page, `Échap`
   pour fermer le dernier message ou le panneau de réglages en fenêtre étroite.
+- Un profil copié à la main dans le dossier des profils rejoint la liste, et un export ne remplace plus le précédent.
 
 ### Corrigé
-- `Alt+F4` puis `Entrée` quittait sans enregistrer : le choix sans perte est maintenant proposé en premier.
-- Une flèche sur la liste des profils activait chaque profil traversé : elle ouvre la liste.
-- Deux paramètres changés coup sur coup : l'un des deux pouvait être perdu.
-- Profil activé au lancement d'un jeu : l'écran pouvait garder l'ancien, et un réglage touché au même instant être perdu.
-- Un double clic ne crée plus deux profils et ne supprime plus deux règles ; une valeur tapée sans être validée est signalée à
-  la fermeture.
-- Écoute du profil B juste après un réglage : le moteur pouvait rester sur le profil A. Son contour suit aussi le bon stick.
-- Un VECTOR lancé en administrateur est reconnu : un second ne s'ouvre plus à côté (non essayé).
+- `Alt+F4` puis `Entrée` quittait sans enregistrer : le choix sans perte est proposé en premier. Une valeur tapée sans être
+  validée est aussi signalée.
+- Une flèche sur la liste des profils les activait un par un : elle ouvre la liste. `F5` ne recharge plus l'interface.
+- Profil activé au lancement d'un jeu, ou écoute du profil B : dans de rares cas, l'écran et le moteur ne suivaient pas le
+  même profil.
+- Deux paramètres changés coup sur coup : l'un pouvait être perdu. Un double clic pouvait créer deux profils ou supprimer deux
+  règles.
 - Profil ou paramètres modifiés par un autre programme pendant que VECTOR est ouvert : cette version est mise de côté au lieu
   d'être écrasée.
-- Profil abîmé : sa version précédente est reprise de l'historique. Profil actif bloqué au démarrage : il reste votre choix.
-- Une valeur invalide dans les paramètres ne remet plus tous les autres à zéro.
-- Un profil copié à la main dans le dossier des profils rejoint la liste, et un export ne remplace plus le précédent.
-- `Ctrl+Z` annule aussi un réglage depuis son champ, et les flèches partent de la valeur tapée.
-- `F5` ne recharge plus l'interface, ce qui effaçait l'annulation et les mesures. Une flèche n'efface plus les résultats d'une
-  calibration.
+- Profil abîmé : sa dernière version saine est reprise de l'historique. Une valeur invalide dans les paramètres ne remet plus
+  les autres à zéro.
 
 ## [0.6.0] - 2027-01-01
 
@@ -137,7 +138,9 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.5.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.7.0...develop
+[0.7.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.7.0
+[0.6.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.3.0

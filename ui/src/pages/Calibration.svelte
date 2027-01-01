@@ -161,7 +161,7 @@
         <h2 tabindex="-1">Résultats, {SIDE_LABEL[app.side].toLowerCase()}</h2>
         {#if source === 'simulation'}{@render fake('Données simulées : ces résultats et cette correction ne décrivent pas votre manette.')}{/if}
         <ul class="says">{#each calibWords(r) as t (t)}<li>{t}</li>{/each}
-          {#if source !== 'simulation'}<li><b>{gameWords(r)}</b> Un quart de marge est compris. Si le stick bouge encore tout seul en jeu, montez un peu.</li>{/if}</ul>
+          {#if source !== 'simulation'}<li><b>{gameWords(r)}</b></li>{/if}</ul>
         <table><tbody>
           <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>
           <tr><td>Bruit au repos, P99</td><td class="mono">{pct(r.rest.p99, 2)}</td></tr>

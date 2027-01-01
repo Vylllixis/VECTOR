@@ -13,10 +13,12 @@ use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use vector_core::Profile;
 use vector_engine::arret;
 use vector_engine::maj::{self, Release, Source};
+use vector_engine::masquage::{Hiding, Masked};
 use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
 use vector_engine::win::{
-    error_box, running_executables, session_on_screen, MessageThread, SingleInstance, WINDOW_CLASS,
+    error_box, running_executables, session_on_screen, MessageThread, SingleInstance, ThisPc,
+    WINDOW_CLASS,
 };
 use vector_engine::{engine::Mode, vigem::Vigem, xinput::XInput, Engine};
 
@@ -43,6 +45,7 @@ pub struct Update {
 }
 
 pub struct App {
+    pub hiding: Arc<Hiding>,
     pub engine: Engine,
     pub store: Mutex<Store>,
     pub messages: MessageThread,
@@ -150,6 +153,8 @@ fn background(handle: &tauri::AppHandle, last: &mut Option<(String, String)>, se
     loop {
         std::thread::park_timeout(Duration::from_secs(2));
         app.flush_draft();
+        // HidHide était occupé à l'arrêt de la sortie : la manette est rendue dès que possible.
+        app.hiding.repair();
         if app.engine.mode() == Mode::Output && !session_on_screen() {
             app.engine.session_away();
         }
@@ -238,9 +243,19 @@ fn main() {
         store.warnings.push("VECTOR a rencontré une erreur interne lors de sa dernière utilisation. Si cela se répète, page Diagnostic : Exporter, puis Le signaler.".into());
     }
     arret::watch(&dir, env!("CARGO_PKG_VERSION"));
+    let hiding = Arc::new(Hiding::new(
+        dir.join("masquage.json"),
+        store.settings.hide_pad,
+        Box::new(ThisPc { trial }),
+    ));
+    hiding.repair();
+    let output = Masked {
+        inner: Vigem::default(),
+        hiding: hiding.clone(),
+    };
     let engine = Engine::start(
         Box::new(XInput),
-        Box::new(Vigem::default()),
+        Box::new(output),
         store.active(),
         store.settings.rate_hz,
     );
@@ -265,6 +280,7 @@ fn main() {
         }
     });
     let app = Arc::new(App {
+        hiding,
         engine,
         copy: Mutex::new(Box::new(store.draft_writer())),
         store: Mutex::new(store),

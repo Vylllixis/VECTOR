@@ -38,6 +38,8 @@ pub struct Settings {
     pub rules: Vec<Rule>,
     /// Vue 3D de la manette : coûteuse, donc activée seulement à la demande.
     pub pad_3d: bool,
+    /// Cacher la vraie manette aux jeux pendant la sortie, si HidHide est installé.
+    pub hide_pad: bool,
     /// Demander à GitHub, au démarrage, s'il existe une version plus récente.
     pub updates: bool,
 }
@@ -63,6 +65,7 @@ impl Default for Settings {
             auto_profiles: false,
             rules: Vec::new(),
             pad_3d: false,
+            hide_pad: true,
             updates: true,
         }
     }
@@ -358,7 +361,7 @@ impl Store {
             }
         }
         if s.session_flag().exists() {
-            s.warnings.push("VECTOR s’est fermé alors que la sortie était active. Windows retire normalement la manette virtuelle, et l’application redémarre en lecture seule. Si votre manette reste invisible avec HidHide : Diagnostic, « Prérequis et activation de la sortie », « Guide de la sortie », partie Restaurer.".into());
+            s.warnings.push("VECTOR s’est fermé alors que la sortie était active. Windows retire normalement la manette virtuelle, et l’application redémarre en lecture seule. Si elle avait caché votre manette, elle la rend maintenant. Si votre manette reste invisible : Diagnostic, « Prérequis et activation de la sortie », « Guide de la sortie », partie Restaurer.".into());
             let _ = fs::remove_file(s.session_flag());
         }
         Ok(s)

@@ -5,6 +5,7 @@ pub mod arret;
 pub mod engine;
 pub mod io;
 pub mod maj;
+pub mod masquage;
 pub mod reprise;
 pub mod store;
 pub mod vigem;

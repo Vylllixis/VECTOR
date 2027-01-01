@@ -92,9 +92,16 @@ try {
   });
   /** Compare chaque échantillon à ce que son entrée impose : un axe de sortie exactement nul, ou non. */
   const locked = async (expected) => {
-    await sleep(2300);
-    const all = (await a.inv('frame', { side: 'left', since: 0, max: 2000 })).trail;
-    const t = all.filter((p) => p[0] > all.at(-1)[0] - 1.9); // secondes : rien d'antérieur au réglage
+    await sleep(400);
+    const from = (await a.inv('frame', { side: 'left', since: 0, max: 1 })).t; // rien d'antérieur au réglage
+    const end = Date.now() + 20000;
+    let t, n;
+    // Sur une machine lente, le moteur lit moins souvent : attendre assez d'échantillons des deux sortes.
+    do {
+      await sleep(500);
+      t = (await a.inv('frame', { side: 'left', since: 0, max: 2000 })).trail.filter((p) => p[0] > from);
+      n = t.filter((p) => expected(p[1], p[2])).length;
+    } while ((n <= 50 || n >= t.length - 50) && Date.now() < end);
     const wrong = t.filter((p) => expected(p[1], p[2]) !== (p[3] === 0 || p[4] === 0));
     const hits = t.filter((p) => expected(p[1], p[2])).length;
     assert.ok(hits > 50 && hits < t.length - 50, `échantillons calés : ${hits} sur ${t.length}`);

@@ -516,6 +516,14 @@ try {
     assert.match(await text('.page'), /Stick gauche : \d/);
     await a.click('Gauche');
   });
+  await test('message de secours : caché au démarrage, puis visible si rien ne s’affiche', async () => {
+    await a.ev("const p=document.createElement('p');p.id='attente';document.body.prepend(p)");
+    const seen = () => a.ev("return getComputedStyle(document.getElementById('attente')).visibility");
+    assert.equal(await seen(), 'hidden');
+    await sleep(8500);
+    assert.equal(await seen(), 'visible');
+    await a.ev("document.getElementById('attente').remove()");
+  });
   await test('diagnostic exporté : complet, sans rien de personnel', async () => {
     assert.equal(await a.ev("return document.getElementById('attente')"), null);
     await a.inv('export_diagnostic');
@@ -523,7 +531,7 @@ try {
     const d = JSON.parse(raw);
     assert.match(d.windows, /^\d+\.\d+\.\d+$/);
     assert.match(d.webview, /^\d+\./);
-    assert.deepEqual([d.mode, d.halted, d.pad.connected, d.lastCut, d.lastCrash], ['simulation', false, true, null, null]);
+    assert.deepEqual([d.mode, d.halted, d.pad.connected, d.lastCut, d.lastCrash, d.crashThisRun], ['simulation', false, false, null, null, false]);
     assert.ok(Array.isArray(d.slots) && d.data.profiles > 1 && d.rateHz >= 250);
     const names = (await a.inv('boot')).profiles.map((p) => p.name);
     for (const s of [...names, a.dir, process.env.USERNAME]) assert.ok(!s || !raw.includes(JSON.stringify(s).slice(1, -1)), 'donnée personnelle dans le diagnostic');

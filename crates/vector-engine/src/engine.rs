@@ -255,7 +255,7 @@ fn lock(m: &Mutex<Live>) -> MutexGuard<'_, Live> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-const GONE: &str = "Le moteur ne répond pas. Redémarrez VECTOR.";
+const GONE: &str = "Le moteur ne répond pas. Exportez un diagnostic, puis redémarrez VECTOR.";
 
 impl Engine {
     pub fn start(
@@ -335,7 +335,7 @@ impl Engine {
             hook: None,
         };
         let join = std::thread::Builder::new()
-            .name("vector-moteur".into())
+            .name(crate::arret::ENGINE_THREAD.into())
             .spawn(move || {
                 // Une panique ne doit laisser ni manette virtuelle, ni interface croyant la sortie active.
                 if catch_unwind(AssertUnwindSafe(|| w.run())).is_err() {
@@ -735,14 +735,22 @@ impl Worker {
     }
 
     fn crashed(&mut self) {
-        self.release_output();
+        let was = self.mode == Mode::Output;
+        // L'erreur vient peut-être du pilote : un second échec ne doit ni cacher l'arrêt, ni empêcher le
+        // retrait de la manette. Le second passage n'envoie plus rien et la retire seulement.
+        for _ in 0..2 {
+            if catch_unwind(AssertUnwindSafe(|| self.release_output())).is_ok() {
+                break;
+            }
+        }
         self.current = None;
         self.enter(Mode::Analysis);
         lock(&self.live).halted = true;
-        self.say_stopped(
-            "error",
-            "Le moteur s’est arrêté sur une erreur interne. La sortie est coupée : exportez un diagnostic, puis redémarrez VECTOR.",
-        );
+        if was {
+            self.say_stopped("error", "Le moteur s’est arrêté sur une erreur interne. La sortie est coupée : exportez un diagnostic, puis redémarrez VECTOR.");
+        } else {
+            self.say("error", "Le moteur s’est arrêté sur une erreur interne. Exportez un diagnostic, puis redémarrez VECTOR.");
+        }
     }
 
     fn emergency(&mut self) {

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread::Thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use vector_core::Profile;
 use vector_engine::arret;
@@ -168,6 +168,8 @@ fn background(handle: &tauri::AppHandle, last: &mut Option<(String, String)>, se
         if hit == *last {
             continue;
         }
+        // Noté avant d'agir : même après une erreur interne, la règle n'est pas rejouée.
+        last.clone_from(&hit);
         if let Some((exe, id)) = &hit {
             let done = commands::activate_if_clean(&app, id);
             if let Ok(false) = done {
@@ -187,7 +189,6 @@ fn background(handle: &tauri::AppHandle, last: &mut Option<(String, String)>, se
                 ),
             }
         }
-        *last = hit;
     }
 }
 
@@ -313,14 +314,30 @@ fn main() {
                     // Ce fil protège le brouillon et coupe la sortie d'une session quittée : une erreur
                     // interne ne doit pas l'arrêter en silence. L'état gardé évite de rejouer une règle.
                     let (mut last, mut seen) = (None, 0);
-                    for _ in 0..5 {
+                    let app = h.state::<Arc<App>>();
+                    let mut failed = 0;
+                    while failed < 5 {
+                        let start = Instant::now();
                         let run = || background(&h, &mut last, &mut seen);
                         let _ = catch_unwind(AssertUnwindSafe(run));
+                        // Des erreurs isolées, espacées de plusieurs heures, ne s'additionnent pas.
+                        let long = start.elapsed() > Duration::from_secs(600);
+                        failed = if long { 1 } else { failed + 1 };
+                        {
+                            // Une copie de secours interrompue est à refaire.
+                            let mut d = app.draft();
+                            d.pending |= d.profile.is_some();
+                        }
                         std::thread::sleep(Duration::from_secs(2));
                     }
-                    let app = h.state::<Arc<App>>();
-                    app.engine.session_away();
                     app.engine.notify("error", "La protection de vos réglages non enregistrés et les profils automatiques se sont arrêtés sur une erreur interne. Enregistrez votre profil, puis redémarrez VECTOR.");
+                    // Le plus important continue : aucune sortie dans une session que personne ne voit.
+                    loop {
+                        std::thread::sleep(Duration::from_secs(2));
+                        if app.engine.mode() == Mode::Output && !session_on_screen() {
+                            app.engine.session_away();
+                        }
+                    }
                 });
             if let Err(e) = thread {
                 no_window(&owner, trial, &e);

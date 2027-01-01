@@ -149,7 +149,9 @@ pub fn service_state(name: &str) -> ServiceState {
         };
         if !svc.is_null() {
             let mut st: SERVICE_STATUS = std::mem::zeroed();
-            out = if QueryServiceStatus(svc, &mut st) != 0 && st.dwCurrentState == SERVICE_RUNNING {
+            out = if QueryServiceStatus(svc, &mut st) == 0 {
+                ServiceState::Unknown
+            } else if st.dwCurrentState == SERVICE_RUNNING {
                 ServiceState::Running
             } else {
                 ServiceState::Stopped

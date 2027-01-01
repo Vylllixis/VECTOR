@@ -11,8 +11,10 @@
 | La sortie s'est arrêtée seule | Normal après une veille, un changement d'utilisateur ou un bureau à distance fermé. **Sortie coupée : pourquoi ?**, en haut à droite, donne la raison. Réactivez-la si besoin. |
 | Steam change la manette | Désactivez Steam Input pour ce jeu. VECTOR n'a pas besoin de Steam. |
 | La cadence de paquets semble faible | Windows ne compte que les changements : tournez le stick en continu. |
-| « Pilote ViGEmBus absent », « arrêté » ou « Accès refusé » | Absent : [installez-le](sortie.md). Sinon, redémarrez Windows, puis réinstallez-le si rien ne change. |
-| « Activation trop longue » ou manette virtuelle « pas créée » | Réessayez une fois. Si cela se répète, redémarrez Windows, puis exportez un diagnostic. |
+| « Pilote ViGEmBus absent » | [Installez-le vous-même](sortie.md) : VECTOR ne le fait jamais. |
+| « Pilote ViGEmBus installé mais arrêté » ou « Accès au pilote ViGEmBus refusé par Windows » | Redémarrez Windows, puis réinstallez le pilote si rien ne change. |
+| « La version installée de ViGEmBus n'est pas compatible » | Installez la [1.22.0](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0). |
+| « Activation trop longue » ou « La manette virtuelle n'a pas pu être créée ou mise à jour » | Réessayez une fois. Si cela se répète, redémarrez Windows, puis exportez un diagnostic. |
 | « Raccourci d'urgence indisponible » | Un autre logiciel utilise `Ctrl+Alt+F12`. Le bouton **Arrêter** fonctionne toujours. |
 | « Le moteur ne répond pas » ou « Moteur arrêté » | Exportez un diagnostic, puis redémarrez VECTOR. |
 | Un profil a disparu | Il est sans doute conservé à côté. Voir [les profils](profils.md). |
@@ -25,7 +27,8 @@
 2. « Microsoft Edge WebView2 Runtime » manque dans « Applications installées » : relancez l'installateur de VECTOR en étant connecté à Internet.
 3. La fenêtre reste vide : redémarrez Windows, puis relancez VECTOR.
 4. Rien n'y fait : [signalez-le](https://github.com/Vylllixis/VECTOR/issues/new/choose). La version de VECTOR se lit dans « Applications installées ».
-   Si `%LOCALAPPDATA%\VECTOR` contient `dernier-arret.json`, joignez-le : il ne note que la version, l'heure et l'endroit de l'erreur dans le code.
+   Si `%LOCALAPPDATA%\VECTOR` contient `dernier-arret.json` ou `arret-precedent.json`, joignez-les : ils ne notent que la version,
+   l'heure, la partie de VECTOR touchée et l'endroit de l'erreur dans le code.
 
 ## Envoyer un diagnostic
 

@@ -13,7 +13,7 @@ use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConf
 use vector_engine::arret::{self, Crash};
 use vector_engine::engine::{Activation, Cut, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
-use vector_engine::store::{Health, Revision, Settings, Store};
+use vector_engine::store::{now_ms, Health, Revision, Settings, Store};
 use vector_engine::win::{
     game_devices, open_in_windows, service_state, windows_version, GameDevice, ReportStats,
     ServiceState,
@@ -355,6 +355,9 @@ fn export_diagnostic(app: A) -> R<String> {
         activation: Option<Activation>,
         last_cut: Option<Cut>,
         last_crash: Option<Crash>,
+        /// Faux : elle date d'un lancement précédent, parfois ancien.
+        crash_this_run: bool,
+        exported_at_ms: u64,
         rate_hz: u32,
         auto_profiles: bool,
         data: Health,
@@ -387,7 +390,8 @@ fn export_diagnostic(app: A) -> R<String> {
         halted: f.halted,
         slots,
         pad: Pad {
-            connected: f.connected,
+            // La manette simulée n'est pas une manette branchée.
+            connected: f.connected && f.mode != Mode::Simulation,
             slot: one(f.slot),
             virtual_slot: one(f.virtual_slot),
             aside: one(f.aside),
@@ -401,7 +405,9 @@ fn export_diagnostic(app: A) -> R<String> {
             a
         }),
         last_cut: app.engine.last_cut(),
-        last_crash,
+        crash_this_run: last_crash.as_ref().is_some_and(|c| c.1),
+        last_crash: last_crash.map(|c| c.0),
+        exported_at_ms: now_ms(),
         rate_hz,
         auto_profiles,
         data,

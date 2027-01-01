@@ -4,6 +4,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Sortie vers les jeux : la vraie manette vibre quand le jeu le demande. Une case permet de couper les vibrations.
+
 ## [0.16.0] - 2027-01-01
 
 La vue compacte montre aussi les gâchettes, et reste là où vous la mettez.

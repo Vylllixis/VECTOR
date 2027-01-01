@@ -34,7 +34,7 @@ export interface Profile {
 export interface Rule { exe: string; profile: string }
 export interface Settings {
   version: number; activeProfile: string; compareProfile: string | null; rateHz: number; theme: string; accent: string;
-  motion: 'system' | 'full' | 'reduced'; sidebarCollapsed: boolean; logging: boolean; autoProfiles: boolean; rules: Rule[]; pad3d: boolean; updates: boolean; hidePad: boolean;
+  motion: 'system' | 'full' | 'reduced'; sidebarCollapsed: boolean; logging: boolean; autoProfiles: boolean; rules: Rule[]; pad3d: boolean; updates: boolean; hidePad: boolean; rumble: boolean;
   /** Dernière version dont les nouveautés ont été vues. */
   seenVersion: string;
 }

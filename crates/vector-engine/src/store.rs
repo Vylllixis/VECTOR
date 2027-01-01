@@ -46,6 +46,8 @@ pub struct Settings {
     pub pad_3d: bool,
     /// Cacher la vraie manette aux jeux pendant la sortie, si HidHide est installé.
     pub hide_pad: bool,
+    /// Renvoyer à la vraie manette les vibrations du jeu pendant la sortie.
+    pub rumble: bool,
     /// Demander à GitHub, au démarrage, s'il existe une version plus récente.
     pub updates: bool,
     /// Dernière version dont les nouveautés ont été vues. Vide dans un fichier écrit avant la 0.10 : VECTOR vient d'être mis à jour.
@@ -76,6 +78,7 @@ impl Default for Settings {
             rules: Vec::new(),
             pad_3d: false,
             hide_pad: true,
+            rumble: true,
             updates: true,
             seen_version: env!("CARGO_PKG_VERSION").into(),
         }

@@ -338,6 +338,7 @@ fn save_settings(app: A, window: tauri::WebviewWindow, mut settings: Settings) -
     // D'abord l'écriture : un refus ne doit pas laisser le moteur à une fréquence que rien n'affiche.
     let rate = settings.rate_hz;
     let hide = settings.hide_pad;
+    let rumble = settings.rumble;
     let look = settings.theme.clone();
     let before = {
         let mut s = app.store();
@@ -351,6 +352,7 @@ fn save_settings(app: A, window: tauri::WebviewWindow, mut settings: Settings) -
         crate::theme::apply(&window, &look);
     }
     app.hiding.wanted.store(hide, Ordering::Relaxed);
+    app.engine.set_rumble(rumble)?;
     app.engine.set_rate(rate)
 }
 

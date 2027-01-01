@@ -463,6 +463,23 @@ fn modification_exterieure_jamais_ecrasee() {
 }
 
 #[test]
+fn vibrations_du_jeu_actives_dans_un_ancien_fichier_et_choix_garde() {
+    let d = Dir::new("vibrations");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut set = s.settings.clone();
+    (set.rumble, set.rate_hz) = (false, 500);
+    s.save_settings(set).unwrap();
+    let path = d.0.join("parametres.json");
+    assert!(!Store::open(&d.0).unwrap().settings.rumble);
+    // Fichier écrit avant la 0.17 : le réglage n'y est pas, les autres restent.
+    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    v.as_object_mut().unwrap().remove("rumble").unwrap();
+    fs::write(&path, v.to_string()).unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert!(s.settings.rumble && s.settings.rate_hz == 500 && s.warnings.is_empty());
+}
+
+#[test]
 fn nouveautes_proposees_apres_une_mise_a_jour_seulement() {
     let d = Dir::new("vues");
     let seen = |text: Option<&str>| {

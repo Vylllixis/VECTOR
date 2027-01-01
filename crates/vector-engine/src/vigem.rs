@@ -1,12 +1,19 @@
 //! Sortie par ViGEmBus. Le pilote n'est jamais installé ni démarré par VECTOR.
 //! Si le processus s'arrête, Windows ferme la connexion et le pilote retire la manette.
 use crate::io::{Output, OutputError};
+use std::pin::Pin;
 use vector_core::state::{axis_to_i16, trigger_to_u8, PadState};
-use vigem_client::{Client, Error, TargetId, XButtons, XGamepad, Xbox360Wired};
+use vigem_client::{
+    Client, Error, TargetId, XButtons, XGamepad, XRequestNotification, Xbox360Wired,
+};
 
 #[derive(Default)]
 pub struct Vigem {
     target: Option<Xbox360Wired<Client>>,
+    /// Demande en attente chez le pilote. Absente, le jeu fonctionne sans vibrations.
+    rumble: Option<Pin<Box<XRequestNotification>>>,
+    /// Erreurs de suite sur les vibrations.
+    rumble_errors: u8,
     last_error: Option<Error>,
 }
 
@@ -35,10 +42,21 @@ fn map(e: Error) -> OutputError {
     }
 }
 
+/// Manette retirée, accès refusé ou erreurs répétées : les vibrations sont abandonnées, pas la sortie.
+fn gives_up(e: &Error, in_a_row: u8) -> bool {
+    const ACCESS_DENIED: u32 = 5;
+    matches!(e, Error::OperationAborted | Error::WinError(ACCESS_DENIED)) || in_a_row >= 20
+}
+
 impl Output for Vigem {
     fn connect(&mut self) -> Result<(), OutputError> {
         self.last_error = None;
-        let t = Self::plug().map_err(|e| self.keep(e))?;
+        let mut t = Self::plug().map_err(|e| self.keep(e))?;
+        self.rumble_errors = 0;
+        self.rumble = t.request_notification().ok().map(Box::pin);
+        if let Some(r) = &mut self.rumble {
+            r.as_mut().request();
+        }
         self.target = Some(t);
         Ok(())
     }
@@ -66,7 +84,33 @@ impl Output for Vigem {
         t.update(&g).map_err(|e| self.keep(e))
     }
 
+    fn rumble(&mut self) -> Option<(f64, f64)> {
+        match self.rumble.as_mut()?.as_mut().poll(false) {
+            Ok(None) => None,
+            Ok(Some(n)) => {
+                self.rumble_errors = 0;
+                // Redemandée aussitôt : le pilote ne répond qu'une fois par demande.
+                self.rumble.as_mut()?.as_mut().request();
+                let q = |v: u8| f64::from(v) / 255.0;
+                Some((q(n.large_motor), q(n.small_motor)))
+            }
+            Err(e) => {
+                self.rumble_errors += 1;
+                if gives_up(&e, self.rumble_errors) {
+                    self.rumble = None;
+                } else {
+                    self.rumble.as_mut()?.as_mut().request();
+                }
+                // L'ordre perdu était peut-être un arrêt : ne jamais laisser la manette vibrer.
+                Some((0.0, 0.0))
+            }
+        }
+    }
+
     fn disconnect(&mut self) {
+        // Libérée après le retrait de la manette, qui annule la demande. Elle tient aussi une connexion au
+        // pilote : oubliée ici, elle garderait la manette virtuelle en vie.
+        let _rumble = self.rumble.take();
         if let Some(mut t) = self.target.take() {
             // Neutre d'abord : aucun bouton ne reste enfoncé côté jeu.
             let _ = t.update(&XGamepad::default());
@@ -78,5 +122,18 @@ impl Output for Vigem {
 impl Drop for Vigem {
     fn drop(&mut self) {
         self.disconnect();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vibrations_reprises_apres_une_erreur_isolee() {
+        assert!(!gives_up(&Error::WinError(122), 1));
+        assert!(gives_up(&Error::WinError(122), 20));
+        assert!(gives_up(&Error::WinError(5), 1));
+        assert!(gives_up(&Error::OperationAborted, 1));
     }
 }

@@ -281,7 +281,7 @@ try {
     await reads('Zone morte haute', '0,0');
     // Gâchette raccourcie par une butée, jouée à la place du moteur : 2 % au repos, 45 % à fond.
     await a.ev("const real=window.fetch,t0=performance.now();window.realFetch=real;window.fetch=async(u,...r)=>{const got=await real.call(window,u,...r);if(!String(u).endsWith('/frame')||!got.ok)return got;const f=await got.json();f.raw.lt=performance.now()-t0<4000?0.02:0.45;return new Response(JSON.stringify(f),{status:got.status,headers:got.headers})}");
-    await a.until('gâchette simulée', "return document.querySelector('.bars .mono').innerText.startsWith('2')");
+    await a.until('gâchette simulée', "return /^2\\s*%/.test(document.querySelector('.bars .mono').innerText)");
     await a.click('Régler sur ma gâchette');
     await shot('gachette-mesure');
     await a.until('mesurée', "return /course réelle, de 2\\s%\\sà 45\\s%/.test(document.querySelector('.toasts').innerText)", 12000);
@@ -901,6 +901,18 @@ try {
     await a.until('dialogue', "return document.querySelector('dialog')?.innerText.includes('Quittez la simulation')");
     assert.equal(await a.ev("return document.querySelector('dialog .btn.primary').disabled"), true);
     await shot('sortie');
+    // La case des vibrations est enregistrée, et garde son état à la réouverture.
+    const box = "[...document.querySelectorAll('dialog label')].find(l=>l.innerText.includes('vibrer')).querySelector('input')";
+    for (const want of [false, true]) {
+      assert.equal(await a.ev(`return ${box}.checked`), !want);
+      await a.ev(`${box}.click()`);
+      await sleep(300);
+      await closeDialog();
+      await a.click('Sortie inactive');
+      await a.until('dialogue rouvert', "return !!document.querySelector('dialog')");
+      assert.equal(await a.ev(`return ${box}.checked`), want);
+      assert.equal((await a.inv('boot')).settings.rumble, want);
+    }
     await closeDialog();
   });
   await test('liens : pilote officiel proposé, cible inconnue refusée', async () => {

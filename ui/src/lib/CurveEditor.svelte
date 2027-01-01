@@ -85,14 +85,14 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<svg bind:this={svg} viewBox="-40 -14 {S + 56} {S + 48}" role="group" aria-label="Éditeur de courbe"
+<svg bind:this={svg} viewBox="-40 -14 {S + 56} {S + 54}" role="group" aria-label="Éditeur de courbe"
   ondblclick={(e) => { if (curve.kind === 'points') { const p = at(e); add(p.x, p.y); } }}>
   {#each [0, 0.25, 0.5, 0.75, 1] as g (g)}
     <path class="grid" d="M{g * S} 0V{S}M0 {g * S}H{S}" />
-    <text x={g * S} y={S + 16} text-anchor="middle">{num(g, 2)}</text>
+    <text x={g * S} y={S + 23} text-anchor="middle">{num(g, 2)}</text>
     {#if g}<text x="-7" y={(1 - g) * S + 4} text-anchor="end">{num(g, 2)}</text>{/if}
   {/each}
-  <text class="lab" x={S / 2} y={S + 32} text-anchor="middle">{xLabel}</text>
+  <text class="lab" x={S / 2} y={S + 38} text-anchor="middle">{xLabel}</text>
   <path class="ref" d="M0 {S}L{S} 0" />
   {#if compare}<path class="cmp" d={path(compare)} />{/if}
   <path class="curve" d={path(samples)} />

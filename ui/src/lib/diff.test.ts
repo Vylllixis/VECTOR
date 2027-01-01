@@ -17,6 +17,11 @@ test('les différences se lisent en français, sans identifiant interne', () => 
   expect(diff(a, a)).toEqual([]);
 });
 
+test('une limite nomme sa direction, pas un stick', () => {
+  const d = diff(profile({ limits: { left: 1, right: 1 } }), profile({ limits: { left: 0.9, right: 0.8 } }));
+  expect(d.map((x) => x.path)).toEqual(['Stick gauche, limites, gauche', 'Stick gauche, limites, droite']);
+});
+
 test('boutons et listes : ce qui change est visible', () => {
   const a = profile({ curve: { points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }, output: { radii: Array(16).fill(1) } });
   const b = { ...profile({ curve: { points: [{ x: 0, y: 0 }, { x: 0.5, y: 0.301 }, { x: 1, y: 1 }] }, output: { radii: [0.8, ...Array(15).fill(1)] } }), buttons: [1, null] };

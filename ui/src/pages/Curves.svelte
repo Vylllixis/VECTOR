@@ -4,13 +4,14 @@
   import CurveEditor from '../lib/CurveEditor.svelte';
   import Field from '../lib/Field.svelte';
   import Icon from '../lib/Icon.svelte';
-  import { num } from '../lib/format';
+  import { num, pct } from '../lib/format';
   import { CURVES } from '../lib/labels';
   import Segmented from '../lib/Segmented.svelte';
   import CurveTools from '../lib/CurveTools.svelte';
 
   let c = $derived(app.draft[app.side].curve);
   let p = $derived(app.previews[app.side]);
+  let dead = $derived(app.draft[app.side].deadzone);
   let ed = $state<CurveEditor>();
   let mid = $derived(p?.curve[100]?.[1] ?? 0.5);
 </script>
@@ -33,9 +34,9 @@
       <p class="dim small">À mi-course, la sortie vaut <span class="mono">{num(mid)}</span>, contre <span class="mono">0,500</span> en linéaire. {CURVES.find((k) => k.id === c.kind)?.hint}.</p>
       {#if app.comparePreview}<p class="dim small">Courbe en pointillés : {app.chosenB ? `profil B, ${app.chosenB.name}` : 'version enregistrée'}.</p>{/if}
       {#each p?.warnings ?? [] as w (w)}<div class="note warn"><Icon name="warn" /><span>{w}</span></div>{/each}
-      {#if app.errors.length}<div class="note error" role="alert"><Icon name="error" /><span>{app.errors.join('\n')}</span></div>{/if}
       <div class="fine">
-        <Field label="Zone morte intérieure" value={app.draft[app.side].deadzone.innerX} def={0} min={0} max={0.5} hint="Rappel : la course de la courbe commence après ce seuil." onchange={(v) => app.editStick('dz.inner', (s) => { s.deadzone.innerX = s.deadzone.innerY = v; if (v > 0 && s.deadzone.mode === 'none') s.deadzone.mode = 'radial'; })} />
+        {#if dead.innerX !== dead.innerY}<p class="dim small">Zone morte intérieure : {pct(dead.innerX)} horizontale, {pct(dead.innerY)} verticale. Elle se règle dans le Stick Lab.</p>
+        {:else}<Field label="Zone morte intérieure" value={dead.innerX} def={0} min={0} max={0.5} hint="Rappel : la course de la courbe commence après ce seuil." onchange={(v) => app.editStick('dz.inner', (s) => { s.deadzone.innerX = s.deadzone.innerY = v; if (v > 0 && s.deadzone.mode === 'none') s.deadzone.mode = 'radial'; })} />{/if}
       </div>
     </div>
   </div>

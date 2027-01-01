@@ -14,6 +14,7 @@
   type T = 'lt' | 'rt';
   let which = $state<T>('lt');
   let c = $derived(app.draft[which]);
+  let off = $derived(c.digital ? 'Ignorée en mode numérique.' : '');
   let ed = $state<CurveEditor>();
   let samples = $state.raw<Pt[]>([]);
   let warnings = $state.raw<string[]>([]);
@@ -43,26 +44,25 @@
       {@const i = app.view?.raw[t] ?? 0}{@const o = app.view?.trace.output[t] ?? 0}
       <div class="b" class:cur={t === which}>
         <b>{t.toUpperCase()}</b>
-        <div class="track" aria-hidden="true"><i class="i" style="transform:scaleX({i})"></i><i class="o" style="transform:scaleX({o})"></i><s style="left:{app.draft[t].inner * 100}%"></s><s style="left:{(1 - app.draft[t].outer) * 100}%"></s>{#if app.draft[t].digital}<s class="th" style="left:{app.draft[t].threshold * 100}%"></s>{/if}</div>
+        <div class="track" aria-hidden="true"><i class="i" style="transform:scaleX({i})"></i><i class="o" style="transform:scaleX({o})"></i>{#if app.draft[t].digital}<s class="th" style="left:{app.draft[t].threshold * 100}%"></s>{:else}<s style="left:{app.draft[t].inner * 100}%"></s><s style="left:{(1 - app.draft[t].outer) * 100}%"></s>{/if}</div>
         <span class="mono small"><span style="color:var(--accent)">{pct(i, 0)}</span> → <span style="color:var(--out)">{pct(o, 0)}</span></span>
       </div>
     {/each}
   </div>
 
-  {#if app.errors.length}<div class="note error" role="alert"><Icon name="error" /><span>{app.errors.join('\n')}</span></div>{/if}
   <div class="cols">
     <div>
-      <Field label="Zone morte basse" value={c.inner} def={0} min={0} max={0.9} step={0.005} tech="Début de course ignoré. Utile si le doigt repose sur la gâchette." onchange={(v) => edit('inner', (t) => (t.inner = v))} />
-      <Field label="Zone morte haute" value={c.outer} def={0} min={0} max={0.9} step={0.005} tech="Fin de course ignorée : 100 % est atteint plus tôt." onchange={(v) => edit('outer', (t) => (t.outer = v))} />
-      <Field label="Sortie minimale" value={c.min} def={0} min={0} max={1} step={0.005} hint="Valeur envoyée dès la sortie de la zone morte." onchange={(v) => edit('min', (t) => (t.min = v))} />
-      <Field label="Sortie maximale" value={c.max} def={1} min={0} max={1} step={0.005} onchange={(v) => edit('max', (t) => (t.max = v))} />
+      <Field label="Zone morte basse" value={c.inner} def={0} min={0} max={Math.min(0.9, 0.95 - c.outer)} step={0.005} disabled={c.digital} hint={off} tech="Début de course ignoré. Utile si le doigt repose sur la gâchette." onchange={(v) => edit('inner', (t) => (t.inner = v))} />
+      <Field label="Zone morte haute" value={c.outer} def={0} min={0} max={Math.min(0.9, 0.95 - c.inner)} step={0.005} disabled={c.digital} hint={off} tech="Fin de course ignorée : 100 % est atteint plus tôt." onchange={(v) => edit('outer', (t) => (t.outer = v))} />
+      <Field label="Sortie minimale" value={c.min} def={0} min={0} max={Math.max(0, c.max - 0.005)} step={0.005} disabled={c.digital} hint={off || 'Valeur envoyée dès la sortie de la zone morte.'} onchange={(v) => edit('min', (t) => (t.min = v))} />
+      <Field label="Sortie maximale" value={c.max} def={1} min={Math.min(1, c.min + 0.005)} max={1} step={0.005} onchange={(v) => edit('max', (t) => (t.max = v))} />
       <Toggle label="Mode numérique" checked={c.digital} hint="Tout ou rien, dès le seuil." tech="Au-dessus du seuil, la sortie vaut la sortie maximale. Elle retombe à zéro 3 % sous le seuil, pour éviter les basculements dus au bruit." onchange={(v) => edit('digital', (t) => (t.digital = v))} />
       {#if c.digital}<Field label="Seuil" value={c.threshold} def={0.5} min={0.01} max={1} step={0.005} onchange={(v) => edit('threshold', (t) => (t.threshold = v))} />{/if}
       <p class="note" style="margin-top:12px"><Icon name="info" /><span>XInput fournit 256 niveaux par gâchette. Les butées mécaniques de la Wolverine réduisent la course physique ; VECTOR ne peut ni les lire ni les changer.</span></p>
     </div>
     <div class="ed" class:off={c.digital}><CurveEditor bind:this={ed} curve={c.curve} {samples} {marker} xLabel="Course utile de la gâchette" onedit={(k, f) => edit(`curve.${k}`, (t) => f(t.curve))} /></div>
     <div class="stack"><CurveTools curve={c.curve} editor={ed} onedit={(k, f) => edit(`curve.${k}`, (t) => f(t.curve))} />
-      {#each warnings as w (w)}<div class="note warn"><Icon name="warn" /><span>{w}</span></div>{/each}
+      {#each c.digital ? [] : warnings as w (w)}<div class="note warn"><Icon name="warn" /><span>{w}</span></div>{/each}
       {#if c.digital}<p class="dim small">La courbe est ignorée en mode numérique.</p>{/if}</div>
   </div>
 </div>

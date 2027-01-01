@@ -17,6 +17,7 @@
     return s?.devices.some((d) => d.vid === 0x045e && d.pid === 0x028e) ? 'Cette manette se présente comme une Xbox 360 : ce peut être celle d’un autre outil (Steam Input, DS4Windows)' : '';
   });
   let checks = $derived([
+    ...(app.errors.length ? [{ ok: false, yes: '', no: 'Un réglage est refusé : le jeu recevrait les derniers réglages valides, pas ceux affichés', soft: true }] : []),
     { ok: app.view?.connected && app.mode !== 'simulation', yes: `Manette lue : ${app.padName}, emplacement ${(app.view?.slot ?? 0) + 1}`, no: app.mode === 'simulation' ? 'Quittez la simulation : elle n’est jamais transmise' : '' },
     ...(app.mode !== 'output' && app.view?.connected && doubt ? [{ ok: false, yes: '', no: doubt, soft: true }] : []),
     { ok: s?.vigem === 'running', yes: 'Pilote ViGEmBus actif', no: s?.vigem === 'stopped' ? 'Pilote ViGEmBus installé mais arrêté : redémarrez Windows, puis réinstallez-le si rien ne change' : 'Pilote ViGEmBus absent. VECTOR ne l’installe jamais lui-même.' },

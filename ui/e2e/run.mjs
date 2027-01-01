@@ -276,7 +276,7 @@ try {
     const list = (await a.inv('boot')).profiles;
     assert.equal(list.length, before + 1);
     for (const x of ['un.exe', 'deux.exe']) {
-      await a.ev(`const e=document.querySelector('[aria-label="Nom de l’exécutable"]');e.value='${x}';e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit()`);
+      await a.ev(`const e=document.querySelector('[aria-label="Nom de l’exécutable"]');e.value='${x}';e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit();e.form.requestSubmit()`);
       await a.until(x, `return !!document.querySelector('[aria-label="Supprimer la règle ${x}"]')`);
     }
     await a.ev("const b=()=>document.querySelector('.rule button');b().click();await new Promise(r=>setTimeout(r,250));b().click()");

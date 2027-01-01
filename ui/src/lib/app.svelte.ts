@@ -56,6 +56,8 @@ class AppState {
   private lastEdit = 0;
   private sending = false;
   private pending = false;
+  /** Dernier brouillon envoyé au moteur. */
+  private sent: Profile | null = null;
   private toastId = 0;
 
   active = $derived(this.profiles.find((p) => p.id === this.settings.activeProfile));
@@ -241,7 +243,10 @@ class AppState {
     do {
       this.pending = false;
       // Seul chemin vers le moteur : le profil B passe aussi par ici, sinon un envoi en cours l'effacerait.
-      const b = this.listeningB ? this.compare : null;
+      // Un réglage encore en attente part d'abord : la copie de secours doit contenir le dernier.
+      const b = this.listeningB && this.sent === this.draft ? this.compare : null;
+      if (this.listeningB && !b) this.pending = true;
+      if (!b) this.sent = this.draft;
       try {
         await api.applyDraft(b ?? this.draft, this.dirty || this.typing);
         if (!b) this.errors = [];
@@ -278,14 +283,15 @@ class AppState {
   }
 
   /** Une opération sur les profils à la fois : un double clic ne la lance pas deux fois. */
-  private busy = false;
+  private busy: Promise<unknown> | null = null;
   async once<T>(f: () => Promise<T>): Promise<T | undefined> {
     if (this.busy) return undefined;
-    this.busy = true;
+    const run = f();
+    this.busy = run.catch(() => {});
     try {
-      return await f();
+      return await run;
     } finally {
-      this.busy = false;
+      this.busy = null;
     }
   }
 
@@ -298,7 +304,9 @@ class AppState {
   }
 
   async save(): Promise<void> {
-    await this.once(() => this.writeDraft());
+    // Réglage changé puis enregistré pendant l'écriture précédente : il passe à son tour.
+    while (this.busy) await this.busy;
+    if (this.dirty && !this.locked) await this.once(() => this.writeDraft());
   }
   private async writeDraft(): Promise<void> {
     const sent = this.draft;
@@ -341,14 +349,18 @@ class AppState {
   }
   /** Relit ensemble la liste et le profil actif : lus séparément, ils pourraient ne plus se correspondre. */
   async reload(): Promise<void> {
-    const b = await api.boot();
+    await this.take(await api.boot());
+  }
+  private async take(b: Awaited<ReturnType<typeof api.boot>>): Promise<void> {
     this.profiles = b.profiles;
     const p = b.profiles.find((q) => q.id === b.settings.activeProfile) ?? b.profiles[0];
     if (p) await this.adopt(p);
   }
   /** Un programme associé a changé le profil actif. */
   private async follow(): Promise<void> {
-    // Un réglage touché au même instant ne se perd pas : son profil reprend la main.
+    const b = await this.run(() => api.boot());
+    if (!b) return;
+    // Un réglage touché au même instant ne se perd pas : son profil reprend la main. Vérifié après l'attente.
     if (this.dirty || this.typing) {
       const mine = this.draft.id;
       if (await this.run(() => api.activate(mine))) {
@@ -356,7 +368,7 @@ class AppState {
         return this.push();
       }
     }
-    await this.reload();
+    await this.take(b);
   }
   /** Relit les paramètres modifiés côté Rust, à leur tour parmi les enregistrements. */
   syncSettings(): Promise<void> {

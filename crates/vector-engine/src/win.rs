@@ -542,7 +542,7 @@ impl SingleInstance {
         unsafe {
             let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
             let e = GetLastError();
-            // Refusé : un VECTOR lancé en administrateur tient déjà ce nom, sur les mêmes données.
+            // Refusé : un VECTOR lancé en administrateur tient déjà ce nom.
             let refused = h.is_null() && e == ERROR_ACCESS_DENIED;
             if refused || (!h.is_null() && e == ERROR_ALREADY_EXISTS) {
                 if !h.is_null() {
@@ -552,6 +552,10 @@ impl SingleInstance {
                 if !w.is_null() {
                     ShowWindow(w, SW_RESTORE);
                     SetForegroundWindow(w);
+                }
+                // Windows interdit d'agir sur la fenêtre d'un programme administrateur : sans ce message, rien ne se passerait.
+                if refused && !trial {
+                    error_box(title, "VECTOR est déjà ouvert en administrateur. Utilisez sa fenêtre, ou fermez-le d’abord.");
                 }
                 return None;
             }

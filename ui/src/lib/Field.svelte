@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from './app.svelte';
+  import { untrack } from 'svelte';
   import { clamp, num, parse, roundTo } from './format';
   import Icon from './Icon.svelte';
   import { tip } from './tip';
@@ -19,8 +20,8 @@
   let open = $derived(typing !== null);
   $effect(() => {
     if (!open) return;
-    app.setTyping(true);
-    return () => app.setTyping(false);
+    untrack(() => app.setTyping(true));
+    return () => untrack(() => app.setTyping(false));
   });
   let bad = $derived(typing !== null && parse(typing) === null);
   let modified = $derived(Math.abs(value - def) > 1e-9);

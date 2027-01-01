@@ -798,6 +798,33 @@ try {
     await select('.prof select', 'mon-r-glage');
     await active('mon-r-glage');
   });
+  await test('suivi des calibrations : jamais une simulation, relu puis effacé', async () => {
+    const f = join(a.dir, 'calibrations.json');
+    assert.equal(existsSync(f), false, 'la calibration simulée a été gardée');
+    assert.match(await a.ev("return window.__TAURI_INTERNALS__.invoke('keep_calibration',{side:'left',pad:'x'}).then(()=>'gardée',String)"), /simulation/);
+    const open = async () => {
+      await a.click('Stick Lab');
+      await a.until('ailleurs', "return document.querySelector('h1')?.innerText!=='Calibration'");
+      await a.click('Calibration');
+      await a.until('page', "return document.querySelector('h1')?.innerText==='Calibration'");
+    };
+    // Sans manette, l'interface la nomme « Manette XInput ».
+    const e = (at, x, side = 'left') => ({ at, side, pad: 'Manette XInput', center: { x, y: 0 }, noise: 0.004, release: 0.006 });
+    writeFileSync(f, JSON.stringify([e(1790000000000, 0.01), e(1795000000000, 0.9, 'right'), e(1798000000000, 0.04)]));
+    await open();
+    await a.until('suivi', "return document.querySelectorAll('.past tbody tr').length===2");
+    assert.match(await text('.page'), /3,0 points plus loin du centre/);
+    await shot('calibration-suivi');
+    // Illisible : annoncé, et laissé tel quel.
+    writeFileSync(f, '{');
+    await open();
+    await a.until('illisible', "return document.querySelector('.page').innerText.includes('Suivi des calibrations illisible')");
+    assert.equal(readFileSync(f, 'utf8'), '{');
+    await a.click('Effacer le suivi');
+    await a.click('Effacer');
+    await a.until('effacé', "return !document.querySelector('.page').innerText.includes('Effacer')");
+    assert.equal(existsSync(f), false);
+  });
   await test('dialogue de sortie : prérequis affichés, activation bloquée', async () => {
     await a.click('Sortie inactive');
     await a.until('dialogue', "return document.querySelector('dialog')?.innerText.includes('Quittez la simulation')");

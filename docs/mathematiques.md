@@ -86,6 +86,7 @@ Sortie nulle sous 10⁻¹² ; dénominateurs bornés ; NaN et infinis remplacés
 - Circularité : écart-type / moyenne des rayons maximaux sur 36 secteurs de 10°. Au moins 90 % doivent être parcourus.
 - Un passage plus court de 15 % que ses deux bords (20 % au-delà de 20° de large) est signalé comme un creux, s'il tient dans quatre secteurs entiers (40 à 60° selon sa position). Il n'entre pas dans la zone morte extérieure proposée, mais ses bords en pente y entrent. Plus large, il compte comme la butée, avec un message.
 - Erreur de retour : médiane du dernier quart de la capture. Une capture encore en mouvement, ou sans poussée, est refusée.
+- Suivi : écart du centre = norme du centre mesuré. Sous 0,5 point entre deux dates, aucun sens n'est annoncé. Ce seuil est un choix, pas une mesure.
 - Écart-type de population ; percentiles par interpolation linéaire.
 - « États non lus » : sauts du compteur XInput. Ce compteur n'avance que si l'état change.
 - Aucune de ces valeurs n'est une latence physique : il faudrait filmer ou instrumenter la manette.

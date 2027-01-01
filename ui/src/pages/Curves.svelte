@@ -18,7 +18,7 @@
 <div class="page cols">
   <header>
     <div class="grow"><h1>Courbes</h1><p>Relie la course du stick à la sortie, après les zones mortes et avant la forme.</p></div>
-    <Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => { app.side = s; void app.refreshCompare(); }} />
+    <Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => (app.side = s)} />
     <div class="row"><button class="btn icon" aria-label="Annuler" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" /></button><button class="btn icon" aria-label="Rétablir" disabled={!app.canRedo} onclick={() => app.redo()}><Icon name="redo" /></button></div>
   </header>
   <AnalysisNote />

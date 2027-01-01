@@ -57,7 +57,11 @@ export async function launch(exe, { port = 9333, data, extra = '' } = {}) {
     for (;;) {
       const v = await ev(js);
       if (v) return v;
-      if (Date.now() > end) throw new Error(`Délai dépassé : ${what}`);
+      if (Date.now() > end) {
+        // Ce que la page montrait : un démarrage bloqué, lent ou en erreur ne se corrige pas de la même façon.
+        const page = await ev("return document.readyState+' | '+(document.body?.innerText??'').replace(/\\s+/g,' ').slice(0,300)").catch((e) => String(e));
+        throw new Error(`Délai dépassé : ${what}\n${page}\n${logs.slice(-3).join('\n')}`);
+      }
       await sleep(50);
     }
   };

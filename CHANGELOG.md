@@ -12,6 +12,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - `Alt+F4` puis `Entrée` quittait sans enregistrer : le choix sans perte est maintenant proposé en premier.
 - Une flèche sur la liste des profils activait chaque profil traversé : elle ouvre la liste.
 - Deux paramètres changés coup sur coup : l'un des deux pouvait être perdu.
+- Profil activé au lancement d'un jeu : l'écran pouvait garder l'ancien, et un réglage touché au même instant être perdu.
+- Un double clic ne crée plus deux profils et ne supprime plus deux règles ; une valeur tapée sans être validée est signalée à
+  la fermeture.
+- Écoute du profil B juste après un réglage : le moteur pouvait rester sur le profil A. Son contour suit aussi le bon stick.
+- Un VECTOR lancé en administrateur est reconnu : un second ne s'ouvre plus à côté (non essayé).
 - `Ctrl+Z` annule aussi un réglage depuis son champ, et les flèches partent de la valeur tapée.
 - `F5` ne recharge plus l'interface, ce qui effaçait l'annulation et les mesures. Une flèche n'efface plus les résultats d'une
   calibration.

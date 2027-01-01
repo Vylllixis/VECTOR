@@ -279,6 +279,7 @@ impl Engine {
             input,
             output,
             pipe: PadPipeline::new(profile),
+            applied: profile.clone(),
             mode: Mode::Analysis,
             preferred: None,
             current: None,
@@ -540,6 +541,8 @@ struct Worker {
     input: Box<dyn Input>,
     output: Box<dyn Output>,
     pipe: PadPipeline,
+    /// Profil appliqué : le renvoyer à l'identique ne doit pas remettre les filtres à zéro.
+    applied: Profile,
     mode: Mode,
     preferred: Option<u32>,
     current: Option<u32>,
@@ -883,8 +886,10 @@ impl Worker {
                     self.enter(Mode::Analysis);
                 }
             }
+            Cmd::Profile(p) if *p == self.applied => {}
             Cmd::Profile(p) => {
                 self.pipe = PadPipeline::new(&p);
+                self.applied = *p;
                 self.last_seen = None;
             }
             Cmd::Slot(s) => {

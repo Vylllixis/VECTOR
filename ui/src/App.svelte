@@ -89,6 +89,8 @@
   const keys = (e: KeyboardEvent): void => {
     // Recharger la page ferait perdre l'annulation et les mesures ; F3 et F7 n'ont pas d'objet ici.
     if (['F3', 'F5', 'F7'].includes(e.key)) return e.preventDefault();
+    // Entrée maintenue sur « Dupliquer » ouvrirait et validerait le dialogue en boucle ; Ctrl+S, l'historique.
+    if (e.repeat && (e.key === 'Enter' || (e.ctrlKey && e.key.toLowerCase() === 's'))) return e.preventDefault();
     const field = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox' ? e.target : null;
     // Un champ de réglage déjà validé n'a plus de frappe à annuler : Ctrl+Z y annule le réglage.
     const typing = !!field && field.dataset.draft !== 'false';
@@ -167,7 +169,7 @@
 {#if output}<OutputDialog onclose={() => (output = false)} />{/if}
 {#if naming}<Modal title="Enregistrer sous un nouveau nom" onclose={() => (naming = false)}>
   <p class="dim">Native est verrouillé pour rester une référence. Vos réglages iront dans un nouveau profil.</p>
-  <form class="stack" onsubmit={async (e) => { e.preventDefault(); if (await app.saveAs(name)) naming = false; }}><label class="stack" style="gap:6px">Nom<input class="input" maxlength="60" required bind:value={name} /></label>
+  <form class="stack" onsubmit={async (e) => { e.preventDefault(); if (await app.once(() => app.saveAs(name))) naming = false; }}><label class="stack" style="gap:6px">Nom<input class="input" maxlength="60" required bind:value={name} /></label>
     <div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick={() => (naming = false)}>Annuler</button><button class="btn primary">Enregistrer</button></div></form>
 </Modal>{/if}
 

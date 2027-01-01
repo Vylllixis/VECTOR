@@ -1,7 +1,6 @@
-# Rapport d'essais à remplir
+# Essais manuels
 
-Les essais automatiques déjà passés sont dans `PROGRESS.md`. Ce rapport couvre ce qui demande une main sur la manette
-ou un pilote. Les emplacements de `vector-verify` commencent à 0, ceux de VECTOR à 1.
+Grille à remplir pour ce que les tests automatiques ne couvrent pas : une main sur la manette, ou un pilote. Les emplacements de `vector-verify` commencent à 0, ceux de VECTOR à 1.
 
 ## Environnement
 
@@ -41,7 +40,7 @@ ou un pilote. Les emplacements de `vector-verify` commencent à 0, ceux de VECTO
 | B8 | Accueil en 3D, bouger et presser chaque commande | Bonne pièce, bon sens, sans retard visible | | |
 | B9 | Comparer la 3D à la manette, face, tranche et dos | Noter les écarts de forme | | |
 
-## C. Sortie effective, après `docs/SORTIE.md`
+## C. Sortie effective, après `sortie.md`
 
 | N° | Étape | Attendu | Observé | OK ? |
 |---|---|---|---|---|
@@ -55,7 +54,7 @@ ou un pilote. Les emplacements de `vector-verify` commencent à 0, ceux de VECTO
 | C8 | Maintenir A et `Ctrl+Alt+F12` | A relâché, manette virtuelle retirée | | |
 | C9 | Débrancher la manette, sortie active, stick poussé | Sortie au neutre | | |
 | C10 | Terminer VECTOR par le Gestionnaire des tâches | Manette virtuelle retirée, avertissement à la relance | | |
-| C11 | Restauration de `docs/SORTIE.md`, puis `liste` | Identique à C1 | | |
+| C11 | Restauration de `sortie.md`, puis `liste` | Identique à C1 | | |
 
 ## D. Rocket League, hors ligne seulement
 

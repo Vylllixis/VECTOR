@@ -37,7 +37,7 @@ $found = Get-Process | Where-Object { $_.ProcessName -match '^(steam|DS4Windows|
     Select-Object -ExpandProperty ProcessName -Unique
 if ($found) { $found } else { 'aucun repéré' }
 
-$v = @('dist\VECTOR', 'VECTOR', 'portable') | ForEach-Object { Join-Path $root "$_\vector-verify.exe" } |
+$v = @((Join-Path $env:LOCALAPPDATA 'Programs\VECTOR\vector-verify.exe'), (Join-Path $root 'tools\vector-verify\target\release\vector-verify.exe')) |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($v) { Write-Host '--- Lecture indépendante (vector-verify liste)'; & $v liste }
 exit 0

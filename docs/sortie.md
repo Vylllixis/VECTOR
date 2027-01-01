@@ -1,15 +1,17 @@
-# Sortie vers les jeux : installation, masquage, restauration
+# Sortie vers les jeux
 
-> **État.** Codée et testée avec une doublure. **Jamais essayée avec le vrai pilote**, absent du PC de développement.
+> **Expérimental.** Sans cette étape, VECTOR lit, calcule et affiche, mais aucun jeu ne reçoit vos réglages. La sortie est testée
+> avec une fausse manette virtuelle, **pas encore validée avec le vrai pilote**. Sur au moins un PC, elle refuse de démarrer :
+> voir [le problème connu](#problème-connu).
 
 ## À savoir avant
 
-- **ViGEmBus est archivé depuis novembre 2023.** Il est signé et encore répandu, mais une faille ou une
-  incompatibilité future ne sera pas corrigée. C'est un pilote noyau, installé avec les droits administrateur.
-- **Rocket League en ligne : autorisation non établie.** Aucune position officielle d'Epic ou de Psyonix n'a été
-  trouvée. Se limiter à `vector-verify` et à l'entraînement hors ligne sans anti-triche.
-- **HidHide peut échouer avec une manette XInput**, ce qui laisserait deux manettes visibles.
-- Ne jamais désactiver l'intégrité de la mémoire, Secure Boot ou une autre protection pour faire marcher un pilote.
+- **Ne l'utilisez pas en ligne.** Aucune position officielle d'Epic ou de Psyonix sur les manettes virtuelles n'a été trouvée.
+  Limitez-vous à `vector-verify` et à l'entraînement hors ligne, sans anti-triche.
+- **Il faut un pilote, ViGEmBus**, que VECTOR n'installe jamais. Il est signé et répandu, mais archivé depuis novembre 2023 : une
+  faille future ne serait pas corrigée. Il s'installe avec les droits administrateur.
+- **Un jeu peut voir deux manettes**, la vraie et la virtuelle. HidHide peut masquer la vraie, sans garantie avec une manette XInput.
+- Ne désactivez jamais l'intégrité de la mémoire, Secure Boot ou une autre protection pour un pilote.
 
 Sans pilote, les réglages de Synapse et du jeu restent la voie la plus simple.
 
@@ -24,20 +26,20 @@ Sans pilote, les réglages de Synapse et du jeu restent la voie la plus simple.
 
 ## 2. Premier essai, sans jeu
 
-1. `vector-verify liste` : noter l'emplacement de la Wolverine.
+1. `vector-verify liste` : noter l'emplacement de la manette.
 2. Dans VECTOR : **Prévisualisation**, profil `Rocket League Square`, puis « Sortie inactive » et activer.
 3. `vector-verify liste` : un second emplacement est apparu.
 4. `vector-verify comparer --entree 0 --sortie 1 --duree 20`, en tenant plusieurs directions.
 5. `Ctrl+Alt+F12`, puis `vector-verify liste` : l'état initial est revenu.
 
-## 3. Masquer la Wolverine aux seuls jeux
+## 3. Masquer la manette aux jeux
 
 Facultatif, et utile seulement si le jeu réagit deux fois. HidHide : <https://github.com/nefarius/HidHide/releases>.
 
 Dans « HidHide Configuration Client » :
 
 1. Onglet *Applications* : ajouter `VECTOR.exe`, et Synapse s'il est utilisé. Sans cela, VECTOR perd aussi la manette.
-2. Onglet *Devices* : cocher **uniquement** la Wolverine V4 Pro.
+2. Onglet *Devices* : cocher **uniquement** la vraie manette.
 3. Cocher « Enable device hiding », puis rebrancher la manette.
 
 **Contrôle décisif** : `vector-verify` n'est pas dans la liste, il voit donc la même chose qu'un jeu. Avec la sortie active,
@@ -51,7 +53,15 @@ revenir en arrière et ne pas utiliser la sortie en jeu.
 | Arrêt normal | `Ctrl+Alt+F12`, ou fermer VECTOR |
 | VECTOR a planté | Windows ferme la connexion au pilote, qui retire la manette virtuelle. Contrôler avec `vector-verify liste`. |
 | Une manette virtuelle reste visible | Redémarrer Windows |
-| La Wolverine est invisible partout | Décocher « Enable device hiding » dans HidHide, puis rebrancher la manette |
+| La vraie manette est invisible partout | Décocher « Enable device hiding » dans HidHide, puis rebrancher la manette |
 | Tout retirer | Décocher le masquage, puis désinstaller HidHide et ViGEmBus dans « Applications installées », et redémarrer |
 
 Après un arrêt anormal en sortie active, VECTOR redémarre en lecture seule et le signale.
+
+## Problème connu
+
+« Emplacement de la manette virtuelle introuvable. La sortie reste inactive pour éviter une boucle. »
+
+Windows attribue un emplacement à chaque manette. Si VECTOR ne sait pas lequel est le sien, il pourrait relire sa propre sortie
+comme si c'était votre geste : il préfère ne pas démarrer. Le cas a été vu sur un PC avec ViGEmBus 1.22.0 et sans HidHide. Il n'est
+pas résolu. Un [signalement](https://github.com/Vylllixis/VECTOR/issues/new/choose) avec votre `diagnostic.json` aide à le comprendre.

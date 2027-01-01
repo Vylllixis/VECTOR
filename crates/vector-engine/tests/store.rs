@@ -176,3 +176,19 @@ fn reglages_non_textuels_conserves_a_part() {
     let s = Store::open(&d.0).unwrap();
     assert!(s.warnings.len() == 1 && s.warnings[0].contains("illisible-"));
 }
+
+#[test]
+fn profil_d_une_version_plus_recente_laisse_intact() {
+    let d = Dir::new("recent");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Futur").unwrap();
+    let file = d.0.join("profils").join(format!("{}.json", p.id));
+    let mut v: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
+    v["schema"] = 99.into();
+    v["inconnu"] = true.into();
+    fs::write(&file, v.to_string()).unwrap();
+    let mut s = Store::open(&d.0).unwrap();
+    assert!(s.get(&p.id).is_none() && s.warnings[0].contains("plus récente"));
+    assert_ne!(s.create("native", "Futur").unwrap().id, p.id);
+    assert_eq!(fs::read_to_string(&file).unwrap(), v.to_string());
+}

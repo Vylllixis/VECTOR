@@ -215,12 +215,19 @@ impl Store {
             .collect();
         files.sort();
         for f in files.into_iter().take(MAX_PROFILES) {
-            let parsed = fs::metadata(&f)
+            let text = fs::metadata(&f)
                 .ok()
                 .filter(|m| m.len() <= vector_core::profile::MAX_JSON as u64)
-                .and_then(|_| read_text(&f).ok())
-                .and_then(|t| Profile::from_json(&t).ok());
-            match parsed {
+                .and_then(|_| read_text(&f).ok());
+            if text.as_deref().is_some_and(Profile::is_newer) {
+                // Rien à réparer : il reviendra avec une version à jour.
+                self.warnings.push(format!(
+                    "Profil « {} » ignoré : il vient d’une version plus récente de VECTOR. Son fichier n’est pas modifié.",
+                    f.file_stem().unwrap_or_default().to_string_lossy()
+                ));
+                continue;
+            }
+            match text.and_then(|t| Profile::from_json(&t).ok()) {
                 Some(p) if !p.is_locked() && f.file_stem().is_some_and(|s| s == p.id.as_str()) => {
                     match all.iter_mut().find(|q| q.id == p.id) {
                         Some(q) => *q = p,

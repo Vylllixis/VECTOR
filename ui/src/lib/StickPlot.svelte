@@ -195,7 +195,7 @@
   });
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_interactive_element_to_noninteractive_role -->
 <canvas bind:this={canvas} tabindex="0" role="application" aria-label="Graphique du stick. Les flèches déplacent un point pour lire la sortie calculée, avec Maj pour avancer finement. Échap l’efface." onkeydown={keys} onblur={() => (aim = null)} onpointermove={(e) => ((mouse = { x: e.offsetX, y: e.offsetY }), (aim = null))} onpointerleave={() => (mouse = null)}></canvas>
 <span class="spoken" aria-live="polite">{spoken}</span>
 

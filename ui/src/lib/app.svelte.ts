@@ -79,12 +79,12 @@ class AppState {
       await this.refreshPreviews();
       await api.setSignal(this.signal, 1);
       this.ready = true;
+      await listen<string>('profile-changed', (e) => void this.reload(e.payload));
+      await listen('confirm-close', () => (this.closing = true));
       if (this.dirty) {
         await this.push();
         this.toast('warn', 'Des réglages non enregistrés ont été retrouvés. Enregistrez-les ou abandonnez-les avec les boutons du haut.');
       }
-      await listen<string>('profile-changed', (e) => void this.reload(e.payload));
-      await listen('confirm-close', () => (this.closing = true));
       void this.refreshSystem();
     } catch (e) {
       this.fatal = errorText(e);
@@ -218,6 +218,7 @@ class AppState {
     if (this.draft === sent) {
       this.draft = p;
       this.listeningB = false; // l'enregistrement a remis le profil actif dans le moteur
+      void this.push(); // un envoi parti avant la réponse a pu signaler un brouillon
     } else this.setDraft({ ...this.draft, updatedAt: p.updatedAt });
     this.toast('ok', `Profil « ${p.name} » enregistré.`);
   }
@@ -244,7 +245,7 @@ class AppState {
     this.redoStack = [];
     this.lastKey = '';
     this.listeningB = false;
-    await this.refreshPreviews();
+    await this.push(); // un envoi parti avant le changement a pu laisser l'ancien réglage au moteur
   }
   /** Relit la liste après une opération côté Rust. */
   async reload(activeId?: string): Promise<void> {

@@ -472,10 +472,11 @@ impl Store {
     fn draft_path(&self) -> PathBuf {
         self.root.join("brouillon.json")
     }
-    /// Copie de secours des réglages non enregistrés : elle survit à un plantage ou à l'arrêt de Windows.
-    pub fn keep_draft(&self, p: Option<&Profile>) -> Result<(), String> {
+    /// Écrit ou efface la copie de secours des réglages non enregistrés : elle survit à un plantage ou à
+    /// l'arrêt de Windows. Fournie sous forme de fonction : l'écriture ne bloque pas le reste des données.
+    pub fn draft_writer(&self) -> impl Fn(Option<&Profile>) -> Result<(), String> + Send + 'static {
         let path = self.draft_path();
-        match p {
+        move |p| match p {
             Some(p) => write_atomic(&path, &p.to_json()),
             None => match fs::remove_file(&path) {
                 Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
@@ -483,11 +484,33 @@ impl Store {
             },
         }
     }
-    /// Brouillon retrouvé, s'il concerne toujours le profil actif et en diffère.
-    pub fn kept_draft(&self) -> Option<Profile> {
-        let p = Profile::from_json(&read_text(&self.draft_path()).ok()?).ok()?;
-        let a = self.active();
-        (p.id == a.id && p != *a).then_some(p)
+    /// Vrai si `p` porte d'autres réglages que le profil actif enregistré. La date ne compte pas.
+    pub fn differs(&self, p: &Profile) -> bool {
+        let mut a = self.active().clone();
+        a.updated_at = p.updated_at;
+        a != *p
+    }
+    /// Brouillon laissé par un arrêt brutal. Une copie inutilisable est mise de côté, jamais effacée.
+    pub fn take_draft(&mut self) -> Option<Profile> {
+        let path = self.draft_path();
+        let found = match read_text(&path) {
+            Err(e) if e.kind() == ErrorKind::NotFound => return None,
+            r => r.ok().and_then(|t| Profile::from_json(&t).ok()),
+        };
+        if let Some(p) = found.filter(|p| p.id == self.active().id) {
+            if self.differs(&p) {
+                return Some(p);
+            }
+            let _ = fs::remove_file(&path); // déjà enregistré
+            return None;
+        }
+        let name = format!("brouillon.json.ecarte-{}", now_ms());
+        if fs::rename(&path, path.with_file_name(&name)).is_ok() {
+            self.warnings.push(format!(
+                "Des réglages non enregistrés n’ont pas pu être repris. Ils sont conservés sous « {name} »."
+            ));
+        }
+        None
     }
 
     fn session_flag(&self) -> PathBuf {

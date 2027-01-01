@@ -15,14 +15,26 @@ use vector_engine::win::{
 };
 use vector_engine::{vigem::Vigem, xinput::XInput, Engine};
 
+type DraftWriter = Box<dyn Fn(Option<&Profile>) -> Result<(), String> + Send>;
+
+/// Dernier brouillon valide, et l'état de sa copie de secours.
+#[derive(Default)]
+pub struct Draft {
+    profile: Option<Profile>,
+    /// La copie sur disque n'est plus à jour.
+    pending: bool,
+    failed: bool,
+}
+
 pub struct App {
     pub engine: Engine,
     pub store: Mutex<Store>,
     pub messages: MessageThread,
     /// Un brouillon non enregistré bloque le changement automatique de profil.
     pub dirty: AtomicBool,
-    /// Dernier brouillon valide, et s'il reste à écrire dans la copie de secours.
-    pub draft: Mutex<(Option<Profile>, bool)>,
+    pub draft: Mutex<Draft>,
+    /// Écriture de la copie de secours. Ce verrou se prend avant celui du brouillon.
+    pub copy: Mutex<DraftWriter>,
     /// Confirmation de fermeture en attente : une seconde demande ferme sans condition.
     pub closing: AtomicBool,
 }
@@ -30,16 +42,17 @@ impl App {
     pub fn store(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(|e| e.into_inner())
     }
-    fn draft(&self) -> MutexGuard<'_, (Option<Profile>, bool)> {
+    fn draft(&self) -> MutexGuard<'_, Draft> {
         self.draft.lock().unwrap_or_else(|e| e.into_inner())
     }
     pub fn current_draft(&self) -> Option<Profile> {
-        self.draft().0.clone()
+        self.draft().profile.clone()
     }
     pub fn set_draft(&self, p: Option<Profile>) {
         let mut d = self.draft();
-        if d.0 != p {
-            *d = (p, true);
+        if d.profile != p {
+            d.profile = p;
+            d.pending = true;
         }
     }
     /// Plus rien à enregistrer.
@@ -47,18 +60,26 @@ impl App {
         self.dirty.store(false, Ordering::Relaxed);
         self.set_draft(None);
     }
-    /// Écrit la copie de secours si elle a changé. Appelé toutes les deux secondes, jamais par le moteur.
+    /// Met la copie de secours à jour si besoin. Appelé toutes les deux secondes, jamais par le moteur.
     fn flush_draft(&self) {
+        // Une écriture à la fois : la dernière porte toujours le dernier état.
+        let write = self.copy.lock().unwrap_or_else(|e| e.into_inner());
         let p = {
             let mut d = self.draft();
-            if !std::mem::take(&mut d.1) {
+            if !std::mem::take(&mut d.pending) {
                 return;
             }
-            d.0.clone()
+            d.profile.clone()
         };
-        let s = self.store();
-        if let Err(e) = s.keep_draft(p.as_ref()) {
-            s.log(&format!("copie de secours impossible : {e}"));
+        let r = write(p.as_ref());
+        let first = {
+            let mut d = self.draft();
+            d.pending |= r.is_err(); // nouvel essai au passage suivant
+            !std::mem::replace(&mut d.failed, r.is_err())
+        };
+        if let (Err(e), true) = (r, first) {
+            self.store()
+                .log(&format!("copie de secours impossible : {e}"));
         }
     }
 }
@@ -118,7 +139,7 @@ fn background(handle: tauri::AppHandle) {
             continue;
         }
         if let Some((exe, id)) = &hit {
-            if app.dirty.load(Ordering::Relaxed) {
+            if app.dirty.load(Ordering::Relaxed) || app.current_draft().is_some() {
                 if !blocked {
                     app.engine.notify("warn", format!("{exe} détecté : profil inchangé car des réglages ne sont pas enregistrés."));
                     blocked = true;
@@ -150,7 +171,7 @@ fn main() {
     let Some(_instance) = SingleInstance::acquire(TITLE, trial) else {
         return;
     };
-    let (store, dir) = match open_store() {
+    let (mut store, dir) = match open_store() {
         Ok(v) => v,
         Err(e) => {
             // Sans interface ni console, seule une boîte Windows peut expliquer l'échec.
@@ -167,22 +188,26 @@ fn main() {
         store.active(),
         store.settings.rate_hz,
     );
+    let kept = store.take_draft();
     for w in &store.warnings {
         engine.notify("warn", w.clone());
     }
     if let Err(e) = engine.on_output(store.output_marker()) {
         engine.notify("error", e);
     }
-    let kept = store.kept_draft();
     let messages = MessageThread::start(engine.emergency_handle());
     store.log("démarrage");
     let app = Arc::new(App {
         engine,
+        copy: Mutex::new(Box::new(store.draft_writer())),
         store: Mutex::new(store),
         messages,
-        dirty: AtomicBool::new(kept.is_some()),
-        // Une copie inutile est effacée au premier passage.
-        draft: Mutex::new((kept, true)),
+        // L'interface le signale une fois prête : d'ici là, fermer garde simplement la copie.
+        dirty: AtomicBool::new(false),
+        draft: Mutex::new(Draft {
+            profile: kept,
+            ..Draft::default()
+        }),
         closing: AtomicBool::new(false),
     });
     let shared = app.clone();

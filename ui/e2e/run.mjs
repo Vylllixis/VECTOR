@@ -352,6 +352,11 @@ try {
     await select('aside select', 'octagon');
     await a.until('modifié', "return !!document.querySelector('.dirty')");
     for (let i = 0; i < 60 && !existsSync(kept); i++) await sleep(100);
+    assert.equal(existsSync(kept), true);
+    // Écouter en B la version enregistrée du même profil ne remplace pas le brouillon.
+    const before = (await a.inv('profiles')).find((p) => p.id === 'mon-r-glage');
+    await a.inv('apply_draft', { profile: before, dirty: true });
+    await sleep(2500);
     a.child.kill(); // sans prévenir, comme une coupure
     await sleep(2000);
     a = await launch(exe, { data: a.dir, port: 9335 });

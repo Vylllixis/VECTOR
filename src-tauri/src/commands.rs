@@ -116,12 +116,19 @@ fn apply_draft(app: A, profile: Profile, dirty: bool) -> Result<(), Vec<String>>
     // Avant la validation : un brouillon invalide est aussi un travail à protéger.
     app.dirty.store(dirty, Ordering::Relaxed);
     profile.validate()?;
-    app.engine.set_profile(&profile).map_err(|e| vec![e])?;
-    // L'écoute du profil B passe aussi par ici : elle n'est pas un brouillon.
-    if profile.id == app.store().settings.active_profile {
-        app.set_draft(dirty.then_some(profile));
+    {
+        // L'écoute du profil B passe aussi par ici, même quand B est la version enregistrée du profil
+        // actif : elle ne remplace pas le brouillon.
+        let s = app.store();
+        if profile.id == s.active().id {
+            if !dirty {
+                app.set_draft(None);
+            } else if s.differs(&profile) {
+                app.set_draft(Some(profile.clone()));
+            }
+        }
     }
-    Ok(())
+    app.engine.set_profile(&profile).map_err(|e| vec![e])
 }
 
 #[derive(Serialize)]

@@ -97,7 +97,8 @@ class AppState {
 
   toast(level: Toast['level'], text: string): void {
     const id = ++this.toastId;
-    this.toasts = [...this.toasts.slice(-3), { id, level, text }];
+    // Un message répété remplace le précédent au lieu de s'empiler.
+    this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-3), { id, level, text }];
     setTimeout(() => this.dismiss(id), level === 'error' ? 9000 : level === 'warn' ? 7000 : 4000);
   }
   dismiss(id: number): void {

@@ -197,13 +197,15 @@ class AppState {
   toast(level: Toast['level'], text: string): void {
     const id = ++this.toastId;
     this.toasts = stack(this.toasts, { id, level, text });
-    this.expireAfter(id, Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
+    this.expireAfter(id, level, Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
   }
   /** Le délai recommence au retour dans VECTOR : un message arrivé pendant un jeu n'a pas été lu. */
-  private expireAfter(id: number, ms: number): void {
-    const later = (): void => addEventListener('focus', () => this.expireAfter(id, ms), { once: true });
-    if (!document.hasFocus()) return later();
-    setTimeout(() => (document.hasFocus() ? this.expire(id) : later()), ms);
+  private expireAfter(id: number, level: Toast['level'], ms: number): void {
+    const later = (): void => addEventListener('focus', () => this.expireAfter(id, level, ms), { once: true });
+    // La vue compacte reste sous les yeux pendant le jeu : une simple information ne doit pas y cacher le stick.
+    const read = (): boolean => document.hasFocus() || (this.mini && (level === 'ok' || level === 'info'));
+    if (!read()) return later();
+    setTimeout(() => (read() ? this.expire(id) : later()), ms);
   }
   /** Un message survolé, ou parcouru au clavier, attend la fin de sa lecture. */
   private expire(id: number): void {
@@ -221,6 +223,16 @@ class AppState {
       this.toast('error', errorText(e));
       return undefined;
     }
+  }
+
+  /** Vue compacte, devant les autres fenêtres. Jamais au lancement. */
+  mini = $state(false);
+  /** Même valeur, hors de Svelte : une page qui se ferme y lirait encore l'ancien état de `mini`. */
+  miniNow = false;
+  async setMini(on: boolean): Promise<void> {
+    // Après un refus, Rust a remis la fenêtre complète.
+    this.miniNow = (await this.run(async () => (await api.setMini(on), on))) ?? false;
+    this.mini = this.miniNow;
   }
 
   async refreshSystem(): Promise<void> {

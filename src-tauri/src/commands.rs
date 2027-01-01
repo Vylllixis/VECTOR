@@ -354,6 +354,12 @@ fn save_settings(app: A, window: tauri::WebviewWindow, mut settings: Settings) -
     app.engine.set_rate(rate)
 }
 
+/// Vue compacte, gardée devant les autres fenêtres, ou retour à la fenêtre complète.
+#[tauri::command(async)]
+fn set_mini(window: tauri::WebviewWindow, on: bool) -> R<()> {
+    crate::mini::set(&window, on)
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemInfo {
@@ -693,6 +699,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         restore_backup,
         save_settings,
         system_info,
+        set_mini,
         export_diagnostic,
         diagnostic_text,
         check_update,

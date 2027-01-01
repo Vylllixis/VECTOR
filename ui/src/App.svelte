@@ -7,6 +7,7 @@
   import Ext from './lib/Ext.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { MODES, SIGNALS } from './lib/labels';
+  import Mini from './lib/Mini.svelte';
   import Modal from './lib/Modal.svelte';
   import NewsDialog from './lib/NewsDialog.svelte';
   import OutputDialog from './lib/OutputDialog.svelte';
@@ -14,7 +15,7 @@
   import UpdateDialog from './lib/UpdateDialog.svelte';
   import { picker } from './lib/picker';
   import { tip } from './lib/tip';
-  import type { Mode } from './lib/types';
+  import type { Mode, Toast } from './lib/types';
   import Buttons from './pages/Buttons.svelte';
   import Calibration from './pages/Calibration.svelte';
   import Curves from './pages/Curves.svelte';
@@ -36,6 +37,11 @@
   $effect(() => {
     if (app.ready || app.fatal) document.getElementById('attente')?.remove();
   });
+  /** Une question ne tient pas dans la vue compacte. */
+  $effect(() => {
+    if (app.mini && app.closing) void app.setMini(false);
+  });
+  const gravity = (t: Toast): number => ['info', 'ok', 'warn', 'error'].indexOf(t.level);
   let output = $state(false);
   let naming = $state(false);
   let name = $state('');
@@ -66,6 +72,7 @@
   /** Le contrôle actif vient de disparaître avec sa page ou sa barre : la tabulation repart du contenu. */
   $effect(() => {
     void app.page;
+    void app.mini;
     void app.dirty;
     void app.mode;
     void app.slot;
@@ -117,6 +124,8 @@
     }
     if (!e.ctrlKey || e.altKey || !app.ready) return;
     const k = e.key.toLowerCase();
+    // Vue compacte : ni réglage, ni page, ni enregistrement ne changent sans que rien ne le montre.
+    if (app.mini && (['s', 'z', 'y'].includes(k) || /^Digit[1-9]$/.test(e.code))) return e.preventDefault();
     // Un dialogue attend une réponse : rien ne change derrière lui. Ctrl+Z y annule la frappe, Ctrl+0 le zoom.
     if (document.querySelector('dialog') && (['s', 'z', 'y'].includes(k) || /^Digit/.test(e.code))) {
       if (k === 's') e.preventDefault();
@@ -152,6 +161,8 @@
 {#if app.fatal}
   <div class="fatal"><h1>VECTOR n’a pas pu démarrer</h1><p>Fermez cette fenêtre, puis relancez VECTOR. Vos profils restent sur ce PC.</p><p class="sel">{app.fatal}</p>
     <p><Ext to="data">Ouvrir le dossier des données</Ext> · <Ext to="troubleshooting">Dépannage</Ext> · <Ext to="report">Le signaler</Ext></p></div>
+{:else if app.ready && app.mini}
+  <Mini />
 {:else if app.ready}
   <div class="shell" class:small>
     <nav aria-label="Navigation principale">
@@ -201,8 +212,9 @@
   <div class="row" style="justify-content:flex-end"><button class="btn primary" onclick={() => close(false)}>Rester dans VECTOR</button><button class="btn danger" onclick={() => close(true)}>Quitter sans enregistrer</button></div>
 </Modal>{/if}
 
-<div class="toasts" aria-live="polite" bind:this={toasts}>
-  {#each app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" data-toast={t.id} onclick={(e) => closeToast(t.id, e.detail === 0)}><Icon name="error" size={14} /></button></div>{/each}
+<!-- Vue compacte : un seul message, le plus grave puis le plus récent. Les autres attendent la fenêtre complète. -->
+<div class="toasts" class:one={app.mini} aria-live="polite" bind:this={toasts}>
+  {#each app.mini ? app.toasts.toSorted((a, b) => gravity(a) - gravity(b) || a.id - b.id).slice(-1) : app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" data-toast={t.id} onclick={(e) => closeToast(t.id, e.detail === 0)}><Icon name="error" size={14} /></button></div>{/each}
 </div>
 
 <style>
@@ -241,6 +253,9 @@
   main { min-height: 0; overflow: hidden; outline: none; }
   .toasts { position: fixed; left: 50%; translate: -50% 0; bottom: 92px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
   @media (max-height: 560px) { .toasts { bottom: 12px; max-height: calc(100vh - 24px); overflow: auto; } }
+  .toasts.one { bottom: 6px; width: calc(100vw - 12px); }
+  .one .toast { padding: 6px 8px; font-size: 12px; }
+  .one .toast span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .toast { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 8px 24px var(--shade); font-size: 13.5px; white-space: pre-line; animation: tin var(--t3) var(--ease); }
   .toast span { flex: 1; min-width: 0; max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
   .toast button { display: grid; padding: 2px; border: 0; background: none; color: var(--text2); cursor: pointer; }

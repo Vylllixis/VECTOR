@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** Affichage à retrouver au retour de la vue compacte, qui remplace toute la page. */
+  let kept: { view: View; shown: 'input' | 'output'; polar: boolean; trails: boolean; frozen: boolean; panel: boolean } | null = null;
+</script>
+
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import Act from '../lib/Act.svelte';
@@ -16,16 +21,21 @@
   import StickSettings from './StickSettings.svelte';
 
   /** Ailleurs, rien ne dirait que le moteur joue l'autre version. */
-  onDestroy(() => void app.leaveB());
+  onDestroy(() => {
+    if (app.miniNow) kept = { view, shown, polar, trails, frozen, panel };
+    else void app.leaveB();
+  });
   /** Un brouillon refusé par le moteur ne pourrait pas reprendre la main après l'écoute. */
   let invalid = $derived(!app.listeningB && app.errors.length > 0 && 'Corrigez d’abord le réglage signalé en rouge.');
 
-  let view = $state<View>('overlay');
-  let shown = $state<'input' | 'output'>('input');
-  let polar = $state(false);
-  let trails = $state(true);
-  let frozen = $state(false);
-  let panel = $state(innerWidth >= 1000);
+  const was = kept;
+  kept = null;
+  let view = $state<View>(was?.view ?? 'overlay');
+  let shown = $state<'input' | 'output'>(was?.shown ?? 'input');
+  let polar = $state(was?.polar ?? false);
+  let trails = $state(was?.trails ?? true);
+  let frozen = $state(was?.frozen ?? false);
+  let panel = $state(was?.panel ?? innerWidth >= 1000);
   let wide = $state(innerWidth >= 1000);
   let toggle: HTMLButtonElement;
   /** Fenêtre étroite : le panneau couvre le graphique, Échap le referme. Dans un champ, Échap annule d'abord la frappe. */
@@ -88,6 +98,7 @@
     <button class="btn icon" aria-pressed={polar} aria-label="Grille polaire" use:tip={'Grille polaire'} onclick={() => (polar = !polar)}><Icon name="lab" /></button>
     <button class="btn icon" aria-pressed={trails} aria-label="Trajectoire récente" use:tip={'Trajectoire de la dernière seconde'} onclick={() => (trails = !trails)}><Icon name="curves" /></button>
     <button class="btn icon" aria-pressed={frozen} aria-label="Figer le graphique" use:tip={'Figer l’affichage. Le moteur continue.'} onclick={() => (frozen = !frozen)}><Icon name={frozen ? 'play' : 'pause'} /></button>
+    <button class="btn icon" aria-label="Vue compacte" use:tip={'Petite fenêtre gardée devant les autres, par exemple un jeu en mode fenêtré'} onclick={() => void app.once(() => app.setMini(true))}><Icon name="pin" /></button>
     <button class="btn icon" aria-label="Effacer les tracés et mesures" use:tip={'Effacer trajectoire, densité et mesures'} onclick={() => { clearTrail(); void api.resetStats(); }}><Icon name="reset" /></button>
     <button class="btn icon" bind:this={toggle} aria-pressed={panel} aria-label="Panneau de réglages" use:tip={'Afficher ou masquer les réglages'} onclick={() => (panel = !panel)}><Icon name="panel" /></button>
   </div>

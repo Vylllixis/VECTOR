@@ -361,6 +361,13 @@ try {
     await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
     const old = await reach();
     assert.ok(old < 1.05, `version enregistrée : ${old}`);
+    // La vue compacte remplace la page sans changer ce que joue le moteur.
+    await a.click('Vue compacte');
+    await a.until('compacte', "return document.querySelector('.mini')?.innerText.includes('Avant modification')");
+    const mini = await reach();
+    assert.ok(mini < 1.05, `vue compacte : ${mini}`);
+    await a.click('Fenêtre complète');
+    await a.until('toujours avant', `return ${ab}?.innerText.startsWith('Avant')`);
     await shot('lab-avant');
     await a.ev(`${ab}.click()`);
     await a.until('après', `return ${ab}.innerText.startsWith('Après')&&document.querySelector('aside select').value==='square'`);
@@ -507,6 +514,34 @@ try {
     const rel = await a.inv('export_profile', { id: 'mon-r-glage' });
     const p = await a.inv('import_profile', { text: readFileSync(join(a.dir, rel), 'utf8') });
     assert.equal(p.id, 'mon-r-glage-2');
+  });
+  await test('vue compacte : petite, devant, puis fenêtre complète retrouvée', async () => {
+    // Ce que Windows voit vraiment : taille de la fenêtre et style « toujours devant » (0x8).
+    const real = () => JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', "$k=Add-Type -PassThru -Name W -MemberDefinition '[DllImport(\"user32.dll\",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t);[DllImport(\"user32.dll\")] public static extern int GetWindowLong(IntPtr h,int i);[DllImport(\"user32.dll\")] public static extern bool GetWindowRect(IntPtr h,int[] r);';$h=$k::FindWindow('VectorFenetre',[NullString]::Value);$r=New-Object int[] 4;[void]$k::GetWindowRect($h,$r);ConvertTo-Json @{w=$r[2]-$r[0];h=$r[3]-$r[1];x=$r[0];y=$r[1];top=[bool]($k::GetWindowLong($h,-20) -band 8)}"], { encoding: 'utf8' }));
+    await a.click('Stick Lab');
+    await a.until('bouton', "return !!document.querySelector('[aria-label=\"Vue compacte\"]')");
+    const before = real();
+    await a.click('Grille polaire');
+    assert.equal(before.top, false);
+    await a.click('Vue compacte');
+    await a.until('compacte', "return !!document.querySelector('.mini canvas')");
+    const small = real();
+    assert.ok(small.top && small.w < 500 && small.w < before.w, JSON.stringify(small));
+    await a.size(300, 360);
+    await shot('compacte');
+    assert.equal(await a.ev('return document.documentElement.scrollWidth<=innerWidth'), true);
+    await a.click('Voir le stick droit');
+    await a.until('autre stick', "return document.querySelector('.mini .btn').innerText==='Stick droit'");
+    await a.click('Voir le stick gauche');
+    // Un changement de page invisible surprendrait au retour.
+    await a.key('3', 'Digit3', CTRL);
+    await a.click('Fenêtre complète');
+    await a.until('complète', "return !document.querySelector('.mini')&&!!document.querySelector('nav')");
+    await a.size(1360, 860);
+    assert.deepEqual(real(), before);
+    assert.equal(await a.ev("return document.querySelector('[aria-label=\"Grille polaire\"]')?.getAttribute('aria-pressed')"), 'true', 'affichage retrouvé');
+    await a.until('focus', 'return document.activeElement!==document.body');
+    await a.click('Grille polaire');
   });
   await test('tout sauvegarder, puis retrouver un profil supprimé', async () => {
     await a.click('Profils');

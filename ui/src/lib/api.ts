@@ -8,6 +8,7 @@ export const api = {
   notices: (after: number) => invoke<T.Notice[]>('notices', { after }),
   density: (side: T.Side) => invoke<[number[], number[]]>('density', { side }),
   stats: () => invoke<T.EngineStats>('stats'),
+  setMini: (on: boolean) => invoke<void>('set_mini', { on }),
   resetStats: () => invoke<void>('reset_stats'),
   programs: () => invoke<string[]>('programs'),
   battery: () => invoke<number | null>('battery'),

@@ -52,7 +52,7 @@ Lire un code demande VECTOR 0.11.0 ou plus récent ; le fichier marche avec les 
 ## Tout sauvegarder
 
 En haut de la page Profils, **Tout sauvegarder** range tous vos profils enregistrés et les programmes associés dans un seul fichier,
-`sauvegarde.json`, du dossier des exports. Copiez-le ailleurs que sur ce PC : c'est le but. Une nouvelle sauvegarde ne remplace pas la précédente.
+`sauvegarde.json`, du dossier des exports. Copiez-le ailleurs que sur ce PC, sur une clé USB par exemple. Une nouvelle sauvegarde ne remplace pas la précédente.
 
 Pour la reprendre, ici ou sur un autre PC : **Importer un profil**, puis **Choisir un fichier…**. VECTOR ajoute ce qui manque, sans rien
 remplacer. Un profil fourni que vous aviez modifié arrive à côté de l'original, par exemple « Custom (2) ». Un programme déjà

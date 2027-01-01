@@ -4,20 +4,24 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
-Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
+## [0.9.0] - 2027-01-01
+
+Mettre VECTOR à jour sans quitter l'application, et une seule manette visible dans les jeux. Vérifié en simulation et sur machine virtuelle, pas encore avec une
+vraie manette.
 
 ### Ajouté
-- Avec HidHide installé, VECTOR cache la vraie manette aux jeux pendant la sortie et la rend à l'arrêt : Rocket League ne devrait plus passer en écran partagé. Vérifié avec un faux pilote, pas encore sur matériel réel.
-- Mise à jour dans l'application : **Mettre à jour** apparaît quand une nouvelle version existe. VECTOR la télécharge, vérifie son empreinte, l'installe et se relance. La recherche au démarrage interroge GitHub et se coupe dans Paramètres.
-- Le diagnostic exporté garde la cause d'une panne : dernière coupure de la sortie, dernière erreur interne, versions de Windows et de WebView2. Il ne contient aucun nom d'utilisateur, de profil ou de programme.
-- Une erreur interne est notée sur ce PC et signalée au lancement suivant. Si la fenêtre reste vide, un message dit quoi faire.
-- Guide de dépannage : chaque message important de l'écran y a sa ligne.
+- **Mettre à jour** apparaît dans le menu quand une nouvelle version existe. VECTOR la télécharge, vérifie son empreinte, l'installe et se relance.
+  La recherche au démarrage interroge GitHub et se coupe dans Paramètres. Cette version-ci s'installe encore à la main.
+- Écran partagé dans Rocket League : avec HidHide installé, VECTOR cache la vraie manette aux jeux pendant la sortie et la rend à l'arrêt.
+  Essayé avec un faux pilote seulement, pas encore avec HidHide.
+- Le diagnostic exporté garde la cause d'une panne : dernière coupure de la sortie, dernière erreur interne, versions de Windows et de WebView2.
+  Il ne contient aucun nom d'utilisateur, de profil ou de programme.
+- Une erreur interne est signalée au lancement suivant, une fenêtre vide explique quoi faire, et un guide de dépannage couvre les messages importants.
 
 ### Corrigé
-- Calibration et Diagnostic : une large zone où le stick va moins loin n'est plus signalée à moitié comme un tour mal appuyé. Elle compte dans la correction, et un message propose de refaire la rotation en cas de doute.
-- Les messages ne couvrent plus la page : quatre au plus, une seule confirmation à la fois, et les erreurs restent en priorité.
-- Exporter fonctionne même quand le moteur est arrêté ou ne répond plus.
-- Si le pilote provoque lui-même une erreur interne, la manette virtuelle est retirée et l'arrêt s'affiche.
+- Calibration et Diagnostic : une large zone où le stick va moins loin compte dans la correction au lieu d'être signalée à moitié.
+- Les messages ne couvrent plus la page : quatre au plus, et les erreurs restent en priorité.
+- Exporter fonctionne même quand le moteur est arrêté. Si le pilote provoque une erreur interne, la manette virtuelle est retirée.
 - Deux messages d'erreur montraient le nom d'utilisateur Windows dans un chemin.
 
 ## [0.8.2] - 2027-01-01
@@ -197,7 +201,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.8.2...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.9.0...develop
+[0.9.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.9.0
 [0.8.2]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.2
 [0.8.1]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.0

@@ -521,7 +521,7 @@ impl Store {
         if self.profiles.len() >= MAX_PROFILES {
             return Err("200 profils au maximum : supprimez-en un d’abord.".into());
         }
-        p.name = self.free_name(&p.name);
+        p.name = self.free_name(&p.name, "");
         p.id = self.fresh_id(&p.name);
         p.builtin = false;
         let path = self.path(&p.id)?;
@@ -632,7 +632,7 @@ impl Store {
         let old = self.get(&p.id).cloned();
         if let Some(o) = &old {
             if o.name != p.name {
-                p.name = self.free_name(&p.name);
+                p.name = self.free_name(&p.name, &p.id);
             }
             p.builtin = o.builtin;
             self.archive(o)?;
@@ -763,12 +763,12 @@ impl Store {
             .get(from)
             .cloned()
             .ok_or("Profil source introuvable.")?;
-        self.add(p, &self.free_name(name.trim()))
+        self.add(p, &self.free_name(name.trim(), ""))
     }
 
     pub fn import(&mut self, text: &str) -> Result<Profile, String> {
         let p = Profile::from_json(text).map_err(|e| e.join("\n"))?;
-        let name = self.free_name(&p.name);
+        let name = self.free_name(&p.name, "");
         self.add(p, &name)
     }
 
@@ -779,8 +779,13 @@ impl Store {
     }
 
     /// « Nom », puis « Nom (2) » : deux profils de même nom seraient impossibles à distinguer dans la liste.
-    fn free_name(&self, name: &str) -> String {
-        let taken = |n: &str| self.profiles.iter().any(|p| p.name == n);
+    /// Le profil `own` ne se gêne pas lui-même.
+    fn free_name(&self, name: &str, own: &str) -> String {
+        let taken = |n: &str| {
+            self.profiles
+                .iter()
+                .any(|p| p.id != own && p.name.to_lowercase() == n.to_lowercase())
+        };
         if !taken(name) {
             return name.into();
         }

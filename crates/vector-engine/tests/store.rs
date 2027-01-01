@@ -17,12 +17,16 @@ impl Drop for Dir {
 }
 
 #[test]
-fn deux_profils_ne_portent_jamais_le_meme_nom() {
-    let d = Dir::new("noms");
+fn un_nom_deja_pris_recoit_un_numero() {
+    let d = Dir::new("noms-uniques");
     let mut s = Store::open(&d.0).unwrap();
     assert_eq!(s.create("native", "Duel").unwrap().name, "Duel");
     let mut p = s.create("native", " Duel ").unwrap();
     assert_eq!(p.name, "Duel (2)");
+    // Il ne se compte pas lui-même, et la casse ne suffit pas à distinguer deux noms.
+    p.name = "duel".into();
+    p = s.save(p).unwrap();
+    assert_eq!(p.name, "duel (2)");
     // Renommé comme un autre : suffixe. Enregistré sans changer de nom : rien ne bouge.
     p.name = "Native".into();
     let p = s.save(p).unwrap();

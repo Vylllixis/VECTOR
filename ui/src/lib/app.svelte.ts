@@ -59,7 +59,7 @@ class AppState {
   private redoStack = $state.raw<Profile[]>([]);
   private lastKey = '';
   private lastEdit = 0;
-  private sending = false;
+  private sending: Promise<void> | null = null;
   private pending = false;
   /** Dernier brouillon envoyé au moteur. */
   private sent: Profile | null = null;
@@ -244,12 +244,15 @@ class AppState {
   }
 
   /** Envoie toujours le dernier état, avec une seule requête en vol. */
-  private async push(): Promise<void> {
-    if (this.sending) {
-      this.pending = true;
-      return;
-    }
-    this.sending = true;
+  private push(): Promise<void> {
+    this.pending = true;
+    return (this.sending ??= this.drain().finally(() => (this.sending = null)));
+  }
+  /** Attend la réponse du moteur au dernier réglage : `errors` le décrit alors vraiment. */
+  async settled(): Promise<void> {
+    await this.sending;
+  }
+  private async drain(): Promise<void> {
     do {
       this.pending = false;
       if (!this.compare) this.listeningB = false; // plus rien à écouter
@@ -273,7 +276,6 @@ class AppState {
       }
       await this.refreshPreviews();
     } while (this.pending);
-    this.sending = false;
   }
 
   async refreshPreviews(): Promise<void> {

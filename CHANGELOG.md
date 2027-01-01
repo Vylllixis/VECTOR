@@ -13,7 +13,7 @@ Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie mane
 - Copier un stick vers l'autre garde le centre de chacun, qui corrige un défaut propre à chaque stick.
 - Calibration : elle ne se dit plus appliquée quand un autre réglage la bloque.
 - Stick Lab : pendant un refus, le fond montre ce qui agit vraiment.
-- Deux profils ne peuvent plus porter le même nom.
+- Un profil créé ou renommé avec un nom déjà pris reçoit un numéro, et VECTOR le dit.
 - Messages d'erreur qui disent quoi changer, et limites « gauche » et « droite » bien nommées dans les comparaisons.
 
 ## [0.8.1] - 2027-01-01

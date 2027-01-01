@@ -223,11 +223,20 @@ try {
     await a.click('Gâchettes');
     await a.until('page', "return !!document.querySelector('.bars')");
     // Aucun curseur ne mène à une valeur refusée.
-    const top = (l) => a.ev(`return +[...document.querySelectorAll('.field')].find(f=>f.innerText.startsWith('${l}')).querySelector('input[type=range]').max`);
-    assert.ok((await top('Sortie minimale')) < 1);
+    const slide = (l, v) => a.ev(`const r=[...document.querySelectorAll('.field')].find(f=>f.innerText.startsWith('${l}')).querySelector('input[type=range]');r.value='${v}';r.dispatchEvent(new Event('input',{bubbles:true}));return +r.value`);
+    const reads = (l, v) => a.until(`${l} à ${v}`, `return document.querySelector('[aria-label="${l}, valeur exacte"]').value==='${v}'`);
+    assert.equal(await slide('Sortie minimale', 1), 0.995);
+    await reads('Sortie minimale', '99,5');
+    // La pleine course reste accessible au curseur, quelle que soit la sortie minimale.
+    await type('Sortie minimale, valeur exacte', '0,3');
+    await slide('Sortie maximale', 0.5);
+    await reads('Sortie maximale', '50,0');
+    await slide('Sortie maximale', 1);
+    await reads('Sortie maximale', '100,0');
+    await type('Sortie minimale, valeur exacte', '0');
     await type('Zone morte haute, valeur exacte', '40');
-    await a.until('borne liée', "return Math.abs(+[...document.querySelectorAll('.field')].find(f=>f.innerText.startsWith('Zone morte basse')).querySelector('input[type=range]').max-0.55)<1e-6");
     await type('Zone morte basse, valeur exacte', '90');
+    await reads('Zone morte basse', '55,0');
     await sleep(300);
     assert.equal(await a.ev("return document.querySelector('.top .note.error')?.innerText??''"), '');
     await type('Zone morte basse, valeur exacte', '0');

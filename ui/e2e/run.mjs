@@ -797,6 +797,35 @@ try {
     }
     const g = await a.ev("const l=document.querySelector('.lab');return [document.querySelector('.lab .plot').clientHeight,l.scrollHeight-l.clientHeight]");
     assert.ok(g[0] >= 340 && g[1] > 0, `graphique de ${g[0]} px, défilement de ${g[1]} px`);
+    // Toutes les pages : rien ne sort à droite, et le bas reste atteignable. Tous les défauts d'un coup.
+    const bad = [];
+    const over = `const w=innerWidth,out=[...document.querySelectorAll('.page *, dialog *')].filter(e=>{const r=e.getBoundingClientRect();if(!r.width||r.right<=w+1)return false;for(let p=e.parentElement;p;p=p.parentElement)if(p!==document.querySelector('.page')&&/auto|scroll|hidden/.test(getComputedStyle(p).overflowX))return false;return true}).slice(0,3).map(e=>e.tagName+'.'+e.className+' '+(e.innerText||'').slice(0,30));const p=document.querySelector('.page');return [document.documentElement.scrollWidth>w?'page élargie':'',p&&p.scrollWidth>p.clientWidth+1?'contenu élargi':'',...out].filter(Boolean).join(' | ')`;
+    for (const [w, h, s] of [[760, 440, 1], [512, 344, 2]]) {
+      await a.size(w, h, s);
+      for (const n of ['Accueil', 'Courbes', 'Gâchettes', 'Boutons', 'Calibration', 'Diagnostic', 'Profils', 'Paramètres']) {
+        await a.click(n);
+        await a.until(n, `return document.title.startsWith('${n}')`);
+        await sleep(250);
+        const o = await a.ev(over);
+        if (o) bad.push(`${n} à ${w} : ${o}`);
+        await shot(`petit-${w}-${n}`);
+      }
+      await a.click('Profils');
+      await a.until('page', "return !!document.querySelector('.list .acts button')");
+      for (const open of ["[...document.querySelectorAll('.list li.on .acts button')].find(b=>b.innerText.trim()==='Partager').click()", "[...document.querySelectorAll('header button')].find(b=>b.innerText==='Importer un profil').click()"]) {
+        await a.ev(open);
+        await a.until('dialogue', "return !!document.querySelector('dialog .code')");
+        await sleep(250);
+        const o = await a.ev(over);
+        if (o) bad.push(`dialogue à ${w} : ${o}`);
+        // Le dernier bouton se montre en défilant, sans sortir de la fenêtre.
+        const seen = await a.ev("const b=[...document.querySelectorAll('dialog .btn')].at(-1);b.scrollIntoView({block:'nearest'});const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight");
+        if (!seen) bad.push(`dialogue à ${w} : bouton hors de portée`);
+        await shot(`petit-${w}-dialogue-${open.includes('Partager') ? 'partager' : 'importer'}`);
+        await closeDialog();
+      }
+    }
+    assert.deepEqual(bad, []);
     await a.size(1360, 860);
   });
   await test('dialogues : bouton Fermer, refus visible, focus rendu', async () => {

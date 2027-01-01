@@ -1,0 +1,24 @@
+name: Un problème
+description: VECTOR ne fait pas ce qu'il devrait
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: Que s'est-il passé ?
+      description: Ce que vous faisiez, ce que vous attendiez, ce qui est arrivé. Le message exact aide beaucoup.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version de VECTOR
+      description: En bas de la page Paramètres
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Manette et connexion
+      placeholder: Wolverine V4 Pro, USB
+  - type: textarea
+    attributes:
+      label: Diagnostic
+      description: Page Diagnostic, bouton Exporter, puis glissez ici le fichier de %LOCALAPPDATA%\VECTOR\exports. Il ne contient ni votre nom ni de numéro de série.

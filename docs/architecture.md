@@ -1,0 +1,78 @@
+# Architecture
+
+VECTOR lit la manette mille fois par seconde, transforme chaque lecture, l'affiche et, si vous l'avez demandé, la transmet.
+L'affichage ne peut jamais ralentir ce trajet.
+
+```mermaid
+flowchart LR
+  M[Manette] -->|XInput| L[Lecture]
+  S[Signal simulé] --> L
+  L --> C[Calcul du profil]
+  C --> V[Interface]
+  C -.->|sortie active seulement| G[ViGEmBus]
+  G -.-> J[Jeu]
+```
+
+## Le trajet du signal
+
+Chaque stick traverse les mêmes étapes, dans cet ordre : centrage, filtre, rotation, aimant d'angle, zone morte, courbe, forme,
+sensibilité, limites. Le détail et les formules sont dans [Mathématiques](mathematiques.md).
+
+Deux garanties sont testées : le profil Native rend **exactement** l'entrée, et le fond du Stick Lab est calculé par le même code
+que la sortie. L'aperçu ne peut donc pas mentir.
+
+## Les morceaux
+
+| Dossier | Rôle | Technologie |
+|---|---|---|
+| `crates/vector-core` | Le calcul, sans Windows, ni fichiers, ni horloge | Rust |
+| `crates/vector-engine` | Lecture, boucle, sortie, fichiers | Rust, API Windows |
+| `src-tauri` | Fenêtre, commandes exposées à l'interface, installateur | Tauri |
+| `ui` | Interface | Svelte, TypeScript, three.js pour la 3D |
+| `tools/vector-verify` | Contrôle indépendant : aucun code commun avec VECTOR | Rust |
+
+Remplacer la lecture ou la sortie revient à écrire un `Input` ou un `Output` (`io.rs`). Les tests s'en servent pour brancher une
+fausse manette et une fausse sortie.
+
+## Pourquoi ces choix
+
+- **Rust** pour le trajet du signal : aucune pause de ramasse-miettes, aucune allocation par lecture.
+- **Calcul pur et séparé** : même entrée, même résultat, donc tout se teste sans manette.
+- **Tauri** plutôt qu'un navigateur embarqué : l'installateur pèse environ 8 Mo, car Windows 11 fournit déjà WebView2.
+- **L'interface vient chercher la dernière image** au lieu de recevoir mille messages par seconde.
+- **Un outil de contrôle à part** : une erreur commune aux deux programmes passerait inaperçue.
+
+Les autres arbitrages, avec leurs contreparties, sont dans [Décisions](decisions.md). L'étude de départ est conservée dans
+[Faisabilité](recherche/faisabilite.md).
+
+## La boucle
+
+Un fil prioritaire lit, transforme, transmet, puis publie le dernier état sous un verrou court. Cadence : 1 000 Hz par défaut, de 250
+à 2 000 au choix, 20 Hz sans manette. Il attend sur un minuteur haute résolution, sans tourner à vide. Les statistiques gardent
+tout dans des tampons bornés ; seul l'affichage est allégé.
+
+## Sûreté de la sortie
+
+| Risque | Réponse |
+|---|---|
+| Relire sa propre sortie | L'emplacement virtuel est exclu de la lecture ; s'il est inconnu, la sortie ne démarre pas |
+| Bouton resté enfoncé | Neutre envoyé à la perte de la manette, au changement d'emplacement ou de mode, à l'arrêt |
+| Mauvaise manette reprise | Après une perte, les emplacements déjà occupés ne sont pas repris d'office |
+| Erreur d'envoi ou erreur interne | Manette virtuelle retirée, retour en lecture seule, message |
+| Activation trop lente | Après 10 s, l'échec est annoncé et la sortie ne démarre plus |
+| Veille | Sortie coupée : Windows peut réattribuer les emplacements |
+| Plantage | Windows ferme la connexion, le pilote retire la manette ; VECTOR redémarre en lecture seule |
+| Simulation envoyée à un jeu | Impossible : la sortie exige une vraie manette |
+
+## Données
+
+JSON versionné, 256 Kio au plus, champs inconnus refusés. Chaque écriture passe par un fichier temporaire puis un remplacement :
+une coupure laisse l'ancien ou le nouveau, jamais un mélange. Un fichier illisible est mis de côté, jamais supprimé.
+
+## Vie privée
+
+- Aucun réseau : contenu embarqué, politique de contenu stricte, aucun module réseau. WebView2 se connectait de lui-même à un
+  service Microsoft ; ces services sont coupés dans `main.rs`, à recontrôler quand Windows met WebView2 à jour.
+- L'interface n'a accès qu'aux commandes de `commands.rs`, ni aux fichiers ni au système.
+- L'arrêt d'urgence est un raccourci déclaré à Windows : aucune frappe n'est interceptée.
+- L'activation automatique lit seulement des noms d'exécutables. Aucun programme n'est ouvert.

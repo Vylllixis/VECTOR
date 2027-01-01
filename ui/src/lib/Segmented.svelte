@@ -24,5 +24,5 @@
   .seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; }
   button { min-height: 26px; padding: 0 11px; border: 0; border-radius: 5px; background: none; color: var(--text2); cursor: pointer; white-space: nowrap; transition: background var(--t2), color var(--t1); }
   button:hover { color: var(--text); }
-  button[aria-checked='true'] { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--line2); }
+  button[aria-checked='true'] { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--ctl); }
 </style>

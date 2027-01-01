@@ -1,5 +1,5 @@
 :root {
-  --bg: #090c11; --bg2: #10151d; --surface: #161d27; --raised: #1c2531; --line: #293443; --line2: #3a485b;
+  --bg: #090c11; --bg2: #10151d; --surface: #161d27; --raised: #1c2531; --line: #293443; --line2: #3a485b; --ctl: #66768c;
   --text: #f1f5f9; --text2: #a0aec0; --out: #a78bfa; --ok: #36d399; --warn: #fbbf24; --err: #fb7185;
   --accent: #54d6ff; --in: var(--accent);
   --ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
@@ -35,19 +35,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer;
   transition: background var(--t1), border-color var(--t1), transform var(--t2) var(--ease), opacity var(--t1);
 }
-.btn:hover:not(:disabled) { background: #243040; border-color: var(--line2); }
-.btn:active:not(:disabled) { transform: scale(0.97); }
-.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:hover:not(:disabled, [aria-disabled='true']) { background: #243040; border-color: var(--line2); }
+.btn:active:not(:disabled, [aria-disabled='true']) { transform: scale(0.97); }
+.btn:disabled, .btn[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #061018; font-weight: 600; }
-.btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, white); }
+.btn.primary:hover:not(:disabled, [aria-disabled='true']) { background: color-mix(in srgb, var(--accent) 85%, white); }
 .btn.danger { color: var(--err); }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.ghost:hover:not(:disabled) { background: var(--raised); }
 .btn.icon { width: 32px; padding: 0; }
 .btn[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 
-.input, .select { min-height: 32px; padding: 0 10px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); transition: border-color var(--t1); min-width: 0; }
-.input:hover, .select:hover { border-color: var(--line2); }
+.input, .select { min-height: 32px; padding: 0 10px; background: var(--bg); border: 1px solid var(--ctl); border-radius: var(--r); transition: border-color var(--t1); min-width: 0; }
+.input:hover, .select:hover { border-color: var(--text2); }
 .input[aria-invalid='true'] { border-color: var(--err); }
 .select { padding-right: 6px; cursor: pointer; }
 option { background: var(--surface); }

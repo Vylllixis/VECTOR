@@ -35,7 +35,7 @@
     <label for={id}>{label}</label>
     {#if tech}<button class="help" type="button" aria-label="Détail technique : {label}" use:tip={`${tech}\nDéfaut : ${num(def * u.k, u.d)} ${u.s}. Maj + clic sur − ou + : pas dix fois plus grand.`}><Icon name="info" size={14} /></button>{/if}
     <span class="grow"></span>
-    {#if modified}<button class="help" type="button" {disabled} aria-label="Réinitialiser {label}" use:tip={`Revenir à ${num(def * u.k, u.d)} ${u.s}`} onclick={() => onchange(def)}><Icon name="reset" size={14} /></button>{/if}
+    {#if modified}<button class="help" type="button" {disabled} aria-label="Réinitialiser {label}" use:tip={`Revenir à ${num(def * u.k, u.d)} ${u.s}`} onclick={() => { onchange(def); document.getElementById(id)?.focus(); }}><Icon name="reset" size={14} /></button>{/if}
     <span class="num">
       <button type="button" tabindex="-1" {disabled} aria-label="Diminuer {label}" onclick={(e) => nudge(e, -1)}><Icon name="minus" size={11} /></button>
       <input class="mono" {disabled} inputmode="decimal" aria-label="{label}, valeur exacte" aria-invalid={bad} value={typing ?? shown}
@@ -49,7 +49,7 @@
       <button type="button" tabindex="-1" {disabled} aria-label="Augmenter {label}" onclick={(e) => nudge(e, 1)}><Icon name="plus" size={11} /></button>
     </span>
   </div>
-  <input {id} type="range" {min} {max} {step} {value} {disabled} style="--p:{((value - min) / (max - min)) * 100}%" oninput={(e) => set(e.currentTarget.valueAsNumber)} />
+  <input {id} type="range" {min} {max} {step} {value} {disabled} aria-valuetext="{shown} {u.s}" style="--p:{((value - min) / (max - min)) * 100}%" oninput={(e) => set(e.currentTarget.valueAsNumber)} />
   {#if hint || unit === 'pct'}<p class="hint"><span>{hint}</span>{#if unit === 'pct'}<span class="mono">{num(value, 3)}</span>{/if}</p>{/if}
 </div>
 
@@ -59,8 +59,8 @@
   .head { display: flex; align-items: center; gap: 4px; min-height: 26px; }
   .help { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text2); cursor: pointer; transition: color var(--t1); }
   .help:hover { color: var(--text); }
-  .num { display: inline-flex; align-items: center; height: 26px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; transition: border-color var(--t1); }
-  .num:hover, .num:focus-within { border-color: var(--line2); }
+  .num { display: inline-flex; align-items: center; height: 26px; background: var(--bg); border: 1px solid var(--ctl); border-radius: 5px; transition: border-color var(--t1); }
+  .num:hover, .num:focus-within { border-color: var(--text2); }
   .num button { display: grid; place-items: center; width: 20px; height: 24px; padding: 0; border: 0; background: none; color: var(--text2); cursor: pointer; }
   .num button:hover { color: var(--text); }
   .num input { width: 46px; border: 0; background: none; text-align: right; padding: 0; font-size: 12.5px; outline: none; user-select: text; }

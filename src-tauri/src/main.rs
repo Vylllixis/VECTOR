@@ -172,6 +172,8 @@ fn main() {
                 .background_color(tauri::window::Color(9, 12, 17, 255))
                 .data_directory(dir.join("webview"))
                 .additional_browser_args(BROWSER_ARGS)
+                // Ctrl + molette, Ctrl + « + », « − » et 0 : indispensable pour une vue basse.
+                .zoom_hotkeys_enabled(true)
                 .on_navigation(|u| {
                     u.host_str().is_some_and(|h| h == "tauri.localhost") || u.scheme() == "tauri"
                 })

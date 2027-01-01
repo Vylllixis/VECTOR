@@ -43,6 +43,7 @@ Le fond du graphique montre l'effet réel du réglage : il est calculé par le m
 | `Ctrl+S` | Enregistrer le profil |
 | `Ctrl+Z`, `Ctrl+Y` | Annuler, rétablir |
 | `Ctrl+1` à `Ctrl+9` | Changer de page |
+| `Ctrl+molette`, `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Agrandir, réduire, taille normale |
 
 ## Manette en 3D
 

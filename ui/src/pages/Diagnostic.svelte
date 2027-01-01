@@ -39,8 +39,13 @@
     };
   });
   // Le moteur a arrêté l'enregistrement : analyser ce morceau comme une mesure complète tromperait.
+  let seen = false;
   $effect(() => {
-    if (!measuring || (app.view?.connected && app.mode === source)) return;
+    if (!measuring) return void (seen = false);
+    const on = app.view?.recording ?? false;
+    const lost = seen && !on;
+    seen ||= on;
+    if (!lost && app.view?.connected && app.mode === source) return;
     measuring = false;
     cut = true;
     void api.stopRecording();
@@ -102,9 +107,9 @@
     <h2>Mesurer le stick</h2>
     <p>Démarrez, puis laissez le stick au repos pour mesurer drift et bruit, tournez-le en butée pour la circularité, ou relâchez-le plusieurs fois pour le retour au centre. 60 000 lectures au maximum, soit une minute à 1 000 Hz.</p>
     <div class="row wrap"><Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => { if (!measuring) app.side = s; }} />
-      <Act kind={measuring ? '' : 'primary'} why={!app.view?.connected && 'Branchez une manette ou lancez la simulation pour mesurer.'} onclick={toggleMeasure}>{measuring ? 'Terminer et analyser' : 'Démarrer la mesure'}</Act>
+      <Act kind={measuring ? '' : 'primary'} why={!app.view?.connected && (app.unread ? 'La manette branchée est dans un mode que VECTOR ne lit pas.' : 'Branchez une manette ou lancez la simulation pour mesurer.')} onclick={toggleMeasure}>{measuring ? 'Terminer et analyser' : 'Démarrer la mesure'}</Act>
       {#if measuring}<span class="mono dim">{app.view?.recorded ?? 0} lectures</span>{/if}</div>
-    {#if cut}<div class="note warn" role="alert" style="margin-top:12px"><Icon name="warn" /><span>Mesure interrompue : la manette s’est débranchée ou le mode a changé. Recommencez-la.</span></div>{/if}
+    {#if cut}<div class="note warn" role="alert" style="margin-top:12px"><Icon name="warn" /><span>Mesure interrompue par un débranchement, une veille ou un changement de mode. Recommencez-la.</span></div>{/if}
     {#if m}
       {#if source === 'simulation'}<div class="note warn" style="margin-top:12px"><Icon name="warn" /><span>Données simulées : ces résultats ne décrivent pas votre manette.</span></div>{/if}
       <p class="dim" style="margin-top:12px">{SIDE_LABEL[app.side]} : {m.samples} lectures sur {num(m.durationS, 1)} s, à la cadence de lecture de VECTOR.</p>

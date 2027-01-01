@@ -236,7 +236,7 @@ fn main() {
                 .title(TITLE)
                 .window_classname(WINDOW_CLASS)
                 .inner_size(1360.0, 860.0)
-                .min_inner_size(760.0, 540.0)
+                .min_inner_size(760.0, 440.0)
                 // Petit écran ou forte mise à l'échelle : la barre de titre doit rester accessible.
                 .prevent_overflow()
                 .center()

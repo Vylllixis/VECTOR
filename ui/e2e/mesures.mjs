@@ -27,6 +27,8 @@ const run = async (name, seconds) => {
 };
 try {
   await a.until('démarrage', "return !!document.querySelector('.shell')");
+  // Sans le focus, l'affichage passe à 30 images/s : la mesure porte sur la pleine cadence.
+  await a.cmd('Emulation.setFocusEmulationEnabled', { enabled: true });
   await sleep(1500);
   await run('Analyse, accueil', 8);
   await a.inv('set_mode', { mode: 'simulation' });

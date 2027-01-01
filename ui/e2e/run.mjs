@@ -35,8 +35,14 @@ const closeDialog = async () => {
 const CTRL = 2;
 
 try {
-  await a.size(1360, 860);
   await a.until('démarrage', "return !!document.querySelector('.shell')");
+  await test('la fenêtre tient dans l’écran', async () => {
+    const w = await a.ev('return [screenX,screenY,outerWidth,outerHeight,screen.availWidth,screen.availHeight]');
+    console.log('     fenêtre et écran :', w.join(' '));
+    // 10 px : bordures invisibles de Windows.
+    assert.ok(w[0] >= -10 && w[1] >= -10 && w[0] + w[2] <= w[4] + 10 && w[1] + w[3] <= w[5] + 10, w.join());
+  });
+  await a.size(1360, 860);
   await test('démarre en lecture seule, profil Native', async () => {
     assert.equal((await frame()).mode, 'analysis');
     assert.match(await text('.prof'), /Profil actif/);

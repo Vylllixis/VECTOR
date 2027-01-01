@@ -459,11 +459,19 @@ fn calibration_par_le_moteur() {
         w.lock().unwrap().pads[0] = pad(c, s, i + 2);
         std::thread::sleep(Duration::from_millis(4));
     }
-    for s in [Step::Cardinals, Step::Diagonals, Step::Release] {
+    for s in [Step::Cardinals, Step::Diagonals] {
         e.calib_step(Side::Left, s);
+        for i in 0..16u32 {
+            let (s, c) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
+            w.lock().unwrap().pads[0] = pad(c, s, i + 100);
+            std::thread::sleep(Duration::from_millis(8));
+        }
     }
+    e.calib_step(Side::Left, Step::Release);
+    assert!(frame(&e).recording);
     // Étape relâchement arrêtée aussitôt : refusée, pas « erreur de retour 0 % ».
     e.stop_recording();
+    assert!(!frame(&e).recording);
     assert!(e
         .calib_report(&StickConfig::default())
         .unwrap_err()

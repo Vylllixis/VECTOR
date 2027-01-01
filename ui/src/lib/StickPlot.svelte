@@ -31,13 +31,14 @@
   /** Position sondée au clavier, en coordonnées du stick. */
   let aim = $state.raw<Vec2 | null>(null);
   const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  const still = $derived(view === 'density' || view === 'history');
   const spoken = $derived.by(() => {
-    if (!aim || !app.map) return '';
+    if (!aim || !app.map || still) return '';
     const out = app.map.sample(aim);
     return `Stick ${signed(aim.x)}, ${signed(aim.y)}. Sortie ${signed(out.x)}, ${signed(out.y)}. ${describe(app.map.zoneAt(aim), out)}.`;
   });
   function keys(e: KeyboardEvent): void {
-    if (e.ctrlKey || e.altKey || view === 'density' || view === 'history') return;
+    if (e.ctrlKey || e.altKey || still) return;
     const d = ARROWS[e.key];
     if (d) {
       const step = e.shiftKey ? 0.01 : 0.05;
@@ -148,9 +149,10 @@
     ctx.drawImage(back, 0, 0);
     ctx.restore();
     const analysis = frame?.mode === 'analysis';
+    const alone = view === 'output' && !!aim; // au clavier, le point doit se voir même sans l'entrée
     for (const [kind, p] of plots) {
       if (!frame?.connected || view === 'density') {
-        if (kind !== 'output') look(p, cIn, cOut);
+        if (kind !== 'output' || alone) look(p, cIn, cOut);
         continue;
       }
       if (trails) {
@@ -169,7 +171,7 @@
       if (kind !== 'input' && !analysis) marker(p, s.output, 'diamond', cOut);
       if (kind !== 'output') marker(p, s.raw, 'ring', cIn);
       if (kind !== 'input' && frame.observed) marker(p, frame.observed[app.side], 'cross', color('--ok'));
-      if (kind !== 'output') look(p, cIn, cOut);
+      if (kind !== 'output' || alone) look(p, cIn, cOut);
     }
   }
 
@@ -196,7 +198,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_interactive_element_to_noninteractive_role -->
-<canvas bind:this={canvas} tabindex="0" role="application" aria-label="Graphique du stick. Les flèches déplacent un point pour lire la sortie calculée, avec Maj pour avancer finement. Échap l’efface." onkeydown={keys} onblur={() => (aim = null)} onpointermove={(e) => ((mouse = { x: e.offsetX, y: e.offsetY }), (aim = null))} onpointerleave={() => (mouse = null)}></canvas>
+<canvas bind:this={canvas} tabindex={still ? undefined : 0} role={still ? 'img' : 'application'} aria-label={view === 'history' ? 'Historique des axes sur cinq secondes' : view === 'density' ? 'Densité des positions du stick' : 'Graphique du stick. Les flèches déplacent un point pour lire la sortie calculée, avec Maj pour avancer finement. Échap l’efface.'} onkeydown={keys} onblur={() => (aim = null)} onpointermove={(e) => ((mouse = { x: e.offsetX, y: e.offsetY }), (aim = null))} onpointerleave={() => (mouse = null)}></canvas>
 <span class="spoken" aria-live="polite">{spoken}</span>
 
 <style>

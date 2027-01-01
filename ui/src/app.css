@@ -42,7 +42,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.primary:hover:not(:disabled, [aria-disabled='true']) { background: color-mix(in srgb, var(--accent) 85%, white); }
 .btn.danger { color: var(--err); }
 .btn.ghost { background: transparent; border-color: transparent; }
-.btn.ghost:hover:not(:disabled) { background: var(--raised); }
+.btn.ghost:hover:not(:disabled, [aria-disabled='true']) { background: var(--raised); }
 .btn.icon { width: 32px; padding: 0; }
 .btn[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 

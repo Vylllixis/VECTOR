@@ -43,7 +43,7 @@ export interface PadTrace { left: StickTrace; right: StickTrace; output: Pad }
 export type TrailPoint = [number, number, number, number, number];
 export interface Frame {
   seq: number; t: number; mode: Mode; connected: boolean; slot: number | null; virtualSlot: number | null;
-  raw: Pad; trace: PadTrace; observed: Pad | null; trail: TrailPoint[]; skipped: number; recorded: number; noticeId: number;
+  raw: Pad; trace: PadTrace; observed: Pad | null; trail: TrailPoint[]; skipped: number; recorded: number; recording: boolean; noticeId: number;
 }
 export interface Notice { id: number; level: 'info' | 'ok' | 'warn' | 'error'; text: string }
 export interface Summary { count: number; mean: number; min: number; max: number; median: number; stdDev: number; p95: number; p99: number }

@@ -9,7 +9,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Zoom de toute l'interface : `Ctrl` avec la molette, `+`, `-` ou `0`.
 - Stick Lab : les flèches déplacent un point sur le graphique pour lire la sortie calculée. La traînée de sortie est plus épaisse que celle d'entrée.
 - Premier lancement : une manette branchée pendant la simulation est signalée, une manette illisible n'est plus dite absente, et les boutons indisponibles expliquent pourquoi.
-- Calibration : une étape ratée se refait aussitôt. Les résultats simulés sont signalés comme tels.
+- Calibration : une étape ratée se refait aussitôt, et une direction oubliée est signalée. Les résultats simulés sont signalés comme tels.
 - Les erreurs s'affichent dans les dialogues, et la calibration annonce ses étapes aux lecteurs d'écran.
 
 ### Corrigé
@@ -17,8 +17,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Après une veille, une manette éteinte n'est plus affichée comme connectée.
 - Un profil venu d'une version plus récente est laissé intact au lieu d'être mis à l'écart.
 - Calibration : changer de mode l'arrête au lieu de fausser le résultat ; un relâchement raté ne fait plus tout reprendre.
-- La fenêtre tient dans l'écran au premier lancement, même petit ou très agrandi.
-- Une mesure coupée par un débranchement est annoncée comme interrompue.
+- La fenêtre est réduite à la taille de l'écran au premier lancement.
+- Une mesure coupée par un débranchement, une veille ou un changement de mode est annoncée comme interrompue.
 - Une valeur tapée est prise en compte par `Ctrl+S`. Un choix refusé par le disque n'est plus affiché comme actif.
 - Stick Lab : la légende et l'état du stick ne recouvrent plus le graphique.
 

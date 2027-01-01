@@ -19,10 +19,13 @@
   let before = $state(false);
   let timer = 0;
   let source = $state(app.mode);
+  /** Change à chaque arrêt : une réponse tardive du moteur ne s'applique pas à la tentative suivante. */
+  let attempt = 0;
   let cur = $derived(CALIB[step]);
 
   const stop = (): void => {
     clearInterval(timer);
+    attempt++;
     running = false;
   };
   onDestroy(() => {
@@ -50,30 +53,34 @@
     const c = cur;
     if (!c || running) return;
     failure = '';
-    await app.run(() => api.calibStep(app.side, c.id));
     running = true;
+    const mine = ++attempt;
+    await app.run(() => api.calibStep(app.side, c.id));
+    if (mine !== attempt) return;
+    let seen = false;
     const end = performance.now() + c.seconds * 1000;
     left = c.seconds;
     timer = window.setInterval(async () => {
       left = Math.max(0, (end - performance.now()) / 1000);
-      if (!app.view?.connected) {
+      const cut = seen && !app.view?.recording;
+      seen ||= !!app.view?.recording;
+      if (cut || !app.view?.connected) {
         stop();
-        failure = 'Manette déconnectée. Rebranchez-la puis recommencez cette étape.';
+        failure = cut && app.view?.connected ? 'Capture interrompue. Recommencez cette étape.' : 'Manette déconnectée. Rebranchez-la puis recommencez cette étape.';
         return;
       }
       if (left > 0) return;
-      stop();
-      const done = step;
+      clearInterval(timer);
       await app.run(() => api.stopRecording());
-      if (step !== done) return; // abandonnée entre-temps
-      await finish(done);
+      await finish(step, mine);
+      if (mine === attempt) running = false;
     }, 50);
   }
   /** Une étape ratée se refait tout de suite, sans attendre la fin des cinq. */
-  async function finish(done: number): Promise<void> {
+  async function finish(done: number, mine: number): Promise<void> {
     try {
       const r = await api.calibReport(app.draft[app.side]);
-      if (step !== done) return;
+      if (mine !== attempt) return;
       if (done === 4) {
         report = r;
         step = 5;
@@ -81,14 +88,15 @@
       }
     } catch (e) {
       const text = String(e);
-      const at = text.includes('rotation') ? 1 : text.includes('relâchement') ? 4 : 0;
-      if (at <= done && step === done) {
+      const at = Math.max(0, ['repos', 'rotation', 'directions', 'diagonales', 'relâchement'].findIndex((k) => text.includes(`Étape ${k}`)));
+      if (mine !== attempt) return;
+      if (at <= done) {
         failure = text;
         step = at;
         return;
       }
     }
-    if (step === done) step += 1;
+    step += 1;
   }
   function apply(): void {
     const r = report;
@@ -125,7 +133,7 @@
         <div class="count"><div class="fill" style="transform:scaleX({running ? 1 - left / cur.seconds : 0})"></div></div>
         <p class="mono dim">{running ? `${num(left, 1)} s, ${app.view?.recorded ?? 0} lectures` : `${cur.seconds} s de capture`}</p>
         <div class="row"><button class="btn primary" aria-disabled={running} onclick={capture}>{running ? 'Capture en cours' : 'Démarrer la capture'}</button>
-          <button class="btn ghost" onclick={() => { stop(); void api.stopRecording(); step = -1; }}>Abandonner</button></div>
+          <button class="btn ghost" onclick={() => { stop(); void api.stopRecording(); step = -1; failure = ''; }}>Abandonner</button></div>
       {:else if report}
         {@const r = report}
         <h2>Résultats, {SIDE_LABEL[app.side].toLowerCase()}</h2>

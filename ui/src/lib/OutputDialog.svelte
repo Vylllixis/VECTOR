@@ -34,11 +34,13 @@
   let ready = $derived(checks.every((c) => c.ok || c.soft));
   async function activate(): Promise<void> {
     busy = true;
-    await app.setMode('output');
+    const from = app.mode;
+    const on = await app.setMode('output', () => cancelled);
     busy = false;
-    // Annulée avant même que le moteur ne commence : l'arrêt est redemandé.
-    if (cancelled) return void (await app.stop());
-    onclose();
+    if (!cancelled) return onclose();
+    // Annulée avant même que le moteur ne commence : l'arrêt est redemandé. L'arrêt ramène en analyse.
+    if (on) await app.stop();
+    if (from === 'preview') await app.setMode('preview');
   }
   let cancelled = false;
   /** Fermer pendant l'activation l'annule : la sortie ne démarre jamais dans le dos de la personne. */

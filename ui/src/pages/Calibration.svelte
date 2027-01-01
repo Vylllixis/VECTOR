@@ -113,10 +113,16 @@
     });
   });
   async function apply(): Promise<void> {
-    // Recalculée sur les réglages du moment : le profil a pu changer depuis l'analyse.
-    const r = await app.run(() => api.calibReport(app.draft[app.side]));
-    if (!r) return;
-    app.editStick('calibration', (s) => Object.assign(s, structuredClone(r.proposal)));
+    // Recalculée sur les réglages du moment : le profil a pu changer depuis l'analyse, ou pendant ce calcul.
+    let r: CalibReport | undefined;
+    for (let base = null; base !== app.draft[app.side]; ) {
+      const now = (base = app.draft[app.side]);
+      r = await app.run(() => api.calibReport(now));
+      if (!r || step !== 5) return;
+    }
+    const fixed = r?.proposal;
+    if (!fixed) return;
+    app.editStick('calibration', (s) => Object.assign(s, structuredClone(fixed)));
     if (app.mode === 'analysis' && !before) void app.setMode('preview');
     app.toast('ok', 'Correction appliquée au brouillon. Annuler reste possible avec Ctrl+Z.');
   }

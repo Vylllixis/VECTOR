@@ -120,7 +120,7 @@
       <div class="dev" class:off={!app.view?.connected}>
         <span class="led" class:sim={app.mode === 'simulation'}></span>
         <span><b>{app.mode === 'simulation' ? 'Simulation' : app.view?.connected ? app.padName : (app.absent?.title ?? 'Aucune manette')}</b>
-          <small>{app.mode === 'simulation' ? app.system?.slots.length ? 'Manette détectée, non utilisée' : 'Signal de test, pas de manette' : app.view?.connected ? `Connectée, emplacement ${(app.view.slot ?? 0) + 1}` : app.slot >= 0 ? `Recherche limitée à l’emplacement ${app.slot + 1}` : app.absent?.act ? 'Non utilisée : voir l’accueil' : app.unread ? 'Mode non pris en charge' : 'Recherche en cours'}</small></span>
+          <small>{app.mode === 'simulation' ? app.system?.slots.length ? 'Manette détectée, non utilisée' : 'Signal de test, pas de manette' : app.view?.connected ? `Connectée, emplacement ${(app.view.slot ?? 0) + 1}` : app.unread ? 'Mode non pris en charge' : app.slot >= 0 ? `Recherche limitée à l’emplacement ${app.slot + 1}` : app.absent?.act ? 'Non utilisée : voir l’accueil' : 'Recherche en cours'}</small></span>
       </div>
       <Segmented label="Mode" value={app.mode as Mode} options={MODES} onchange={(m) => void app.setMode(m)} />
       {#if app.mode === 'simulation'}<select class="select" aria-label="Signal de simulation" value={app.signal} onchange={(e) => { app.signal = e.currentTarget.value as typeof app.signal; void app.run(() => api.setSignal(app.signal, 1)); }}>{#each SIGNALS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select>{/if}

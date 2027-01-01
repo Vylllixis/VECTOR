@@ -260,7 +260,15 @@ try {
     await a.until('annulé', "return !document.querySelector('.dirty')");
     // Profil changé entre l'analyse et l'application : seuls le centre et les zones mortes changent.
     await select('.prof select', 'native');
-    await a.until('autre profil', "return document.querySelector('.prof select').value==='native'&&document.querySelector('.page').innerText.includes('Centre au repos')");
+    const active = async (id) => {
+      const end = Date.now() + 6000;
+      while ((await a.inv('boot')).settings.activeProfile !== id) {
+        assert.ok(Date.now() < end, `profil ${id} jamais activé`);
+        await sleep(50);
+      }
+      await sleep(200); // le brouillon suit la réponse du moteur
+    };
+    await active('native');
     await a.click('Appliquer au brouillon');
     await a.until('correction', "return !!document.querySelector('.dirty')");
     await a.click('Stick Lab');
@@ -268,7 +276,7 @@ try {
     await a.key('z', 'KeyZ', CTRL);
     await a.until('annulé', "return !document.querySelector('.dirty')");
     await select('.prof select', 'mon-r-glage');
-    await a.until('profil rendu', "return document.querySelector('.prof select').value==='mon-r-glage'");
+    await active('mon-r-glage');
   });
   await test('dialogue de sortie : prérequis affichés, activation bloquée', async () => {
     await a.click('Sortie inactive');

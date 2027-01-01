@@ -15,8 +15,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Sortie active : Windows n'est plus interrogé sur les quatre emplacements à chaque affichage de la liste des manettes.
 - Une erreur de dessin n'arrête plus tout l'affichage.
 - Fermer la fenêtre de la sortie pendant l'activation l'annule vraiment.
-- Calibration : la correction ne remplace plus les réglages d'un profil choisi entre-temps, et deux manettes ne peuvent
-  plus être mélangées.
+- Calibration : la correction ne remplace plus les réglages d'un profil choisi entre-temps, et un changement
+  d'emplacement de la manette abandonne les captures.
 - Un brouillon enregistré ne déclenche plus le changement de profil d'un jeu déjà lancé.
 - Manette absente : VECTOR dit si une autre est branchée ou si la recherche est limitée à un emplacement, avec le bouton
   qui débloque. La raison d'une coupure de la sortie reste affichée, et les messages attendent le retour dans VECTOR.

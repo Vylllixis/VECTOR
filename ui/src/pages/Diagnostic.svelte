@@ -97,7 +97,7 @@
       <tr><td>Arrêt d’urgence Ctrl+Alt+F12</td><td>{sys?.hotkey ? 'Prêt, y compris en jeu' : 'Indisponible : raccourci pris par un autre logiciel. Utilisez le bouton Arrêter.'}</td></tr>
     </tbody></table>
     {#if app.mode === 'output' && slots > 1}
-      <div class="note warn"><Icon name="warn" /><span>VECTOR voit la manette physique et sa propre sortie. Sans masquage, un jeu les voit aussi et peut réagir deux fois ou croire à deux joueurs. Avec HidHide, seul « vector-verify liste » montre ce que voit un jeu : il doit afficher une seule manette. <Ext to="outputGuide">Marche à suivre</Ext></span></div>
+      <div class="note warn"><Icon name="warn" /><span>VECTOR voit une autre manette en plus de sa propre sortie. Sans masquage, un jeu les voit aussi et peut réagir deux fois ou croire à deux joueurs. Avec HidHide, seul « vector-verify liste » montre ce que voit un jeu : il doit afficher une seule manette. <Ext to="outputGuide">Marche à suivre</Ext></span></div>
     {:else if slots > 1}
       <div class="note warn"><Icon name="warn" /><span>{slots} manettes XInput sont visibles. Si une seule est branchée, un autre outil (Steam Input, DS4Windows, reWASD) crée probablement une manette virtuelle.</span></div>
     {:else if ms360 && app.mode !== 'output'}

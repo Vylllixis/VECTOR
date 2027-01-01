@@ -26,7 +26,7 @@
     <div class="dim3"><Segmented label="Vue de la manette" value={app.settings.pad3d ? '3d' : '2d'} options={[{ id: '2d', label: '2D' }, { id: '3d', label: '3D', hint: 'Wolverine V4 Pro en volume. Utilise davantage la carte graphique.' }]} onchange={(v) => void app.saveSettings({ pad3d: v === '3d' })} /></div>
   </div>
   <div class="info">
-    <h1>{app.mode === 'simulation' ? 'Simulation' : v?.connected ? app.padName : app.unread ? 'Manette branchée, mais illisible' : app.absent?.act && app.slot < 0 ? app.absent.title : 'Branchez une manette'}</h1>
+    <h1>{app.mode === 'simulation' ? 'Simulation' : v?.connected ? app.padName : app.unread ? 'Manette branchée, mais illisible' : app.absent && app.absent.title !== 'Aucune manette' ? app.absent.title : 'Branchez une manette'}</h1>
     <p class="dim">
       {#if app.mode === 'simulation'}{app.system?.slots.length ? 'Une manette est branchée. Quittez la simulation pour l’utiliser.' : 'Mouvements de démonstration : aucune manette n’est lue et rien n’est transmis.'}
       {:else if v?.connected}Emplacement {(v.slot ?? 0) + 1}, mode {MODE_LABEL[app.mode].toLowerCase()}. Cliquez sur une zone de la manette pour la régler.

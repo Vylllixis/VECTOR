@@ -60,7 +60,7 @@ class AppState {
   compare = $derived(this.profiles.find((p) => p.id === this.settings.compareProfile) ?? null);
   dirty = $derived(!!this.draft && !!this.active && JSON.stringify(this.draft) !== JSON.stringify(this.active));
   /** Manette branchée que XInput ne voit pas : elle n'est pas lisible, mais elle n'est pas absente. */
-  unread = $derived(this.view?.connected || this.system?.slots.length ? undefined : this.system?.devices.find((d) => !d.xinput));
+  unread = $derived(this.view?.connected || this.system?.slots.some((s) => s.slot !== this.view?.virtualSlot) ? undefined : this.system?.devices.find((d) => !d.xinput));
   /** XInput ne relie pas un emplacement à un appareil : le nom n'est affiché que s'il est sans ambiguïté. */
   padName = $derived.by(() => {
     const d = this.system?.devices.filter((x) => x.xinput) ?? [];
@@ -69,22 +69,23 @@ class AppState {
   /** Pourquoi aucune manette n'est lue, avec l'action qui débloque la situation. */
   absent = $derived.by((): { title: string; text: string; act?: { label: string; slot: number } } | null => {
     if (!this.view || this.view.connected) return null;
-    const limited = this.slot >= 0;
+    if (this.unread) return { title: 'Manette illisible', text: 'Manette branchée, mais dans un mode que VECTOR ne lit pas : il faut le mode Xbox (XInput).' };
     const other = this.system?.slots.find((s) => s.slot !== this.view?.virtualSlot && s.slot !== this.slot);
-    if (limited)
+    if (this.slot >= 0)
       return {
         title: 'Aucune manette',
         text: `Aucune manette sur l’emplacement ${this.slot + 1}, le seul que VECTOR surveille.${other ? ` Une manette est branchée sur l’emplacement ${other.slot + 1}.` : ''}`,
         act: { label: 'Chercher partout', slot: -1 },
       };
     // Pendant la sortie, le moteur ne change pas de manette seul.
-    if (other && this.mode === 'output')
+    const aside = this.view.aside;
+    if (aside !== null)
       return {
         title: 'Autre manette branchée',
-        text: `Votre manette n’est plus là, et une autre est branchée sur l’emplacement ${other.slot + 1}. Pendant la sortie, VECTOR n’en change pas seul.`,
-        act: { label: 'Utiliser celle-ci', slot: other.slot },
+        text: `Votre manette n’est plus là, et une autre est visible sur l’emplacement ${aside + 1} : ce peut être celle d’un autre outil (Steam Input, DS4Windows). Si vous la choisissez, VECTOR ne lira plus que cet emplacement.`,
+        act: { label: 'Utiliser celle-ci', slot: aside },
       };
-    if (this.unread) return { title: 'Manette illisible', text: 'Manette branchée, mais dans un mode que VECTOR ne lit pas : il faut le mode Xbox (XInput).' };
+    if (other && this.mode !== 'output') return { title: 'Manette détectée', text: 'Manette détectée, connexion en cours.' };
     return { title: 'Aucune manette', text: 'Aucune manette détectée : branchez-la, VECTOR la trouvera seul.' };
   });
   /** Raison de la dernière coupure de la sortie, jusqu'à la prochaine activation. */
@@ -139,10 +140,9 @@ class AppState {
   }
   /** Le délai recommence au retour dans VECTOR : un message arrivé pendant un jeu n'a pas été lu. */
   private expireAfter(id: number, ms: number): void {
-    setTimeout(() => {
-      if (document.hasFocus() && !this.minimized) this.expire(id);
-      else addEventListener('focus', () => this.expireAfter(id, ms), { once: true });
-    }, ms);
+    const later = (): void => addEventListener('focus', () => this.expireAfter(id, ms), { once: true });
+    if (!document.hasFocus()) return later();
+    setTimeout(() => (document.hasFocus() ? this.expire(id) : later()), ms);
   }
   /** Un message survolé, ou parcouru au clavier, attend la fin de sa lecture. */
   private expire(id: number): void {
@@ -329,10 +329,15 @@ class AppState {
     await this.run(() => api.selectSlot(v < 0 ? null : v));
   }
 
-  async setMode(m: Mode): Promise<void> {
-    const ok = await this.run(async () => (await api.setMode(m), true));
+  /** Vrai si le moteur a changé de mode. `quiet` tait l'échec d'une activation que la personne vient d'annuler. */
+  async setMode(m: Mode, quiet = (): boolean => false): Promise<boolean> {
+    const ok = await api.setMode(m).then(() => true, (e: unknown) => {
+      if (!quiet()) this.toast('error', errorText(e));
+      return false;
+    });
     if (ok && m === 'output') this.stopped = '';
     void this.refreshSystem();
+    return ok;
   }
   async stop(): Promise<void> {
     await this.run(() => api.emergencyStop());
@@ -461,8 +466,8 @@ export function startLoop(): void {
   });
   // Sans manette lue, Windows est interrogé régulièrement : un branchement doit se voir.
   setInterval(() => {
-    // Ces deux pages montrent toutes les manettes ; sortie active, la relecture passerait par le fil qui lit la manette.
-    const listed = (app.page === 'settings' || app.page === 'diagnostic') && app.mode !== 'output';
+    // Cette relecture passe par le fil qui lit la manette : ni pendant la sortie, ni sur Diagnostic, qui le mesure.
+    const listed = app.page === 'settings' && app.mode !== 'output';
     if (app.ready && !app.minimized && (!app.view?.connected || app.mode === 'simulation' || listed)) void app.watchSystem();
   }, 3000);
   schedule(0);

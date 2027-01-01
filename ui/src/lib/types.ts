@@ -42,7 +42,7 @@ export interface StickTrace { raw: Vec2; centered: Vec2; filtered: Vec2; rotated
 export interface PadTrace { left: StickTrace; right: StickTrace; output: Pad }
 export type TrailPoint = [number, number, number, number, number];
 export interface Frame {
-  seq: number; t: number; mode: Mode; connected: boolean; slot: number | null; virtualSlot: number | null;
+  seq: number; t: number; mode: Mode; connected: boolean; slot: number | null; virtualSlot: number | null; aside: number | null;
   raw: Pad; trace: PadTrace; observed: Pad | null; trail: TrailPoint[]; skipped: number; recorded: number; recording: boolean; noticeId: number;
 }
 export interface Notice { id: number; level: 'info' | 'ok' | 'warn' | 'error'; text: string; stopped: boolean }

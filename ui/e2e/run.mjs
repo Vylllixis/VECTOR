@@ -397,23 +397,39 @@ try {
     await a.until('effacé', `return ${spoken}===''`);
   });
   await test('clavier seul : rien ne change ni ne se perd par surprise', async () => {
-    await a.ev('window.__reste = 1');
-    await a.key('F5', 'F5');
-    await sleep(500);
-    assert.equal(await a.ev('return window.__reste'), 1, 'page rechargée');
+    // Une touche simulée ne recharge pas forcément la page : c'est le refus lui-même qui est vérifié.
+    for (const key of ['F3', 'F5', 'F7']) assert.equal(await a.ev(`return dispatchEvent(new KeyboardEvent('keydown',{key:'${key}',cancelable:true}))`), false, key);
     // Une flèche sur la liste fermée l'ouvre, sans activer le profil voisin.
     await a.ev("document.querySelector('.prof select').focus()");
-    await a.key('ArrowDown', 'ArrowDown');
-    await sleep(400);
+    assert.ok(await a.ev("return document.querySelector('.prof select').selectedIndex") > 0);
+    await a.key('ArrowUp', 'ArrowUp');
+    await a.until('liste ouverte', "return document.querySelector('.prof select').matches(':open')");
+    await sleep(200);
     await a.ev('document.activeElement.blur()');
     assert.equal((await a.inv('boot')).settings.activeProfile, 'mon-r-glage');
     const inner = '[aria-label="Intérieure, valeur exacte"]';
     await a.ev(`const e=document.querySelector('${inner}');e.focus();e.select()`);
+    // Échap rend la valeur, et n'agit que sur la frappe.
+    await a.cmd('Input.insertText', { text: '33' });
+    const toasts = await a.ev("return document.querySelectorAll('.toast').length");
+    await a.key('Escape', 'Escape');
+    await a.until('frappe annulée', `return document.querySelector('${inner}').value==='7,5'`);
+    assert.equal(await a.ev("return document.querySelectorAll('.toast').length"), toasts);
+    await a.ev(`document.querySelector('${inner}').select()`);
     await a.cmd('Input.insertText', { text: '20' });
     await a.key('ArrowUp', 'ArrowUp');
     await a.until('ajustée depuis la valeur tapée', `return document.querySelector('${inner}').value==='20,1'`);
     await a.key('z', 'KeyZ', CTRL);
     await a.until('annulé sans quitter le champ', `return document.querySelector('${inner}').value==='7,5'&&!document.querySelector('.dirty')`);
+    // Fenêtre étroite : Échap referme le panneau et rend le focus à son bouton.
+    await a.size(780, 560);
+    await sleep(300);
+    if (!(await a.ev("return !!document.querySelector('aside select')"))) await a.click('Panneau de réglages');
+    await a.until('panneau', "return !!document.querySelector('aside select')");
+    await a.ev("document.querySelector('aside select').focus()");
+    await a.key('Escape', 'Escape');
+    await a.until('panneau fermé', "return !document.querySelector('aside')&&document.activeElement.getAttribute('aria-label')==='Panneau de réglages'");
+    await a.size(1360, 860);
     await a.key('7', 'Digit7', CTRL);
     await a.until('contenu prêt à défiler', "return document.querySelector('h1')?.innerText==='Diagnostic'&&document.activeElement.classList.contains('page')");
   });

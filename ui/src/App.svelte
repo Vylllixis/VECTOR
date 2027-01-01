@@ -69,8 +69,7 @@
   });
   let toasts: HTMLElement;
   /** Fermé au clavier, un message passe la main au suivant, sinon au contenu. */
-  const closeToast = (e: MouseEvent, id: number): void => {
-    const keyboard = e.detail === 0;
+  const closeToast = (id: number, keyboard: boolean): void => {
     app.dismiss(id);
     void tick().then(() => {
       if (document.activeElement !== document.body) return;
@@ -93,8 +92,12 @@
     const field = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox' ? e.target : null;
     // Un champ de réglage déjà validé n'a plus de frappe à annuler : Ctrl+Z y annule le réglage.
     const typing = !!field && field.dataset.draft !== 'false';
-    const last = app.toasts.at(-1);
-    if (e.key === 'Escape' && last && !e.defaultPrevented && !(field && typing) && !document.querySelector('dialog')) app.dismiss(last.id);
+    // Un Échap déjà utilisé, par une infobulle ou une frappe annulée, ne ferme pas un message en plus.
+    if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog')) {
+      const inside = Number((e.target as HTMLElement).dataset?.toast);
+      const id = inside || app.toasts.at(-1)?.id;
+      if (id) closeToast(id, !!inside);
+    }
     if (!e.ctrlKey || e.altKey || !app.ready) return;
     const k = e.key.toLowerCase();
     // Un dialogue attend une réponse : rien ne change derrière lui. Ctrl+Z y annule la frappe, Ctrl+0 le zoom.
@@ -175,7 +178,7 @@
 </Modal>{/if}
 
 <div class="toasts" aria-live="polite" bind:this={toasts}>
-  {#each app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" onclick={(e) => closeToast(e, t.id)}><Icon name="error" size={14} /></button></div>{/each}
+  {#each app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" data-toast={t.id} onclick={(e) => closeToast(t.id, e.detail === 0)}><Icon name="error" size={14} /></button></div>{/each}
 </div>
 
 <style>

@@ -90,7 +90,7 @@
     {#if view === 'pad3d'}
       <PadView output={shown === 'output'} onfail={() => (view = 'overlay')} />
       <div class="inset"><StickPlot view="overlay" {polar} {trails} {frozen} /></div>
-      <div class="which"><Segmented label="Mouvement affiché" value={shown} options={[{ id: 'input', label: 'Entrée', hint: 'Les sticks suivent votre main' }, { id: 'output', label: 'Sortie', hint: 'Les sticks suivent la sortie calculée' }]} onchange={(x) => (shown = x)} /></div>
+      <div class="which" inert={panel && !wide}><Segmented label="Mouvement affiché" value={shown} options={[{ id: 'input', label: 'Entrée', hint: 'Les sticks suivent votre main' }, { id: 'output', label: 'Sortie', hint: 'Les sticks suivent la sortie calculée' }]} onchange={(x) => (shown = x)} /></div>
     {:else}<StickPlot {view} {polar} {trails} {frozen} />{/if}
     {#if view === 'pad3d' && status}<span class="badge {status.kind}">{status.text}</span>{/if}
     {#if !v?.connected}<div class="empty"><Icon name="plug" size={26} /><p><NoPad /></p><button class="btn" onclick={() => app.setMode('simulation')}>Lancer la simulation</button></div>{/if}
@@ -119,7 +119,7 @@
     <StickSettings />
   </aside>{/if}
 
-  <div class="readout" inert={panel && !wide}>
+  <div class="readout">
     {#if t && v}
       <dl>
         <div class="in"><dt>Entrée X</dt><dd>{signed(t.raw.x)}</dd></div>
@@ -134,7 +134,7 @@
         <div><dt>Course utile</dt><dd>{pct(Math.min(t.magnitude, 1), 0)}</dd></div>
         <div class:sat={t.saturated}><dt>Saturation</dt><dd>{t.saturated ? 'Oui' : 'Non'}</dd></div>
       </dl>
-      <button class="btn ghost" aria-expanded={chain} onclick={() => (chain = !chain)}>{chain ? 'Masquer' : 'Voir'} les étapes</button>
+      <button class="btn ghost" inert={panel && !wide} aria-expanded={chain} onclick={() => (chain = !chain)}>{chain ? 'Masquer' : 'Voir'} les étapes</button>
       {#if chain}<ol class="chain">{#each stages as s, i (s[0])}<li><span class="dim small">{i + 1}. {s[0]}</span><span class="mono">{s[1]}</span></li>{/each}</ol>{/if}
     {/if}
   </div>

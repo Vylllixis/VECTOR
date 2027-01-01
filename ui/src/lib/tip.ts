@@ -27,7 +27,9 @@ export function tip(node: HTMLElement, text: string) {
     timer = window.setTimeout(show, 250);
   };
   const key = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') hide();
+    if (e.key !== 'Escape' || !el) return;
+    hide();
+    e.preventDefault(); // cet Échap a servi : il ne ferme rien d'autre
   };
   const focus = (): void => {
     if (node.matches(':focus-visible')) show();

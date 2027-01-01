@@ -344,6 +344,28 @@ try {
     assert.match(n, /illisible/);
     assert.match(n, /redémarre en lecture seule/);
     assert.equal(existsSync(join(a.dir, 'sortie-active')), false);
+  });
+  await test('arrêt brutal : réglages non enregistrés retrouvés, puis abandonnés', async () => {
+    const kept = join(a.dir, 'brouillon.json');
+    await a.click('Stick Lab');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    await select('aside select', 'octagon');
+    await a.until('modifié', "return !!document.querySelector('.dirty')");
+    for (let i = 0; i < 60 && !existsSync(kept); i++) await sleep(100);
+    a.child.kill(); // sans prévenir, comme une coupure
+    await sleep(2000);
+    a = await launch(exe, { data: a.dir, port: 9335 });
+    await a.until('retrouvé', "return !!document.querySelector('.dirty')");
+    assert.match(await a.ev("return document.querySelector('.toasts').innerText"), /non enregistrés ont été retrouvés/);
+    assert.equal((await frame()).mode, 'analysis');
+    await a.click('Stick Lab');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    assert.equal(await a.ev("return document.querySelector('aside select').value"), 'octagon');
+    assert.equal((await a.inv('profiles')).find((p) => p.id === 'mon-r-glage').left.output.kind, 'diamond');
+    await a.click('Abandonner les modifications');
+    await a.until('abandonné', "return !document.querySelector('.dirty')");
+    for (let i = 0; i < 60 && existsSync(kept); i++) await sleep(100);
+    assert.equal(existsSync(kept), false);
     assert.equal(await a.close(), true);
   });
 } finally {

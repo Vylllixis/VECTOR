@@ -72,13 +72,17 @@ class AppState {
       this.defaults = { stick: b.defaultStick, trigger: b.defaultTrigger };
       const p = b.profiles.find((q) => q.id === b.settings.activeProfile) ?? b.profiles[0];
       if (!p) throw new Error('Aucun profil disponible.');
-      this.draft = p;
+      this.draft = b.draft?.id === p.id ? b.draft : p;
       const mq = matchMedia('(prefers-reduced-motion: reduce)');
       mq.addEventListener('change', () => this.applyLook());
       this.applyLook();
       await this.refreshPreviews();
       await api.setSignal(this.signal, 1);
       this.ready = true;
+      if (this.dirty) {
+        await this.push();
+        this.toast('warn', 'Des réglages non enregistrés ont été retrouvés. Enregistrez-les ou abandonnez-les avec les boutons du haut.');
+      }
       await listen<string>('profile-changed', (e) => void this.reload(e.payload));
       await listen('confirm-close', () => (this.closing = true));
       void this.refreshSystem();

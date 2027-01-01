@@ -192,3 +192,34 @@ fn profil_d_une_version_plus_recente_laisse_intact() {
     assert_ne!(s.create("native", "Futur").unwrap().id, p.id);
     assert_eq!(fs::read_to_string(&file).unwrap(), v.to_string());
 }
+
+#[test]
+fn brouillon_retrouve_seulement_s_il_sert() {
+    let d = Dir::new("brouillon");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Essai").unwrap();
+    let mut set = s.settings.clone();
+    set.active_profile = p.id.clone();
+    s.save_settings(set).unwrap();
+    assert!(s.kept_draft().is_none());
+    let mut b = p.clone();
+    b.left.saturation = 0.8;
+    s.keep_draft(Some(&b)).unwrap();
+    let mut s = Store::open(&d.0).unwrap();
+    assert_eq!(s.kept_draft().unwrap(), b);
+    assert_eq!(s.active(), &p, "le profil enregistré n'a pas changé");
+    // Autre profil actif, copie identique ou fichier abîmé : rien à proposer.
+    let mut set = s.settings.clone();
+    set.active_profile = "native".into();
+    s.save_settings(set.clone()).unwrap();
+    assert!(s.kept_draft().is_none());
+    set.active_profile = p.id.clone();
+    s.save_settings(set).unwrap();
+    s.keep_draft(Some(&p)).unwrap();
+    assert!(s.kept_draft().is_none());
+    fs::write(d.0.join("brouillon.json"), "{").unwrap();
+    assert!(s.kept_draft().is_none());
+    s.keep_draft(None).unwrap();
+    s.keep_draft(None).unwrap();
+    assert!(!d.0.join("brouillon.json").exists());
+}

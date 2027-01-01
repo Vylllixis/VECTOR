@@ -469,6 +469,27 @@ impl Store {
         Ok(f)
     }
 
+    fn draft_path(&self) -> PathBuf {
+        self.root.join("brouillon.json")
+    }
+    /// Copie de secours des réglages non enregistrés : elle survit à un plantage ou à l'arrêt de Windows.
+    pub fn keep_draft(&self, p: Option<&Profile>) -> Result<(), String> {
+        let path = self.draft_path();
+        match p {
+            Some(p) => write_atomic(&path, &p.to_json()),
+            None => match fs::remove_file(&path) {
+                Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
+                _ => Ok(()),
+            },
+        }
+    }
+    /// Brouillon retrouvé, s'il concerne toujours le profil actif et en diffère.
+    pub fn kept_draft(&self) -> Option<Profile> {
+        let p = Profile::from_json(&read_text(&self.draft_path()).ok()?).ok()?;
+        let a = self.active();
+        (p.id == a.id && p != *a).then_some(p)
+    }
+
     fn session_flag(&self) -> PathBuf {
         self.root.join("sortie-active")
     }

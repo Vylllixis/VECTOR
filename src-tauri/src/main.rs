@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use vector_core::Profile;
 use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
 use vector_engine::win::{
@@ -20,12 +21,45 @@ pub struct App {
     pub messages: MessageThread,
     /// Un brouillon non enregistré bloque le changement automatique de profil.
     pub dirty: AtomicBool,
+    /// Dernier brouillon valide, et s'il reste à écrire dans la copie de secours.
+    pub draft: Mutex<(Option<Profile>, bool)>,
     /// Confirmation de fermeture en attente : une seconde demande ferme sans condition.
     pub closing: AtomicBool,
 }
 impl App {
     pub fn store(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    fn draft(&self) -> MutexGuard<'_, (Option<Profile>, bool)> {
+        self.draft.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub fn current_draft(&self) -> Option<Profile> {
+        self.draft().0.clone()
+    }
+    pub fn set_draft(&self, p: Option<Profile>) {
+        let mut d = self.draft();
+        if d.0 != p {
+            *d = (p, true);
+        }
+    }
+    /// Plus rien à enregistrer.
+    pub fn clean(&self) {
+        self.dirty.store(false, Ordering::Relaxed);
+        self.set_draft(None);
+    }
+    /// Écrit la copie de secours si elle a changé. Appelé toutes les deux secondes, jamais par le moteur.
+    fn flush_draft(&self) {
+        let p = {
+            let mut d = self.draft();
+            if !std::mem::take(&mut d.1) {
+                return;
+            }
+            d.0.clone()
+        };
+        let s = self.store();
+        if let Err(e) = s.keep_draft(p.as_ref()) {
+            s.log(&format!("copie de secours impossible : {e}"));
+        }
     }
 }
 
@@ -58,12 +92,14 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
     --disable-background-networking --disable-component-update --disable-domain-reliability \
     --disable-sync --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\"";
 
-fn auto_profiles(handle: tauri::AppHandle) {
+/// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
+fn background(handle: tauri::AppHandle) {
     let mut last: Option<(String, String)> = None;
     let mut blocked = false;
     loop {
         std::thread::sleep(Duration::from_secs(2));
         let app = handle.state::<Arc<App>>();
+        app.flush_draft();
         let (on, rules) = {
             let s = app.store();
             (s.settings.auto_profiles, s.settings.rules.clone())
@@ -137,13 +173,16 @@ fn main() {
     if let Err(e) = engine.on_output(store.output_marker()) {
         engine.notify("error", e);
     }
+    let kept = store.kept_draft();
     let messages = MessageThread::start(engine.emergency_handle());
     store.log("démarrage");
     let app = Arc::new(App {
         engine,
         store: Mutex::new(store),
         messages,
-        dirty: AtomicBool::new(false),
+        dirty: AtomicBool::new(kept.is_some()),
+        // Une copie inutile est effacée au premier passage.
+        draft: Mutex::new((kept, true)),
         closing: AtomicBool::new(false),
     });
     let shared = app.clone();
@@ -187,7 +226,7 @@ fn main() {
             let h = t.handle().clone();
             std::thread::Builder::new()
                 .name("vector-profils".into())
-                .spawn(move || auto_profiles(h))?;
+                .spawn(move || background(h))?;
             Ok(())
         })
         .build(tauri::generate_context!());
@@ -195,6 +234,7 @@ fn main() {
         Ok(a) => a.run(move |_, e| {
             if let tauri::RunEvent::Exit = e {
                 shared.engine.shutdown();
+                shared.flush_draft();
                 let s = shared.store();
                 s.log("arrêt");
             }

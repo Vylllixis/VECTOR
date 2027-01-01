@@ -19,6 +19,8 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 **Historique** garde les vingt dernières versions enregistrées de chaque profil. Restaurer une version n'efface pas la plus récente.
 Un profil fourni peut toujours revenir à son état d'origine.
 
+Un réglage non enregistré n'est pas perdu si VECTOR ou Windows s'arrête brutalement : VECTOR le propose au lancement suivant.
+
 ## Partager
 
 **Exporter** crée un fichier `.vector.json` dans `%LOCALAPPDATA%\VECTOR\exports`. Votre ami utilise le bouton d'import de la

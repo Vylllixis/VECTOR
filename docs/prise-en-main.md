@@ -45,6 +45,16 @@ de départ calculé sur votre manette, pas une valeur vérifiée dans chaque jeu
 Chaque calibration d'une vraie manette est gardée sur votre PC. **Suivi de ce stick**, sur la même page, montre si l'écart du centre
 augmente avec le temps. Gardez les mêmes réglages dans Synapse pour que la comparaison ait un sens. **Effacer le suivi** supprime tout.
 
+<img src="images/suivi.png" width="760" alt="Page Calibration : suivi d'un stick, avec deux mesures d'exemple et l'écart entre elles.">
+
+Pour voir votre stick bouger pendant un essai en jeu, mettez le jeu en **mode fenêtré**, puis cliquez l'épingle **Vue compacte** du Stick Lab.
+VECTOR devient une petite fenêtre, en haut à droite de l'écran et devant les autres, avec le seul graphique du stick. Déplacez-la ou
+redimensionnez-la comme toute fenêtre. Le bouton en haut à droite ramène la fenêtre complète. D'ici là, les
+raccourcis d'enregistrement, d'annulation et de page sont sans effet. Rien n'est ajouté dans le jeu, et un jeu en
+plein écran exclusif la cachera.
+
+<img src="images/compacte.png" width="300" alt="Vue compacte : le graphique du stick gauche, son nom et le mode.">
+
 Le fond du graphique montre l'effet réel du réglage : il est calculé par le même moteur que la sortie.
 
 ## 4. Régler les gâchettes

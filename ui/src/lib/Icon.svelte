@@ -30,6 +30,7 @@
     chevron: 'M8 5l5 5-5 5',
     left: 'M16 10H5M9 6l-4 4 4 4',
     down: 'M5 8l5 5 5-5',
+    pin: 'M7 3h6M8 3v5l-2.500 3h9L12 8V3M10 11v6',
     plug: 'M7 3v4M13 3v4M5 7h10v3a5 5 0 0 1-10 0zM10 15v3',
     panel: 'M3 4h14v12H3zM12.500 4v12',
   } as const;

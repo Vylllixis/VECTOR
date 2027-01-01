@@ -2,6 +2,7 @@
 #![deny(clippy::undocumented_unsafe_blocks)]
 //! Application de bureau : relie l'interface au moteur. Aucune logique de calcul ici.
 mod commands;
+mod mini;
 mod theme;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -388,7 +389,7 @@ fn main() {
                 .title(TITLE)
                 .window_classname(WINDOW_CLASS)
                 .inner_size(1360.0, 860.0)
-                .min_inner_size(760.0, 440.0)
+                .min_inner_size(mini::MIN.0, mini::MIN.1)
                 // Petit écran ou forte mise à l'échelle : la barre de titre doit rester accessible.
                 .prevent_overflow()
                 .center()

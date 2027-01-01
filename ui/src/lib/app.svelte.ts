@@ -196,6 +196,8 @@ class AppState {
   edit(key: string, f: (p: Profile) => void): void {
     const next = structuredClone(this.draft);
     f(next);
+    // Sans effet : ni étape d'annulation vide, ni « Rétablir » effacé.
+    if (JSON.stringify(next) === JSON.stringify(this.draft)) return;
     const now = performance.now();
     if (key !== this.lastKey || now - this.lastEdit > COALESCE_MS) {
       this.undoStack = [...this.undoStack.slice(-UNDO_MAX + 1), this.draft];

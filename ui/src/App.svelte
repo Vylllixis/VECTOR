@@ -82,7 +82,8 @@
   onMount(() => void app.boot().then(startLoop));
   const REFUSED = 'Corrigez d’abord le réglage signalé en rouge.';
   const save = async (): Promise<void> => {
-    await app.settled(); // une valeur corrigée à l'instant n'est plus refusée
+    // Une valeur corrigée à l'instant n'est plus refusée. Sans refus, rien n'attend : on enregistre l'état du moment.
+    if (app.errors.length) await app.settled();
     if (!app.dirty) return;
     if (app.errors.length) return app.toast('warn', REFUSED);
     if (app.locked) {

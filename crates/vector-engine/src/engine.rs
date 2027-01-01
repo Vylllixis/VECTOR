@@ -49,6 +49,12 @@ const TIMINGS: usize = 8192;
 /// Côté de la grille de densité.
 pub const GRID: usize = 64;
 const SCAN_EVERY: Duration = Duration::from_millis(1000);
+/// Après une lecture manquée, la même manette est réessayée à ce rythme, pendant ce temps.
+const RETRY_EVERY: Duration = Duration::from_millis(4);
+const RETRY_FOR: Duration = Duration::from_secs(2);
+/// En deçà, la coupure est brève : un seul message par période, pour ne pas chasser les autres.
+const BRIEF: Duration = Duration::from_millis(200);
+const BRIEF_EVERY: Duration = Duration::from_secs(10);
 const OBSERVE_EVERY: Duration = Duration::from_millis(8);
 /// Au-delà, on considère que le système sort de veille ou a été suspendu.
 const RESUME_GAP: Duration = Duration::from_secs(2);
@@ -267,6 +273,9 @@ impl Engine {
             virtual_slot: None,
             avoid: [false; SLOTS as usize],
             next_scan: now,
+            retry: None,
+            announce: None,
+            brief_after: now,
             next_observe: now,
             last_packet: None,
             last_packet_at: now,
@@ -470,13 +479,20 @@ impl Engine {
         let rec = {
             let mut l = lock(&self.live);
             l.recording = None;
-            l.recorder.clone()
+            std::mem::take(&mut l.recorder)
         };
-        calib::analyze(&rec, base)
+        // Analyse hors verrou et sans copie : le fil de lecture n'attend pas.
+        let report = calib::analyze(&rec, base);
+        let mut l = lock(&self.live);
+        if l.recording.is_none() {
+            l.recorder = rec;
+        }
+        report
     }
     pub fn measure_begin(&self, side: Side) {
+        let room = Vec::with_capacity(MAX_CAPTURE); // d'avance : aucune allocation pendant la mesure
         let mut l = lock(&self.live);
-        l.capture.clear();
+        l.capture = room;
         l.recording = Some(Recording::Measure(side));
     }
     pub fn measure_end(&self) -> measure::Measures {
@@ -522,6 +538,12 @@ struct Worker {
     /// Emplacements déjà occupés au moment d'une perte en sortie active : jamais repris d'office.
     avoid: [bool; SLOTS as usize],
     next_scan: Instant,
+    /// Emplacement perdu à l'instant, et fin des réessais rapides.
+    retry: Option<(u32, Instant)>,
+    /// Perte pas encore annoncée, et moment de le faire.
+    announce: Option<Instant>,
+    /// Prochaine coupure brève annoncée.
+    brief_after: Instant,
     next_observe: Instant,
     last_packet: Option<u32>,
     last_packet_at: Instant,
@@ -587,7 +609,11 @@ impl Worker {
             }
             // Sans manette, 20 réveils par seconde suffisent.
             let period = if self.mode != Mode::Simulation && self.current.is_none() {
-                Duration::from_millis(50)
+                if self.retry.is_some() {
+                    RETRY_EVERY
+                } else {
+                    Duration::from_millis(50)
+                }
             } else {
                 self.period
             };
@@ -889,6 +915,8 @@ impl Worker {
     /// Abandonne la manette lue : rien ne reste enfoncé, ni en sortie ni à l'écran.
     fn forget(&mut self) {
         self.current = None;
+        self.retry = None;
+        self.announce = None;
         self.last_packet = None;
         self.last_seen = None;
         self.pipe.reset();
@@ -906,17 +934,15 @@ impl Worker {
     fn lost(&mut self, now: Instant) {
         let slot = self.current;
         self.next_scan = now + SCAN_EVERY;
+        self.forget(); // d'abord le neutre : la suite interroge Windows
+        self.retry = slot.map(|s| (s, now + RETRY_FOR));
+        self.announce = Some(now + BRIEF);
         if self.mode == Mode::Output {
             self.avoid = self.occupied();
             if let Some(s) = slot {
                 self.avoid[s as usize] = false; // simple lecture manquée : la même manette revient
             }
         }
-        self.forget();
-        lock(&self.live).notice(
-            "warn",
-            "Manette déconnectée : sortie au neutre, recherche en cours.",
-        );
     }
 
     fn acquire(&mut self, now: Instant) -> Option<Reading> {
@@ -931,19 +957,44 @@ impl Worker {
             });
         }
         if self.current.is_none() {
-            if now < self.next_scan {
-                return None;
+            self.retry = self.retry.filter(|(_, end)| now < *end);
+            let back = self.retry.map(|(s, _)| s);
+            self.current = back.filter(|s| self.input.read(*s).is_some());
+            if self.current.is_none() {
+                if self.announce.is_some_and(|t| now >= t) {
+                    self.announce = None;
+                    self.say(
+                        "warn",
+                        "Manette déconnectée : sortie au neutre, recherche en cours.",
+                    );
+                }
+                if now < self.next_scan {
+                    return None;
+                }
+                self.next_scan = now + SCAN_EVERY;
+                self.current = self.scan();
             }
-            self.next_scan = now + SCAN_EVERY;
-            self.current = self.scan();
             if let Some(s) = self.current {
+                self.retry = None;
                 self.last_packet_at = now;
+                let brief = self.announce.take().is_some();
+                let quiet = brief && now < self.brief_after;
+                if brief && !quiet {
+                    self.brief_after = now + BRIEF_EVERY;
+                }
                 let mut l = lock(&self.live);
                 l.slot = Some(s);
-                l.notice(
-                    "ok",
-                    format!("Manette connectée sur l’emplacement {}.", s + 1),
-                );
+                if !brief {
+                    l.notice(
+                        "ok",
+                        format!("Manette connectée sur l’emplacement {}.", s + 1),
+                    );
+                } else if !quiet {
+                    l.notice(
+                        "warn",
+                        "Coupure brève de la manette : entrée mise au neutre, puis reprise.",
+                    );
+                }
             }
         }
         let r = self.input.read(self.current?);
@@ -1011,8 +1062,15 @@ impl Worker {
         if let (Mode::Output, Some(v), true) =
             (self.mode, self.virtual_slot, now >= self.next_observe)
         {
-            self.next_observe = now + OBSERVE_EVERY;
-            observed = Some(self.input.read(v).map(|r| r.state));
+            let state = self.input.read(v).map(|r| r.state);
+            // Emplacement vu vide : l'interroger souvent coûterait des lectures de la vraie manette.
+            self.next_observe = now
+                + if state.is_some() {
+                    OBSERVE_EVERY
+                } else {
+                    SCAN_EVERY
+                };
+            observed = Some(state);
         }
 
         let key = (r.state, trace.output);

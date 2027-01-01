@@ -11,8 +11,10 @@ le profil neutre rend donc l'entrée bit à bit, diagonales comprises. Gâchette
 
 1. **Centre.** d = v − c, puis d/(1−c) si d ≥ 0, d/(1+c) sinon. ±1 reste atteignable.
    Compensation de drift facultative : moyenne exponentielle (constante de temps 2 s, limitée à ±0,1), mise à jour
-   seulement près du centre. *Un stick tenu longtemps près du centre est lentement absorbé.*
+   seulement près du centre. *Un stick tenu longtemps près du centre est lentement absorbé ; relâché, il
+   donne alors une légère sortie opposée (jusqu'à 10 %), qui s'efface en quelques secondes.*
 2. **Bruit.** La valeur est retenue tant qu'elle ne s'écarte pas du seuil. Sans retard, mais par petits pas.
+   Au relâchement, un écart inférieur au seuil peut rester ; dans la zone morte, la valeur courante passe toujours.
 3. **Lissage.** p ← p + (v−p)(1−e^(−dt/τ)). Retard d'environ τ sur une rampe. 0 par défaut.
    Stick revenu au centre, un résidu sous 0,001 est mis à zéro : environ 7τ après un relâchement complet.
 4. **Rotation**, puis **aimant d'angle** (désactivé par défaut). Avec δ l'écart entre la direction du stick et la plus proche des 4 ou 8
@@ -25,6 +27,7 @@ le profil neutre rend donc l'entrée bit à bit, diagonales comprises. Gâchette
 6. **Courbe.** f(m), avec m limité à 1.
 7. **Forme.** Sortie = R(θ)·f(m) dans la direction θ. En forme native, un dépassement de la limite d'entrée est conservé.
    **Anti-zone morte.** a + (R − a)·f. Une rampe S(m/rampe) évite le saut au départ ; à 0, la sortie saute à `a`. Refusée si elle atteint R.
+   Par axe : a·S(|v|/rampe) remonte chaque composante v séparément, a + (1 − a)·|v|.
 8. **Sensibilité** par axe et globale.
 9. **Limites et saturation.** Une borne par demi-axe : min(limite de la direction, saturation). « Par axe » coupe chaque axe,
    « angle conservé » réduit les deux ensemble.

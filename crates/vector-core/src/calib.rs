@@ -39,7 +39,9 @@ impl Recorder {
         }
     }
     pub fn restart(&mut self, step: Step) {
-        self.data[step as usize].clear();
+        let d = &mut self.data[step as usize];
+        d.clear();
+        d.reserve(MAX_SAMPLES); // d'avance : aucune allocation pendant la capture
     }
     pub fn count(&self, step: Step) -> usize {
         self.data[step as usize].len()

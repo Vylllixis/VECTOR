@@ -582,7 +582,10 @@ fn lecture_manquee_une_fois_reprend_la_meme_manette() {
     w.lock().unwrap().pads[0] = None;
     until("perte", || !frame(&e).connected);
     w.lock().unwrap().pads[0] = pad(0.5, 0.0, 9);
+    let t = std::time::Instant::now();
     until("reprise", || frame(&e).slot == Some(0));
+    // Bien avant la recherche complète, qui n'a lieu qu'une fois par seconde.
+    assert!(t.elapsed() < Duration::from_millis(400));
 }
 
 #[test]
@@ -642,4 +645,28 @@ fn manette_eteinte_pendant_une_veille_n_est_plus_affichee() {
     std::thread::sleep(Duration::from_millis(100));
     let f = frame(&e);
     assert!(!f.connected && f.slot.is_none() && f.raw == PadState::default());
+}
+
+#[test]
+fn manette_qui_clignote_ne_noie_pas_les_messages() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
+    until("connexion", || frame(&e).connected);
+    let before = e.notices(0).len();
+    for i in 0..15 {
+        w.lock().unwrap().pads[0] = None;
+        until("coupure", || !frame(&e).connected);
+        w.lock().unwrap().pads[0] = pad(0.9, 0.0, 2 + i);
+        until("reprise", || frame(&e).connected);
+    }
+    let n = e.notices(0);
+    let brief = n
+        .iter()
+        .filter(|n| n.text.contains("Coupure brève"))
+        .count();
+    assert!(brief <= 1 && n.len() <= before + 3, "{n:?}");
+    // Une vraie perte reste annoncée.
+    w.lock().unwrap().pads[0] = None;
+    until("annonce", || {
+        e.notices(0).last().unwrap().text.contains("déconnectée")
+    });
 }

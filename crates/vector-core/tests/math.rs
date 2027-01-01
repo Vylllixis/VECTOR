@@ -682,3 +682,62 @@ fn carte_de_reponse_montre_la_croix_jusqu_aux_bords() {
     let neutral = vector_core::pipeline::response_map(&StickConfig::default(), n);
     assert_eq!(neutral[n * n - 1].0, Vec2::new(1.0, 1.0));
 }
+
+#[test]
+fn stick_relache_dans_la_zone_morte_sortie_nulle_malgre_le_filtre() {
+    for mode in [DeadzoneMode::Radial, DeadzoneMode::Axial] {
+        let c = cfg(|c| {
+            c.noise = 0.05;
+            (c.deadzone.mode, c.deadzone.inner_x, c.deadzone.inner_y) = (mode, 0.04, 0.04);
+            (c.anti_deadzone.x, c.anti_deadzone.y, c.anti_deadzone.ramp) = (0.2, 0.2, 0.02);
+        });
+        let mut p = StickPipeline::new(&c);
+        for x in [0.3, 0.17, 0.055] {
+            assert!(p.process(Vec2::new(x, 0.0), 0.001).output.x > 0.1);
+        }
+        let o = p.process(Vec2::new(0.01, 0.0), 0.001).output;
+        assert_eq!(o, Vec2::ZERO, "{mode:?}");
+    }
+}
+
+#[test]
+fn gachette_numerique_toujours_relachable() {
+    let t = |threshold: f64| {
+        TriggerPipeline::new(&TriggerConfig {
+            digital: true,
+            threshold,
+            ..TriggerConfig::default()
+        })
+    };
+    // Seuil bas et gâchette qui repose à 1/255.
+    let mut p = t(0.02);
+    assert_eq!(p.process(6.0 / 255.0), 1.0);
+    assert_eq!(p.process(1.0 / 255.0), 0.0);
+    // Seuil courant : l'hystérésis reste de 3 %.
+    let mut p = t(0.5);
+    assert_eq!(p.process(0.49), 0.0);
+    assert_eq!(p.process(0.5), 1.0);
+    assert_eq!(p.process(0.48), 1.0);
+    assert_eq!(p.process(0.46), 0.0);
+    p.process(0.6);
+    p.reset();
+    assert_eq!(p.process(0.48), 0.0);
+}
+
+#[test]
+fn anti_zone_morte_par_axe_sans_saut_pres_d_un_axe() {
+    let c = cfg(|c| {
+        c.anti_deadzone.axial = true;
+        (c.anti_deadzone.x, c.anti_deadzone.y, c.anti_deadzone.ramp) = (0.2, 0.2, 0.02);
+    });
+    let mut p = StickPipeline::new(&c);
+    let mut y = |v: f64| p.process(Vec2::new(0.99, v), 0.001).output.y;
+    assert!(y(1.0 / 32767.0).abs() < 0.001 && y(-1.0 / 32767.0).abs() < 0.001);
+    assert!(y(0.03) > 0.2, "l'aide reste entière passé la rampe");
+    let mut last = y(0.0);
+    for i in 1..=200 {
+        let v = y(f64::from(i) * 0.0002);
+        assert!(v >= last && v - last < 0.01, "saut à {i}");
+        last = v;
+    }
+}

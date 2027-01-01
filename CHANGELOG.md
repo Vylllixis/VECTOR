@@ -4,6 +4,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Modifié
+- Lecture de la manette plus régulière quand un jeu occupe tout le processeur : VECTOR passe avant, et refuse l'économie
+  d'énergie que Windows 11 applique aux programmes cachés. Mesuré sur une machine virtuelle, pas encore sur un PC de jeu.
+- Affichage plus léger derrière un jeu : manette 3D ralentie, aucun dessin quand rien ne bouge, Historique allégé sans
+  perdre de pic.
+- VECTOR ne charge ses composants Windows que depuis le dossier du système.
+
+### Corrigé
+- Sortie active : Windows n'est plus interrogé sur les quatre emplacements à chaque affichage de la liste des manettes.
+- Une erreur de dessin n'arrête plus tout l'affichage.
+
 ## [0.5.0] - 2027-01-01
 
 Entrée plus fiable, interface plus lisible. Les corrections d'entrée sont vérifiées en simulation, pas encore sur une

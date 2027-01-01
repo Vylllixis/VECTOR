@@ -48,7 +48,7 @@ Pas de manette sous la main ? Le mode **Simulation** permet de tout essayer.
 
 ## Aller plus loin
 
-[Installation](docs/installation.md) · [Prise en main](docs/prise-en-main.md) · [Profils](docs/profils.md) · [Sortie vers les jeux](docs/sortie.md) · [Dépannage](docs/depannage.md)
+[Installation](docs/installation.md) · [Prise en main](docs/prise-en-main.md) · [Profils](docs/profils.md) · [Apparence](docs/apparence.md) · [Sortie vers les jeux](docs/sortie.md) · [Dépannage](docs/depannage.md)
 
 Sous le capot : [Architecture](docs/architecture.md) · [Mathématiques](docs/mathematiques.md) · [Mesures](docs/mesures.md) · [Contribuer](CONTRIBUTING.md) · [Journal des versions](CHANGELOG.md)
 

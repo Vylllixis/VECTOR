@@ -1,5 +1,6 @@
 // Test d'intégration : parcours complet dans la vraie application. Usage : node e2e/run.mjs <vector.exe> [dossier de captures]
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ const server = createServer(async (q, r) => {
   github.asked.push(q.url);
   const name = `VECTOR-Setup-${github.tag.slice(1)}.exe`;
   const digest = `sha256:${createHash('sha256').update(github.file).digest('hex')}`;
-  if (q.url.endsWith('/releases/latest')) return r.end(JSON.stringify({ tag_name: github.tag, draft: false, prerelease: false, assets: [{ name, size: github.file.length, digest }] }));
+  if (q.url.endsWith('/releases/latest')) return r.end(JSON.stringify({ tag_name: github.tag, body: '### Ajouté\r\n- **Essai** de `nouveautés` <img src=x>\r\n\r\n## Installer\r\nNon', draft: false, prerelease: false, assets: [{ name, size: github.file.length, digest }] }));
   const body = github.bad ? Buffer.alloc(github.file.length, 8) : github.file;
   r.setHeader('Content-Length', body.length);
   if (!github.slow) return r.end(body);
@@ -534,6 +535,41 @@ try {
     assert.match(await text('.page'), /Stick gauche : \d/);
     await a.click('Gauche');
   });
+  await test('Ctrl+Alt+F11 : échange les profils A et B, jamais avec un réglage en cours', async () => {
+    const was = (await a.inv('boot')).settings;
+    const b = await a.inv('create_profile', { from: 'native', name: 'Essai B' });
+    await a.inv('activate', { id: 'native' });
+    await a.inv('save_settings', { settings: { ...was, compareProfile: b.id } });
+    await a.ev('location.reload()').catch(() => {});
+    await sleep(1500);
+    await a.until('interface rechargée', "return !!document.querySelector('.prof select')", 20000);
+    assert.equal((await a.inv('system_info')).swap, true, 'raccourci refusé par Windows');
+    // Vraies touches, hors de la page : le raccourci doit marcher quand un jeu a le focus.
+    const press = () => execFileSync('powershell', ['-NoProfile', '-Command', "$k=Add-Type -PassThru -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);';foreach($f in 0,2){foreach($c in 0x11,0x12,0x7A){$k::keybd_event($c,0,$f,[UIntPtr]::Zero)}}"]);
+    const now = async (active, other) => {
+      await a.until(`${active} actif`, `return document.querySelector('.prof select').value==='${active}'`);
+      const s = (await a.inv('boot')).settings;
+      assert.deepEqual([s.activeProfile, s.compareProfile], [active, other]);
+    };
+    press();
+    await now(b.id, 'native');
+    press();
+    await now('native', b.id);
+    const p = structuredClone((await a.inv('boot')).profiles.find((x) => x.id === 'native'));
+    p.left.curve.strength = 0.321;
+    await a.inv('apply_draft', { profile: p, dirty: true });
+    press();
+    await a.until('refus', "return document.querySelector('.toasts').innerText.includes('profil inchangé')");
+    await now('native', b.id);
+    await a.inv('apply_draft', { profile: (await a.inv('boot')).profiles.find((x) => x.id === 'native'), dirty: false });
+    await a.inv('activate', { id: was.activeProfile });
+    await a.inv('save_settings', { settings: was });
+    await a.inv('delete_profile', { id: b.id });
+    await a.ev('location.reload()').catch(() => {});
+    await sleep(1500);
+    await a.until('retour', `return document.querySelector('.prof select')?.value==='${was.activeProfile}'`, 20000);
+    await a.click('Simulation');
+  });
   await test('mise à jour : proposée, refusée si elle est douteuse, annulable, puis vérifiée', async () => {
     const maj = join(a.dir, 'maj');
     const dialog = () => text('dialog');
@@ -546,6 +582,8 @@ try {
     github.tag = 'v99.0.0';
     await a.click('Vérifier maintenant');
     await a.until('dialogue', "return document.querySelector('dialog')?.innerText.includes('VECTOR 99.0.0 est disponible')");
+    assert.match(await dialog(), /Nouveautés\s+Ajouté\s+Essai de nouveautés <img src=x>/);
+    assert.doesNotMatch(await dialog(), /Installer/);
     await shot('mise-a-jour');
     const go = () => a.ev("[...document.querySelectorAll('dialog button')].find(b=>b.innerText==='Mettre à jour').click()");
     github.bad = true;
@@ -576,6 +614,20 @@ try {
     await assert.rejects(a.inv('install_update'), /réglages en cours/);
     await a.inv('apply_draft', { profile: b.profiles.find((x) => x.id === p.id), dirty: false });
     github.tag = 'v0.0.1';
+    // Première ouverture après une mise à jour : les nouveautés se proposent, une fois.
+    const now = await a.inv('boot');
+    assert.equal(now.settings.seenVersion, now.version, 'installation neuve prise pour une mise à jour');
+    await a.inv('save_settings', { settings: { ...now.settings, seenVersion: '' } });
+    await a.inv('check_update');
+    await a.ev('location.reload()').catch(() => {});
+    await sleep(1500);
+    await a.until('nouveautés', "return [...document.querySelectorAll('nav button')].some(b=>b.innerText==='Nouveautés')", 20000);
+    await a.ev("[...document.querySelectorAll('nav button')].find(b=>b.innerText==='Nouveautés').click()");
+    await a.until('journal', `return document.querySelector('dialog details[open]')?.innerText.includes('votre version')`);
+    await shot('nouveautes');
+    await closeDialog();
+    await a.until('vues', "return ![...document.querySelectorAll('nav button')].some(b=>b.innerText==='Nouveautés')");
+    assert.equal((await a.inv('boot')).settings.seenVersion, now.version);
     // Recherche au démarrage coupée : plus aucune demande, et le bouton disparaît.
     const s = (await a.inv('boot')).settings;
     await a.inv('save_settings', { settings: { ...s, updates: false } });
@@ -859,6 +911,51 @@ try {
     assert.deepEqual([kept.accent, kept.motion], ['#FFA86B', 'reduced']);
     await shot('parametres');
     await assert.rejects(a.inv('save_settings', { settings: { ...s, accent: 'red' } }), /accent/);
+  });
+  await test('thèmes : chaque page et chaque graphique les suivent', async () => {
+    const themes = JSON.parse(readFileSync(new URL('../src/lib/themes.json', import.meta.url), 'utf8'));
+    const rgb = (h) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
+    const pick = async (id) => {
+      await a.click('Paramètres');
+      await a.until('choix', `return !!document.querySelector('input[name=theme][value=${id}]')`);
+      await a.ev(`document.querySelector('input[name=theme][value=${id}]').click()`);
+    };
+    for (const t of [...themes.slice(1), themes[0]]) {
+      await pick(t.id);
+      await a.until(t.name, `return document.documentElement.dataset.theme==='${t.id}'&&getComputedStyle(document.body).backgroundColor==='${rgb(t.bg)}'`);
+      assert.equal((await a.inv('boot')).settings.theme, t.id);
+      await shot(`theme-${t.id}-parametres`);
+      await a.click('Stick Lab');
+      await a.until('graphique', "return !!document.querySelector('.stage canvas')");
+      await sleep(400);
+      // La grille dessinée prend la couleur du thème : la page seule ne le prouverait pas.
+      const drawn = await a.ev(`const c=document.querySelector('.stage canvas');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]===255&&Math.abs(d[i]-${parseInt(t.grid.slice(1, 3), 16)})<3&&Math.abs(d[i+1]-${parseInt(t.grid.slice(3, 5), 16)})<3&&Math.abs(d[i+2]-${parseInt(t.grid.slice(5, 7), 16)})<3)n++;return n`);
+      assert.ok(drawn > 200, `${t.name} : grille absente (${drawn} points)`);
+      await shot(`theme-${t.id}-lab`);
+      for (const [page, n] of [['Accueil', 'accueil'], ['Courbes', 'courbes'], ['Gâchettes', 'gachettes']]) if (shots) { await a.click(page); await shot(`theme-${t.id}-${n}`); }
+    }
+    // Petite fenêtre : choisir un thème au clavier ne doit pas pousser la barre du haut hors de l'écran.
+    await a.size(760, 440);
+    await a.click('Paramètres');
+    await a.ev("const i=document.querySelector('input[name=theme][value=sand]');i.focus();i.click()");
+    await a.until('petite fenêtre', "return document.documentElement.dataset.theme==='sand'");
+    await sleep(300);
+    assert.equal(await a.ev("return document.documentElement.scrollTop+document.body.scrollTop+document.querySelector('.shell').scrollTop"), 0, 'interface décalée');
+    assert.ok(await a.ev("return document.querySelector('.top').getBoundingClientRect().top===0"));
+    await shot('theme-petite-fenetre');
+    await a.size(1360, 860);
+    await pick('system');
+    await a.until('selon Windows', "return document.documentElement.dataset.theme===(matchMedia('(prefers-color-scheme: light)').matches?'light':'vector')");
+    await pick('vector');
+    await a.until('retour', "return document.documentElement.dataset.theme==='vector'");
+    const s = (await a.inv('boot')).settings;
+    await assert.rejects(a.inv('save_settings', { settings: { ...s, theme: 'rose' } }), /Thème/);
+    // Un accent trop sombre, choisi à la main, est éclairci à l'écran et gardé tel quel.
+    await a.ev("const i=document.querySelector('input[type=color]');i.value='#101080';i.dispatchEvent(new Event('change',{bubbles:true}))");
+    await a.until('accent libre', "return !!document.querySelector('.own.on')&&!/101080|ffa86b/i.test(document.documentElement.style.getPropertyValue('--accent'))");
+    assert.equal((await a.inv('boot')).settings.accent, '#101080');
+    await a.click('Orange');
+    await a.until('accent rendu', "return document.documentElement.style.getPropertyValue('--accent')==='#FFA86B'");
   });
   await test('manette 3D : inactive au départ, puis dessinée et animée', async () => {
     await a.click('Accueil');

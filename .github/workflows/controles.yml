@@ -23,7 +23,7 @@ concurrency:
 jobs:
   tests:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -49,6 +49,23 @@ jobs:
         working-directory: tools/vector-verify
         shell: bash
         run: cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
+
+  # En même temps que les tests : rien ne les relie, et c'est l'étape la plus longue.
+  parcours:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Interface
+        working-directory: ui
+        shell: bash
+        run: npm ci --no-audit --no-fund && npm run build
       # WebView2 ignore ses variables d'environnement quand le programme est administrateur, comme ici :
       # le port de débogage passe par une stratégie de cette machine jetable.
       - name: Parcours complet dans l'application

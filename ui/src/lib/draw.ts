@@ -1,4 +1,5 @@
 import type { ResponseMap } from './response';
+import { ink } from './theme';
 import type { Pt, TrailPoint, Vec2 } from './types';
 
 export interface Plot { ctx: CanvasRenderingContext2D; w: number; h: number; cx: number; cy: number; r: number }
@@ -18,12 +19,11 @@ export function fit(c: HTMLCanvasElement): { ctx: CanvasRenderingContext2D; w: n
   ctx.clearRect(0, 0, w, h);
   return { ctx, w, h };
 }
-export const color = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 export function grid(p: Plot, polar: boolean): void {
   const { ctx, cx, cy, r } = p;
   ctx.lineWidth = 1;
-  ctx.strokeStyle = '#1b2430';
+  ctx.strokeStyle = ink.grid;
   ctx.beginPath();
   if (polar) {
     for (let i = 1; i <= 4; i++) {
@@ -45,7 +45,7 @@ export function grid(p: Plot, polar: boolean): void {
     }
   }
   ctx.stroke();
-  ctx.strokeStyle = '#3a485b';
+  ctx.strokeStyle = ink.line2;
   ctx.beginPath();
   ctx.moveTo(cx - r, cy + 0.5);
   ctx.lineTo(cx + r, cy + 0.5);
@@ -61,7 +61,7 @@ export function grid(p: Plot, polar: boolean): void {
     ctx.lineTo(cx + l, cy + d);
   }
   ctx.stroke();
-  ctx.fillStyle = '#a0aec0';
+  ctx.fillStyle = ink.text2;
   ctx.font = '11px "Cascadia Mono", Consolas, monospace';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
@@ -144,7 +144,7 @@ export function marker(p: Plot, v: Vec2, kind: Mark, c: string): void {
   if (kind === 'diamond') {
     ctx.fillStyle = c;
     ctx.fill();
-    ctx.strokeStyle = '#090c11';
+    ctx.strokeStyle = ink.bg;
   } else ctx.strokeStyle = c;
   ctx.stroke();
 }
@@ -201,7 +201,7 @@ export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: 
   for (const axis of [0, 1] as const) {
     const top = 30 + axis * (bandH + 8);
     const y = (v: number): number => top + (bandH * (1 - v)) / 2;
-    ctx.strokeStyle = '#1b2430';
+    ctx.strokeStyle = ink.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (const v of [-1, -0.5, 0, 0.5, 1]) {
@@ -213,7 +213,7 @@ export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: 
       ctx.lineTo(x(now - s), top + bandH);
     }
     ctx.stroke();
-    ctx.fillStyle = '#a0aec0';
+    ctx.fillStyle = ink.text2;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText('+1', left - 7, y(1) + 5);
@@ -253,14 +253,14 @@ export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: 
     }
     ctx.restore();
   }
-  ctx.fillStyle = '#a0aec0';
+  ctx.fillStyle = ink.text2;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
   for (let s = 0; s <= seconds; s++) ctx.fillText(s ? `−${s} s` : '0', Math.min(x(now - s), w - 14), h - 2);
 }
 
 /** Tracés d'une carte de réponse, préparés une fois par réglage puis réutilisés à chaque image. */
-export interface MapArt { areas: { path: Path2D; fill: string; edge: string | null }[]; levels: Path2D; mesh: Path2D }
+export interface MapArt { areas: { path: Path2D; kind: 'err' | 'ok' | 'warn'; alpha: string }[]; levels: Path2D; mesh: Path2D }
 export function mapArt(m: ResponseMap): MapArt {
   const path = (s: [number, number, number, number][]): Path2D => {
     const p = new Path2D();
@@ -274,15 +274,15 @@ export function mapArt(m: ResponseMap): MapArt {
   for (const l of [0.25, 0.5, 0.75]) levels.addPath(path(m.level(l)));
   const mesh = new Path2D();
   for (const line of m.mesh()) line.forEach((q, i) => (i ? mesh.lineTo(q.x, q.y) : mesh.moveTo(q.x, q.y)));
-  const areas = ([['saturated', '#fb718522', '#fb7185'], ['locked', '#36d39934', '#36d399'], ['dead', '#fbbf243e', '#fbbf24']] as const)
+  const areas = ([['saturated', 'err', '22'], ['locked', 'ok', '34'], ['dead', 'warn', '3e']] as const)
     .filter(([z]) => m.has[z])
-    .map(([z, fill, edge]) => {
+    .map(([z, kind, alpha]) => {
       const p = new Path2D();
       for (const ring of m.regions(z)) {
         for (const [i, [x, y]] of ring.entries()) i ? p.lineTo(x, y) : p.moveTo(x, y);
         p.closePath();
       }
-      return { path: p, fill, edge };
+      return { path: p, kind, alpha };
     });
   return { areas, levels, mesh };
 }
@@ -309,17 +309,16 @@ export function zones(p: Plot, a: MapArt, limit: Pt[], levels: boolean): void {
       ctx.clip(inside ? reach : grid);
       ctx.globalAlpha = inside ? 1 : 0.3;
       ctx.lineWidth = 1.25 * px;
-      for (const { path, fill, edge } of a.areas) {
-        ctx.fillStyle = fill;
+      for (const { path, kind, alpha } of a.areas) {
+        ctx.fillStyle = ink[kind] + alpha;
         ctx.fill(path, 'evenodd');
-        if (!edge) continue;
-        ctx.strokeStyle = edge;
+        ctx.strokeStyle = ink[kind];
         ctx.stroke(path);
       }
       if (levels) {
         ctx.globalAlpha *= 0.55;
         ctx.lineWidth = px;
-        ctx.strokeStyle = '#f1f5f9';
+        ctx.strokeStyle = ink.text;
         ctx.stroke(a.levels);
       }
     });
@@ -342,7 +341,7 @@ export function probe(p: Plot, at: Vec2, out: Vec2, lines: string[], c: { input:
   const [u, v] = [cx + out.x * r, cy - out.y * r];
   ctx.setLineDash([3, 3]);
   ctx.lineWidth = 1;
-  ctx.strokeStyle = '#a0aec0';
+  ctx.strokeStyle = ink.text2;
   ctx.beginPath();
   ctx.moveTo(x, y);
   ctx.lineTo(u, v);
@@ -359,8 +358,8 @@ export function probe(p: Plot, at: Vec2, out: Vec2, lines: string[], c: { input:
   const h = lines.length * 17 + 12;
   const bx = Math.min(Math.max(6, x + 16), p.cx + p.w / 2 - w - 6);
   const by = y + 16 + h > p.cy + p.h / 2 ? y - h - 16 : y + 16;
-  ctx.fillStyle = '#1c2531f2';
-  ctx.strokeStyle = '#3a485b';
+  ctx.fillStyle = `${ink.raised}f2`;
+  ctx.strokeStyle = ink.line2;
   ctx.beginPath();
   ctx.roundRect(bx, by, w, h, 6);
   ctx.fill();
@@ -368,7 +367,7 @@ export function probe(p: Plot, at: Vec2, out: Vec2, lines: string[], c: { input:
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   lines.forEach((l, i) => {
-    ctx.fillStyle = [c.input, c.output][i] ?? '#f1f5f9';
+    ctx.fillStyle = [c.input, c.output][i] ?? ink.text;
     ctx.fillText(l, bx + 10, by + 8 + i * 17);
   });
 }

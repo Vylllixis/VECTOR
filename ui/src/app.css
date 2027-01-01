@@ -1,7 +1,8 @@
+/* Couleurs du thème VECTOR, en attendant que theme.ts pose celles du thème choisi (themes.json). */
 :root {
-  --bg: #090c11; --bg2: #10151d; --surface: #161d27; --raised: #1c2531; --line: #293443; --line2: #3a485b; --ctl: #66768c;
+  --bg: #090c11; --bg2: #10151d; --surface: #161d27; --raised: #1c2531; --hover: #243040; --line: #293443; --line2: #3a485b; --ctl: #66768c; --grid: #1b2430;
   --text: #f1f5f9; --text2: #a0aec0; --out: #a78bfa; --ok: #36d399; --warn: #fbbf24; --err: #fb7185;
-  --accent: #54d6ff; --in: var(--accent);
+  --accent: #54d6ff; --on-accent: #061018; --on-out: #061018; --on-ok: #061018; --on-err: #061018; --shade: #00000088;
   --ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --mono: 'Cascadia Mono', Consolas, monospace;
   --t1: 100ms; --t2: 150ms; --t3: 200ms; --t4: 230ms; --ease: cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -11,6 +12,8 @@
 :root[data-motion='reduced'] { --t1: 0ms; --t2: 0ms; --t3: 0ms; --t4: 0ms; }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
+/* Avant le thème, la fenêtre montre déjà la bonne couleur de fond : ne pas la couvrir. */
+:root:not([data-theme]) body { background: none; }
 body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--ui); overflow: hidden; -webkit-user-select: none; user-select: none; }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
@@ -36,11 +39,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer;
   transition: background var(--t1), border-color var(--t1), transform var(--t2) var(--ease), opacity var(--t1);
 }
-.btn:hover:not(:disabled, [aria-disabled='true']) { background: #243040; border-color: var(--line2); }
+.btn:hover:not(:disabled, [aria-disabled='true']) { background: var(--hover); border-color: var(--line2); }
 .btn:active:not(:disabled, [aria-disabled='true']) { transform: scale(0.97); }
 .btn:disabled, .btn[aria-disabled='true'] { opacity: 0.45; cursor: default; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #061018; font-weight: 600; }
-.btn.primary:hover:not(:disabled, [aria-disabled='true']) { background: color-mix(in srgb, var(--accent) 85%, white); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover:not(:disabled, [aria-disabled='true']) { background: color-mix(in srgb, var(--accent) 85%, var(--text)); }
 .btn.danger { color: var(--err); }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.ghost:hover:not(:disabled, [aria-disabled='true']) { background: var(--raised); }
@@ -58,7 +61,7 @@ option { background: var(--surface); }
 .page > header { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .page > header p { color: var(--text2); max-width: 70ch; }
 /* Message de secours : rien ne se voit pendant un démarrage normal. */
-#attente { position: fixed; inset: 40% 15% auto; text-align: center; animation: attente 1ms 8s backwards; }
+#attente { position: fixed; inset: 40% 15% auto; padding: 16px; text-align: center; background: var(--bg); animation: attente 1ms 8s backwards; }
 @keyframes attente { from { visibility: hidden; } }
 @keyframes page { from { opacity: 0; transform: translateY(6px); } }
 .section { border-top: 1px solid var(--line); padding: 18px 0 22px; }
@@ -83,7 +86,7 @@ td.mono, th.n { text-align: right; }
 ::-webkit-scrollbar-thumb:hover { background: var(--line2); }
 code { font-family: var(--mono); font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; user-select: text; }
 
-.tip { position: fixed; z-index: 90; max-width: 320px; padding: 9px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: var(--r); font-size: 12.5px; line-height: 1.5; box-shadow: 0 6px 20px #0008; pointer-events: none; animation: page var(--t2) var(--ease); }
+.tip { position: fixed; z-index: 90; max-width: 320px; padding: 9px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: var(--r); font-size: 12.5px; line-height: 1.5; box-shadow: 0 6px 20px var(--shade); pointer-events: none; animation: page var(--t2) var(--ease); }
 
 /* Contraste élevé de Windows : fonds et ombres disparaissent, or ce sont eux qui montrent le choix en cours. */
 @media (forced-colors: active) {
@@ -95,7 +98,7 @@ code { font-family: var(--mono); font-size: 12.5px; background: var(--bg); borde
   [role='switch'][aria-checked='true'] { forced-color-adjust: none; background: Highlight !important; }
   [role='switch'][aria-checked='true'] span { background: HighlightText !important; }
   /* Couleurs porteuses de sens : graphiques, barres, pastilles et voyants gardent les leurs, fond compris. */
-  .plot, .ed { background: #090c11 !important; }
+  .plot, .ed { background: var(--bg) !important; }
   .btn[aria-pressed='true'] .dim { color: HighlightText !important; }
   canvas, .plot, .track, .fill, .ed, .top .led, .sw[style] { forced-color-adjust: none; }
   .sw[aria-pressed='true'] { outline: 3px solid Highlight; outline-offset: 3px; }

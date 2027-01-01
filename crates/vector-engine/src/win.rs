@@ -21,7 +21,7 @@ use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::System::IO::DeviceIoControl;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VK_F12,
+    RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VK_F11, VK_F12,
 };
 use windows_sys::Win32::UI::Input::*;
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
@@ -381,23 +381,28 @@ struct Observed {
     reports: u64,
 }
 
-/// Fil de messages : raccourci d'urgence Ctrl+Alt+F12 et, sur demande, comptage des rapports
-/// de la manette. Le raccourci est déclaré auprès de Windows : aucune frappe n'est interceptée.
+/// Fil de messages : arrêt d'urgence Ctrl+Alt+F12, échange de profils Ctrl+Alt+F11 et, sur demande, comptage des
+/// rapports de la manette. Les raccourcis sont déclarés auprès de Windows : aucune frappe n'est interceptée.
 pub struct MessageThread {
     id: Arc<AtomicU32>,
     active: Arc<AtomicBool>,
     data: Arc<Mutex<Observed>>,
     hotkey: Arc<AtomicBool>,
+    swap: Arc<AtomicBool>,
     join: Option<std::thread::JoinHandle<()>>,
 }
 
 const MSG_OBSERVE: u32 = WM_APP + 1;
 
 impl MessageThread {
-    pub fn start(on_emergency: impl Fn() + Send + 'static) -> Self {
+    pub fn start(
+        on_emergency: impl Fn() + Send + 'static,
+        on_swap: impl Fn() + Send + 'static,
+    ) -> Self {
         let id = Arc::new(AtomicU32::new(0));
         let active = Arc::new(AtomicBool::new(false));
         let hotkey = Arc::new(AtomicBool::new(false));
+        let swap = Arc::new(AtomicBool::new(false));
         let data = Arc::new(Mutex::new(Observed {
             ring: Ring::new(16_384),
             last: None,
@@ -405,22 +410,27 @@ impl MessageThread {
             messages: 0,
             reports: 0,
         }));
-        let (i, d, h) = (id.clone(), data.clone(), hotkey.clone());
+        let (i, d) = (id.clone(), data.clone());
+        let (h, s) = (hotkey.clone(), swap.clone());
         let join = std::thread::Builder::new()
             .name("vector-messages".into())
-            .spawn(move || message_loop(&i, &d, &h, &on_emergency))
+            .spawn(move || message_loop(&i, &d, [&h, &s], [&on_emergency, &on_swap]))
             .ok();
         Self {
             id,
             active,
             data,
             hotkey,
+            swap,
             join,
         }
     }
 
     pub fn hotkey_ready(&self) -> bool {
         self.hotkey.load(Ordering::Relaxed)
+    }
+    pub fn swap_ready(&self) -> bool {
+        self.swap.load(Ordering::Relaxed)
     }
 
     pub fn observe(&self, on: bool) {
@@ -495,8 +505,8 @@ fn register_reports(hwnd: HWND, on: bool) {
 fn message_loop(
     id: &AtomicU32,
     data: &Mutex<Observed>,
-    hotkey: &AtomicBool,
-    on_emergency: &dyn Fn(),
+    ready: [&AtomicBool; 2],
+    on_key: [&dyn Fn(); 2],
 ) {
     let class = wide("STATIC");
     // Tampon aligné : RAWINPUT exige un alignement de 8 octets.
@@ -521,18 +531,22 @@ fn message_loop(
         let mut msg: MSG = std::mem::zeroed();
         PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE); // crée la file de messages
         id.store(GetCurrentThreadId(), Ordering::Release);
-        hotkey.store(
-            RegisterHotKey(
+        for (i, key) in [VK_F12, VK_F11].into_iter().enumerate() {
+            let on = RegisterHotKey(
                 std::ptr::null_mut(),
-                1,
+                i as i32 + 1,
                 MOD_CONTROL | MOD_ALT | MOD_NOREPEAT,
-                u32::from(VK_F12),
-            ) != 0,
-            Ordering::Relaxed,
-        );
+                u32::from(key),
+            );
+            ready[i].store(on != 0, Ordering::Relaxed);
+        }
         while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
             match msg.message {
-                WM_HOTKEY => on_emergency(),
+                WM_HOTKEY => {
+                    if let Some(f) = on_key.get(msg.wParam.wrapping_sub(1)) {
+                        f();
+                    }
+                }
                 MSG_OBSERVE => register_reports(hwnd, msg.wParam != 0),
                 WM_INPUT => {
                     let now = Instant::now();
@@ -568,7 +582,9 @@ fn message_loop(
                 }
             }
         }
-        UnregisterHotKey(std::ptr::null_mut(), 1);
+        for i in [1, 2] {
+            UnregisterHotKey(std::ptr::null_mut(), i);
+        }
         register_reports(hwnd, false);
         DestroyWindow(hwnd);
         id.store(0, Ordering::Release);

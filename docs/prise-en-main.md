@@ -62,6 +62,7 @@ Le fond du graphique montre l'effet réel du réglage : il est calculé par le m
 | Touches | Action |
 |---|---|
 | `Ctrl+Alt+F12` | Arrêt d'urgence de la sortie, même en jeu |
+| `Ctrl+Alt+F11` | Échanger le profil actif et le profil B, même en jeu |
 | `Ctrl+S` | Enregistrer le profil |
 | `Ctrl+Z`, `Ctrl+Y` | Annuler, rétablir |
 | `Ctrl+1` à `Ctrl+9` | Changer de page |

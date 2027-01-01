@@ -207,6 +207,17 @@ pub fn activate_if_clean(app: &App, id: &str) -> R<bool> {
     }
     activate_locked(app, s, id).map(|_| true)
 }
+/// Échange le profil actif et le profil B. Renvoie le nom du nouveau profil actif.
+pub fn swap_if_clean(app: &App) -> R<String> {
+    let mut s = app.store();
+    if app.dirty.load(Ordering::Relaxed) || app.current_draft().is_some() {
+        return Err("Des réglages ne sont pas enregistrés.".into());
+    }
+    let p = s.swap()?;
+    app.clean();
+    app.engine.set_profile(&p)?;
+    Ok(p.name)
+}
 fn activate_locked(app: &App, mut s: MutexGuard<'_, Store>, id: &str) -> R<Profile> {
     let p = s.get(id).cloned().ok_or("Profil introuvable.")?;
     s.choose(id)?;
@@ -296,15 +307,21 @@ fn short(p: &std::path::Path) -> String {
 }
 
 #[tauri::command]
-fn save_settings(app: A, mut settings: Settings) -> R<()> {
+fn save_settings(app: A, window: tauri::WebviewWindow, mut settings: Settings) -> R<()> {
     // D'abord l'écriture : un refus ne doit pas laisser le moteur à une fréquence que rien n'affiche.
     let rate = settings.rate_hz;
     let hide = settings.hide_pad;
-    {
+    let look = settings.theme.clone();
+    let before = {
         let mut s = app.store();
+        let before = s.settings.theme.clone();
         // Le profil actif ne change que par `activate` : l'interface peut avoir un changement automatique de retard.
         settings.active_profile = s.settings.active_profile.clone();
         s.save_settings(settings)?;
+        before
+    };
+    if before != look {
+        crate::theme::apply(&window, &look);
     }
     app.hiding.wanted.store(hide, Ordering::Relaxed);
     app.engine.set_rate(rate)
@@ -319,6 +336,7 @@ pub struct SystemInfo {
     hidhide: ServiceState,
     hiding: HideState,
     hotkey: bool,
+    swap: bool,
 }
 #[tauri::command(async)]
 fn system_info(app: A) -> R<SystemInfo> {
@@ -329,6 +347,7 @@ fn system_info(app: A) -> R<SystemInfo> {
         hidhide: service_state("HidHide"),
         hiding: app.hiding.state(),
         hotkey: app.messages.hotkey_ready(),
+        swap: app.messages.swap_ready(),
     })
 }
 

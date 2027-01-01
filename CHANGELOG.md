@@ -6,7 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [0.6.0] - 2027-01-01
 
-VECTOR plus discret et plus régulier derrière un jeu, et plus clair quand une manette se débranche. Vérifié en simulation
+VECTOR plus léger et plus régulier derrière un jeu, et plus clair quand une manette se débranche. Vérifié en simulation
 et sur machine virtuelle, pas encore avec une vraie manette.
 
 ### Modifié
@@ -14,7 +14,7 @@ et sur machine virtuelle, pas encore avec une vraie manette.
   d'énergie que Windows 11 applique aux programmes cachés.
 - Affichage plus léger derrière un jeu : manette 3D ralentie, aucun dessin quand rien ne bouge, Historique allégé sans
   perdre de pic.
-- VECTOR ne charge ses composants Windows que depuis le dossier du système.
+- Les composants Windows dont VECTOR dépend au démarrage ne sont chargés que depuis le dossier du système.
 
 ### Corrigé
 - Fermer la fenêtre de la sortie pendant l'activation l'annule vraiment.

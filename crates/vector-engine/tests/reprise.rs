@@ -131,3 +131,31 @@ fn profil_illisible_annonce_et_marqueur_bloque_respecte() {
     let msg = take_over(&old, &new);
     assert!(msg.len() == 2 && msg[1].contains("duel.json"), "{msg:?}");
 }
+
+#[cfg(windows)]
+#[test]
+fn reprise_bloquee_ne_ramene_pas_un_profil_supprime() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = Dir::new("bloquee");
+    let (old, new) = (d.0.join("data"), d.0.join("VECTOR"));
+    old_data(&old);
+    let mut s = Store::open(&old).unwrap();
+    s.create("precision", "Zone").unwrap();
+    let mut s = Store::open(&new).unwrap();
+    s.create("native", "Duel").unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(old.join("profils").join("duel.json"))
+        .unwrap();
+    assert!(take_over(&old, &new)[0].contains("réessaiera"));
+    // Le fichier bloqué n'a pas empêché de reprendre le suivant.
+    let mut s = Store::open(&new).unwrap();
+    s.delete("zone").unwrap();
+    assert!(take_over(&old, &new)[0].contains("réessaiera"));
+    assert!(Store::open(&new).unwrap().get("zone").is_none());
+    drop(held);
+    take_over(&old, &new);
+    let s = Store::open(&new).unwrap();
+    assert!(s.get("zone").is_none() && s.get("duel-2").is_some());
+}

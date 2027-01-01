@@ -99,7 +99,7 @@ pub struct Store {
     root: PathBuf,
     pub settings: Settings,
     pub profiles: Vec<Profile>,
-    /// Messages à montrer au démarrage (fichier corrompu, fermeture inattendue).
+    /// Messages à montrer : fichier corrompu ou mis de côté, fermeture inattendue.
     pub warnings: Vec<String>,
     /// Profils présents sur le disque mais non chargés : leur fichier ne doit jamais être remplacé.
     unread: Vec<String>,
@@ -181,7 +181,7 @@ impl Store {
                 ))
             }
         }
-        s.load_profiles();
+        s.load_profiles()?;
         if s.get(&s.settings.active_profile).is_none() {
             s.settings.active_profile = NATIVE_ID.into();
         }
@@ -210,11 +210,11 @@ impl Store {
         kept
     }
 
-    fn load_profiles(&mut self) {
+    fn load_profiles(&mut self) -> Result<(), String> {
         let mut all = builtin_profiles();
+        // Sans cette liste, un profil modifié passerait pour absent et finirait remplacé.
         let mut files: Vec<PathBuf> = fs::read_dir(self.root.join("profils"))
-            .into_iter()
-            .flatten()
+            .map_err(|e| format!("Dossier des profils inaccessible : {e}"))?
             .flatten()
             .map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|e| e == "json"))
@@ -256,6 +256,7 @@ impl Store {
             }
         }
         self.profiles = all;
+        Ok(())
     }
 
     /// Dossier des données, et celui des fichiers exportés.
@@ -304,14 +305,28 @@ impl Store {
         if p.is_locked() {
             return Err("Le profil Native est verrouillé. Dupliquez-le pour le modifier.".into());
         }
-        self.set_aside(&p.id)?;
         let old = self.get(&p.id).cloned();
         if let Some(o) = &old {
             p.builtin = o.builtin;
             self.archive(o)?;
         }
         p.updated_at = now_ms();
-        write_atomic(&self.path(&p.id)?, &p.to_json())?;
+        let path = self.path(&p.id)?;
+        let aside = self.set_aside(&p.id, &path)?;
+        if let Err(e) = write_atomic(&path, &p.to_json()) {
+            if let Some(a) = aside {
+                let _ = fs::rename(a, &path); // rien n'a été enregistré : le fichier reprend sa place
+            }
+            return Err(e);
+        }
+        self.unread.retain(|u| !u.eq_ignore_ascii_case(&p.id));
+        if let Some(a) = aside {
+            self.warnings.push(format!(
+                "Une autre version de « {} », non chargée au démarrage, est conservée sous « {} ».",
+                p.name,
+                a.file_name().unwrap_or_default().to_string_lossy()
+            ));
+        }
         match self.profiles.iter_mut().find(|q| q.id == p.id) {
             Some(q) => *q = p.clone(),
             None => self.profiles.push(p.clone()),
@@ -320,19 +335,16 @@ impl Store {
     }
 
     /// Range à part un fichier présent mais non chargé, avant d'écrire sous le même nom.
-    fn set_aside(&mut self, id: &str) -> Result<(), String> {
-        if !self.unread.iter().any(|u| u == id) {
-            return Ok(());
+    fn set_aside(&self, id: &str, from: &Path) -> Result<Option<PathBuf>, String> {
+        // Windows ne distingue pas les majuscules dans un nom de fichier.
+        if !self.unread.iter().any(|u| u.eq_ignore_ascii_case(id)) || !from.exists() {
+            return Ok(None);
         }
-        let from = self.path(id)?;
-        if from.exists() {
-            let to = from.with_file_name(format!("{id}.json.ecarte-{}", now_ms()));
-            fs::rename(&from, to).map_err(|e| {
-                format!("Une version de ce profil n’a pas pu être lue au démarrage et reste bloquée. Rien n’a été enregistré, pour ne pas la remplacer : {e}")
-            })?;
-        }
-        self.unread.retain(|u| u != id);
-        Ok(())
+        let to = from.with_file_name(format!("{id}.json.ecarte-{}", now_ms()));
+        fs::rename(from, &to).map_err(|e| {
+            format!("Une version de ce profil n’a pas pu être lue au démarrage et reste bloquée. Rien n’a été enregistré, pour ne pas la remplacer : {e}")
+        })?;
+        Ok(Some(to))
     }
 
     fn archive(&self, p: &Profile) -> Result<(), String> {
@@ -487,15 +499,14 @@ impl Store {
             s.compare_profile = None;
         }
         s.rules.retain(|r| r.profile != id);
-        // Retiré d'abord, effacé à la fin : si les paramètres sont refusés, tout redevient comme avant.
+        // Une coupure entre les deux laisse au pire un profil présent mais inactif.
         let file = self.path(id)?;
-        let gone = file.with_extension("supprime");
-        fs::rename(&file, &gone).map_err(|e| format!("Suppression impossible : {e}"))?;
-        if let Err(e) = self.save_settings(s) {
-            let _ = fs::rename(&gone, &file);
-            return Err(e);
+        let before = self.settings.clone();
+        self.save_settings(s)?;
+        if let Err(e) = fs::remove_file(file) {
+            let _ = self.save_settings(before);
+            return Err(format!("Suppression impossible : {e}"));
         }
-        let _ = fs::remove_file(&gone);
         self.profiles.retain(|q| q.id != id);
         Ok(())
     }
@@ -541,13 +552,15 @@ impl Store {
             Err(e) if e.kind() == ErrorKind::NotFound => return None,
             r => r.ok().and_then(|t| Profile::from_json(&t).ok()),
         };
-        if let Some(p) = found.filter(|p| p.id == self.active().id) {
+        if let Some(mut p) = found.filter(|p| p.id == self.active().id) {
             if !self.differs(&p) {
                 let _ = fs::remove_file(&path); // déjà enregistré
                 return None;
             }
             // Une autre date : le profil a été enregistré depuis, par une version qui ignorait cette copie.
-            if p.updated_at == self.active().updated_at {
+            // Si le profil lui-même n'a pas pu être chargé, cette copie est au contraire le plus sûr.
+            if p.updated_at == self.active().updated_at || self.unread.contains(&p.id) {
+                p.updated_at = self.active().updated_at;
                 return Some(p);
             }
         }

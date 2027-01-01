@@ -254,7 +254,15 @@ fn profil_fourni_non_charge_jamais_remplace() {
     let mut s = Store::open(&d.0).unwrap();
     let factory = s.get("rl-square").unwrap().clone();
     assert_ne!(factory.left.saturation, 0.7);
+    s.warnings.clear();
+    // Écriture refusée : le fichier d'origine reprend sa place.
+    let block = file.with_extension("tmp");
+    fs::create_dir(&block).unwrap();
+    assert!(s.save(factory.clone()).is_err() && s.warnings.is_empty());
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    fs::remove_dir(&block).unwrap();
     s.save(factory).unwrap();
+    assert!(s.warnings[0].contains("conservée sous"));
     let kept: Vec<String> = fs::read_dir(d.0.join("profils"))
         .unwrap()
         .flatten()
@@ -283,6 +291,7 @@ fn echecs_repetes_sans_perte() {
     fs::create_dir(&block).unwrap();
     assert!(s.delete(&p.id).is_err());
     assert!(s.get(&p.id).is_some() && file.exists());
+    assert!(Store::open(&d.0).unwrap().get(&p.id).is_some());
     fs::remove_dir(&block).unwrap();
     s.delete(&p.id).unwrap();
     assert!(s.get(&p.id).is_none() && !file.exists());
@@ -305,4 +314,36 @@ fn brouillon_plus_vieux_que_le_profil_mis_de_cote() {
     s.save(newer).unwrap();
     assert!(s.take_draft().is_none());
     assert!(s.warnings[0].contains("conservés"));
+}
+
+#[cfg(windows)]
+#[test]
+fn profil_bloque_garde_son_brouillon_et_son_fichier() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = Dir::new("fourni-bloque");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut mine = s.get("rl-square").unwrap().clone();
+    mine.left.saturation = 0.7;
+    let mine = s.save(mine).unwrap();
+    let mut set = s.settings.clone();
+    set.active_profile = mine.id.clone();
+    s.save_settings(set).unwrap();
+    let mut b = mine.clone();
+    b.left.saturation = 0.8;
+    s.draft_writer()(Some(&b)).unwrap();
+    let file = d.0.join("profils").join("rl-square.json");
+    // Aucun partage : ni lecture, ni renommage possibles, comme pendant une analyse antivirus.
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&file)
+        .unwrap();
+    let mut s = Store::open(&d.0).unwrap();
+    let draft = s.take_draft().unwrap();
+    assert_eq!(draft.left.saturation, 0.8);
+    assert!(s.save(draft.clone()).unwrap_err().contains("bloquée"));
+    drop(held);
+    assert_eq!(fs::read_to_string(&file).unwrap(), mine.to_json());
+    s.save(draft).unwrap();
+    assert_eq!(s.get("rl-square").unwrap().left.saturation, 0.8);
 }

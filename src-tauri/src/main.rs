@@ -23,7 +23,8 @@ pub struct Draft {
     profile: Option<Profile>,
     /// La copie sur disque n'est plus à jour.
     pending: bool,
-    failed: bool,
+    /// Échecs d'écriture de suite.
+    failed: u32,
 }
 
 pub struct App {
@@ -72,13 +73,18 @@ impl App {
             d.profile.clone()
         };
         let r = write(p.as_ref());
-        let first = {
+        let failed = {
             let mut d = self.draft();
             d.pending |= r.is_err(); // nouvel essai au passage suivant
-            !std::mem::replace(&mut d.failed, r.is_err())
+            d.failed = if r.is_err() { d.failed + 1 } else { 0 };
+            d.failed
         };
-        if let (Err(e), true) = (r, first) {
+        let Err(e) = r else { return };
+        // Trois échecs de suite, soit quelques secondes : ce n'est plus un blocage passager.
+        if failed == 3 && p.is_some() {
             self.engine.notify("warn", format!("Vos réglages non enregistrés ne sont plus protégés contre un arrêt brutal. Enregistrez votre profil. {e}"));
+        }
+        if failed == 1 {
             self.store()
                 .log(&format!("copie de secours impossible : {e}"));
         }
@@ -122,6 +128,9 @@ fn background(handle: tauri::AppHandle) {
         std::thread::sleep(Duration::from_secs(2));
         let app = handle.state::<Arc<App>>();
         app.flush_draft();
+        for w in std::mem::take(&mut app.store().warnings) {
+            app.engine.notify("warn", w);
+        }
         let (on, rules) = {
             let s = app.store();
             (s.settings.auto_profiles, s.settings.rules.clone())
@@ -201,8 +210,8 @@ fn main() {
         store.settings.rate_hz,
     );
     let kept = store.take_draft();
-    for w in &store.warnings {
-        engine.notify("warn", w.clone());
+    for w in std::mem::take(&mut store.warnings) {
+        engine.notify("warn", w);
     }
     if let Err(e) = engine.on_output(store.output_marker()) {
         engine.notify("error", e);
@@ -268,9 +277,12 @@ fn main() {
                 no_window(&owner, trial, &e);
             }
             let h = t.handle().clone();
-            std::thread::Builder::new()
+            let thread = std::thread::Builder::new()
                 .name("vector-profils".into())
-                .spawn(move || background(h))?;
+                .spawn(move || background(h));
+            if let Err(e) = thread {
+                no_window(&owner, trial, &e);
+            }
             Ok(())
         })
         .build(tauri::generate_context!());

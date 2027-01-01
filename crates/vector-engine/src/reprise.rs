@@ -54,22 +54,32 @@ fn copy_all(old: &Path, root: &Path) -> Result<(usize, Vec<String>), String> {
     let mut count = 0;
     let mut apart = Vec::new();
     let mut bad = Vec::new();
+    let mut blocked = None;
     for f in files(&old.join("profils"))? {
         let to = root.join("profils").join(f.file_name().unwrap_or_default());
+        let id = f.file_stem().unwrap_or_default();
         if !to.exists() {
-            copy(&f, &to)?;
+            // Un historique sans profil : repris une première fois, puis supprimé par l'utilisateur.
+            if root.join("historique").join(id).is_dir() {
+                continue;
+            }
+            if let Err(e) = copy(&f, &to) {
+                blocked = Some(e);
+                continue;
+            }
             count += usize::from(f.extension().is_some_and(|e| e == "json"));
             // L'historique suit son profil ; celui d'un profil déjà présent ici n'est pas mélangé.
-            if let Some(id) = f.file_stem() {
-                copy_dir(
-                    &old.join("historique").join(id),
-                    &root.join("historique").join(id),
-                )?;
-            }
+            copy_dir(
+                &old.join("historique").join(id),
+                &root.join("historique").join(id),
+            )?;
         } else if f.extension().is_some_and(|e| e == "json") {
             // Un fichier bloqué rend la reprise incomplète : elle sera retentée.
             let text = match read_text(&f) {
-                Err(e) if e.kind() != ErrorKind::InvalidData => return Err(e.to_string()),
+                Err(e) if e.kind() != ErrorKind::InvalidData => {
+                    blocked = Some(e.to_string());
+                    continue;
+                }
                 t => t.unwrap_or_default(),
             };
             match Profile::from_json(&text) {
@@ -99,7 +109,7 @@ fn copy_all(old: &Path, root: &Path) -> Result<(usize, Vec<String>), String> {
             }
         }
     }
-    Ok((count, bad))
+    blocked.map_or(Ok((count, bad)), Err)
 }
 
 /// Profil sans ce qui change d'une copie à l'autre.

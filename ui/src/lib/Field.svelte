@@ -38,12 +38,12 @@
     {#if modified}<button class="help" type="button" {disabled} aria-label="Réinitialiser {label}" use:tip={`Revenir à ${num(def * u.k, u.d)} ${u.s}`} onclick={() => { onchange(def); document.getElementById(id)?.focus(); }}><Icon name="reset" size={14} /></button>{/if}
     <span class="num">
       <button type="button" tabindex="-1" {disabled} aria-label="Diminuer {label}" onclick={(e) => nudge(e, -1)}><Icon name="minus" size={11} /></button>
-      <input class="mono" {disabled} inputmode="decimal" aria-label="{label}, valeur exacte" aria-invalid={bad} value={typing ?? shown}
-        oninput={(e) => (typing = e.currentTarget.value)} onblur={commit} onfocus={(e) => e.currentTarget.select()}
+      <input class="mono" {disabled} inputmode="decimal" aria-label="{label}, valeur exacte" aria-invalid={bad} data-draft={typing !== null} value={typing ?? shown}
+        oninput={(e) => (typing = e.currentTarget.value === shown ? null : e.currentTarget.value)} onblur={commit} onfocus={(e) => e.currentTarget.select()}
         onkeydown={(e) => {
           if (e.key === 'Enter') commit();
-          else if (e.key === 'Escape') typing = null;
-          else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); typing = null; set(value + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1)); }
+          else if (e.key === 'Escape' && typing !== null) { e.preventDefault(); typing = null; }
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const typed = typing === null ? null : parse(typing); typing = null; set((typed === null ? value : typed / u.k) + (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1)); }
         }} />
       <i>{u.s}</i>
       <button type="button" tabindex="-1" {disabled} aria-label="Augmenter {label}" onclick={(e) => nudge(e, 1)}><Icon name="plus" size={11} /></button>

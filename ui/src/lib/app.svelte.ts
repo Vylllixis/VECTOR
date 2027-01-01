@@ -309,15 +309,21 @@ class AppState {
     if (p) await this.adopt(p);
   }
 
-  async saveSettings(change: Partial<Settings>): Promise<boolean> {
+  /** Un enregistrement à la fois : chacun contient tous les paramètres, deux envois croisés en perdraient un. */
+  private saving: Promise<unknown> = Promise.resolve();
+  saveSettings(change: Partial<Settings>): Promise<boolean> {
+    const turn = this.saving.then(() => this.writeSettings(change));
+    this.saving = turn.catch(() => {});
+    return turn;
+  }
+  private async writeSettings(change: Partial<Settings>): Promise<boolean> {
     if ('compareProfile' in change) await this.leaveB();
-    const next = { ...this.settings, ...change };
     const ok = await this.run(async () => {
-      await api.saveSettings(next);
+      await api.saveSettings({ ...this.settings, ...change });
       return true;
     });
     if (ok) {
-      this.settings = next;
+      this.settings = { ...this.settings, ...change }; // le profil actif a pu changer pendant l'écriture
       this.applyLook();
       if ('compareProfile' in change) await this.refreshCompare();
     }

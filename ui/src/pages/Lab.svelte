@@ -20,7 +20,16 @@
   let trails = $state(true);
   let frozen = $state(false);
   let panel = $state(innerWidth >= 1000);
-  let wide = innerWidth >= 1000;
+  let wide = $state(innerWidth >= 1000);
+  let toggle: HTMLButtonElement;
+  /** Fenêtre étroite : le panneau couvre le graphique, Échap le referme. Dans un champ, Échap annule d'abord la frappe. */
+  const closable = (el: HTMLElement): void =>
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || wide || e.defaultPrevented || (e.target as HTMLElement).dataset.draft === 'true') return;
+      e.preventDefault();
+      panel = false;
+      toggle.focus();
+    });
   let chain = $state(false);
   let v = $derived(app.view);
   let t = $derived(v?.trace[app.side]);
@@ -73,7 +82,7 @@
     <button class="btn icon" aria-pressed={trails} aria-label="Trajectoire récente" use:tip={'Trajectoire de la dernière seconde'} onclick={() => (trails = !trails)}><Icon name="curves" /></button>
     <button class="btn icon" aria-pressed={frozen} aria-label="Figer le graphique" use:tip={'Figer l’affichage. Le moteur continue.'} onclick={() => (frozen = !frozen)}><Icon name={frozen ? 'play' : 'pause'} /></button>
     <button class="btn icon" aria-label="Effacer les tracés et mesures" use:tip={'Effacer trajectoire, densité et mesures'} onclick={() => { clearTrail(); void api.resetStats(); }}><Icon name="reset" /></button>
-    <button class="btn icon" aria-pressed={panel} aria-label="Panneau de réglages" use:tip={'Afficher ou masquer les réglages'} onclick={() => (panel = !panel)}><Icon name="panel" /></button>
+    <button class="btn icon" bind:this={toggle} aria-pressed={panel} aria-label="Panneau de réglages" use:tip={'Afficher ou masquer les réglages'} onclick={() => (panel = !panel)}><Icon name="panel" /></button>
   </div>
 
   <div class="plot">
@@ -81,7 +90,7 @@
     {#if view === 'pad3d'}
       <PadView output={shown === 'output'} onfail={() => (view = 'overlay')} />
       <div class="inset"><StickPlot view="overlay" {polar} {trails} {frozen} /></div>
-      <div class="which"><Segmented label="Mouvement affiché" value={shown} options={[{ id: 'input', label: 'Entrée', hint: 'Les sticks suivent votre main' }, { id: 'output', label: 'Sortie', hint: 'Les sticks suivent la sortie calculée' }]} onchange={(x) => (shown = x)} /></div>
+      <div class="which" inert={panel && !wide}><Segmented label="Mouvement affiché" value={shown} options={[{ id: 'input', label: 'Entrée', hint: 'Les sticks suivent votre main' }, { id: 'output', label: 'Sortie', hint: 'Les sticks suivent la sortie calculée' }]} onchange={(x) => (shown = x)} /></div>
     {:else}<StickPlot {view} {polar} {trails} {frozen} />{/if}
     {#if view === 'pad3d' && status}<span class="badge {status.kind}">{status.text}</span>{/if}
     {#if !v?.connected}<div class="empty"><Icon name="plug" size={26} /><p><NoPad /></p><button class="btn" onclick={() => app.setMode('simulation')}>Lancer la simulation</button></div>{/if}
@@ -105,7 +114,7 @@
     </ul>{/if}
   </div>
 
-  {#if panel}<aside aria-label="Réglages du {SIDE_LABEL[app.side].toLowerCase()}">
+  {#if panel}<aside use:closable aria-label="Réglages du {SIDE_LABEL[app.side].toLowerCase()}">
     {#if analysis}<div class="hintbar">Mode Analyse : les réglages ne sont pas appliqués. <button class="btn" onclick={() => app.setMode('preview')}>Prévisualiser</button></div>{/if}
     <StickSettings />
   </aside>{/if}
@@ -125,7 +134,7 @@
         <div><dt>Course utile</dt><dd>{pct(Math.min(t.magnitude, 1), 0)}</dd></div>
         <div class:sat={t.saturated}><dt>Saturation</dt><dd>{t.saturated ? 'Oui' : 'Non'}</dd></div>
       </dl>
-      <button class="btn ghost" aria-expanded={chain} onclick={() => (chain = !chain)}>{chain ? 'Masquer' : 'Voir'} les étapes</button>
+      <button class="btn ghost" inert={panel && !wide} aria-expanded={chain} onclick={() => (chain = !chain)}>{chain ? 'Masquer' : 'Voir'} les étapes</button>
       {#if chain}<ol class="chain">{#each stages as s, i (s[0])}<li><span class="dim small">{i + 1}. {s[0]}</span><span class="mono">{s[1]}</span></li>{/each}</ol>{/if}
     {/if}
   </div>

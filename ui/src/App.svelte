@@ -7,6 +7,7 @@
   import Modal from './lib/Modal.svelte';
   import OutputDialog from './lib/OutputDialog.svelte';
   import Segmented from './lib/Segmented.svelte';
+  import { picker } from './lib/picker';
   import { tip } from './lib/tip';
   import type { Mode } from './lib/types';
   import Buttons from './pages/Buttons.svelte';
@@ -41,6 +42,18 @@
     document.title = `${title}, VECTOR`;
   });
   let main = $state<HTMLElement>();
+  /** Le contenu lui-même, qui défile : depuis `main`, Page suivante ne ferait rien. */
+  const enter = (): void => {
+    const page = main?.querySelector<HTMLElement>('.page, .lab') ?? main;
+    if (page && page !== main) page.tabIndex = -1;
+    page?.focus({ preventScroll: true });
+  };
+  /** Changement de page au clavier : la valeur en cours de frappe est validée, puis la tabulation part du contenu. */
+  const go = (id: Page): void => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    app.page = id;
+    void tick().then(enter);
+  };
   /** Le contrôle actif vient de disparaître avec sa page ou sa barre : la tabulation repart du contenu. */
   $effect(() => {
     void app.page;
@@ -48,17 +61,21 @@
     void app.mode;
     void app.slot;
     void app.profiles;
+    void app.draft;
+    void app.settings;
     void tick().then(() => {
-      if (document.activeElement === document.body) main?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) enter();
     });
   });
   let toasts: HTMLElement;
   /** Fermé au clavier, un message passe la main au suivant, sinon au contenu. */
-  const closeToast = (e: MouseEvent, id: number): void => {
-    const keyboard = e.detail === 0;
+  const closeToast = (id: number, keyboard: boolean): void => {
     app.dismiss(id);
     void tick().then(() => {
-      if (document.activeElement === document.body) ((keyboard && toasts.querySelector('button')) || main)?.focus({ preventScroll: true });
+      if (document.activeElement !== document.body) return;
+      const next = keyboard && toasts.querySelector('button');
+      if (next) next.focus({ preventScroll: true });
+      else enter();
     });
   };
   onMount(() => void app.boot().then(startLoop));
@@ -70,8 +87,18 @@
     } else void app.save();
   };
   const keys = (e: KeyboardEvent): void => {
+    // Recharger la page ferait perdre l'annulation et les mesures ; F3 et F7 n'ont pas d'objet ici.
+    if (['F3', 'F5', 'F7'].includes(e.key)) return e.preventDefault();
+    const field = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox' ? e.target : null;
+    // Un champ de réglage déjà validé n'a plus de frappe à annuler : Ctrl+Z y annule le réglage.
+    const typing = !!field && field.dataset.draft !== 'false';
+    // Un Échap déjà utilisé, par une infobulle ou une frappe annulée, ne ferme pas un message en plus.
+    if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog')) {
+      const inside = Number((e.target as HTMLElement).dataset?.toast);
+      const id = inside || app.toasts.at(-1)?.id;
+      if (id) closeToast(id, !!inside);
+    }
     if (!e.ctrlKey || e.altKey || !app.ready) return;
-    const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox';
     const k = e.key.toLowerCase();
     // Un dialogue attend une réponse : rien ne change derrière lui. Ctrl+Z y annule la frappe, Ctrl+0 le zoom.
     if (document.querySelector('dialog') && (['s', 'z', 'y'].includes(k) || /^Digit/.test(e.code))) {
@@ -80,14 +107,13 @@
     }
     if (k === 's') {
       // Une valeur tapée sans Entrée est validée en quittant le champ : elle fait partie de l'enregistrement.
-      const field = typing ? (e.target as HTMLInputElement) : null;
       field?.blur();
       save();
       field?.focus(); // avant un éventuel dialogue, qui le lui rendra
     }
     else if (k === 'z' && !typing) e.shiftKey ? app.redo() : app.undo();
     else if (k === 'y' && !typing) app.redo();
-    else if (/^Digit[1-9]$/.test(e.code)) app.page = nav[Number(e.code[5]) - 1]?.id ?? app.page;
+    else if (/^Digit[1-9]$/.test(e.code)) go(nav[Number(e.code[5]) - 1]?.id ?? app.page);
     else if (!['r', 'p', 'f', 'g', 'j', 'u'].includes(k)) return; // raccourcis de navigateur sans objet ici
     e.preventDefault();
   };
@@ -112,7 +138,7 @@
   <div class="shell" class:small>
     <nav aria-label="Navigation principale">
       <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 1v6M13 19v6M1 13h6M19 13h6" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 13l5-5" stroke="var(--out)" stroke-width="2" /><circle cx="18" cy="8" r="2.500" fill="var(--text)" /></svg><b>VECTOR</b></div>
-      <ul>{#each nav as n (n.id)}<li><button aria-current={app.page === n.id ? 'page' : undefined} aria-label={n.label} use:tip={small ? n.label : ''} onclick={() => (app.page = n.id)}><Icon name={n.icon} size={20} /><span>{n.label}</span></button></li>{/each}</ul>
+      <ul>{#each nav as n (n.id)}<li><button aria-current={app.page === n.id ? 'page' : undefined} aria-label={n.label} use:tip={small ? n.label : ''} onclick={(e) => (e.detail === 0 ? go(n.id) : (app.page = n.id))}><Icon name={n.icon} size={20} /><span>{n.label}</span></button></li>{/each}</ul>
       {#if !narrow}<button class="fold" aria-label={small ? 'Déplier la barre' : 'Replier la barre'} onclick={() => void app.saveSettings({ sidebarCollapsed: !app.settings.sidebarCollapsed })}><Icon name="menu" size={20} /><span>Replier</span></button>{/if}
     </nav>
 
@@ -128,7 +154,7 @@
       {#if app.dirty}
         <div class="row dirty"><button class="btn icon" aria-label="Abandonner les modifications" use:tip={'Abandonner les modifications'} onclick={() => app.discard()}><Icon name="reset" /></button><button class="btn primary" disabled={app.errors.length > 0} onclick={save}>{app.locked ? 'Enregistrer sous' : 'Enregistrer'}</button></div>
       {/if}
-      <label class="prof"><small>Profil actif{app.dirty ? ', modifié' : ''}</small><select class="select" value={app.settings.activeProfile} onchange={change}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
+      <label class="prof"><small>Profil actif{app.dirty ? ', modifié' : ''}</small><select class="select" use:picker value={app.settings.activeProfile} onchange={change}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
       {#if app.mode === 'output'}<button class="btn stop" onclick={() => void app.stop()} use:tip={'Arrêt d’urgence : Ctrl+Alt+F12'}><Icon name="stop" />Arrêter la sortie</button>
       {:else}<button class="btn out" onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>{app.stopped ? 'Sortie coupée : pourquoi ?' : 'Sortie inactive'}</button>{/if}
     </div>
@@ -145,13 +171,14 @@
     <div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick={() => (naming = false)}>Annuler</button><button class="btn primary">Enregistrer</button></div></form>
 </Modal>{/if}
 
+<!-- Le premier bouton reçoit le focus : Alt+F4 puis Entrée ne doit rien perdre. -->
 {#if app.closing}<Modal title="Quitter sans enregistrer ?" onclose={() => close(false)}>
   <p>Des réglages de « {app.draft.name} » ne sont pas enregistrés.</p>
-  <div class="row" style="justify-content:flex-end"><button class="btn danger" onclick={() => close(true)}>Quitter sans enregistrer</button><button class="btn primary" onclick={() => close(false)}>Rester dans VECTOR</button></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn primary" onclick={() => close(false)}>Rester dans VECTOR</button><button class="btn danger" onclick={() => close(true)}>Quitter sans enregistrer</button></div>
 </Modal>{/if}
 
 <div class="toasts" aria-live="polite" bind:this={toasts}>
-  {#each app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" onclick={(e) => closeToast(e, t.id)}><Icon name="error" size={14} /></button></div>{/each}
+  {#each app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" data-toast={t.id} onclick={(e) => closeToast(t.id, e.detail === 0)}><Icon name="error" size={14} /></button></div>{/each}
 </div>
 
 <style>

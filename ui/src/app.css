@@ -53,6 +53,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .select { padding-right: 6px; cursor: pointer; }
 option { background: var(--surface); }
 
+.page, .lab { outline: none; }
 .page { height: 100%; overflow: auto; padding: 24px max(28px, calc((100% - 1560px) / 2)) 40px; animation: page var(--t4) var(--ease); }
 .page > header { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
 .page > header p { color: var(--text2); max-width: 70ch; }

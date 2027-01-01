@@ -44,7 +44,15 @@ de départ calculé sur votre manette, pas une valeur vérifiée dans chaque jeu
 
 Le fond du graphique montre l'effet réel du réglage : il est calculé par le même moteur que la sortie.
 
-## 4. Enregistrer
+## 4. Régler les gâchettes
+
+Page **Gâchettes**, choisissez LT ou RT. Chacune a sa course, sa courbe et son mode numérique, qui répond tout ou rien.
+
+Votre manette a des butées qui raccourcissent la gâchette, ou une gâchette usée ? **Régler sur ma gâchette** la mesure au repos, puis
+enfoncée à fond et tenue une seconde, et règle les deux zones mortes : la sortie va alors de 0 à 100 % sur la course qui reste.
+Refaites la mesure après avoir changé une butée. `Ctrl+Z` revient en arrière.
+
+## 5. Enregistrer
 
 `Ctrl+S`. Le profil **Native** est verrouillé et sert de référence : VECTOR vous propose un nouveau nom.
 

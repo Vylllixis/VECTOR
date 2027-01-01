@@ -27,6 +27,11 @@ const type = async (label, v) => {
   await a.cmd('Input.insertText', { text: v });
   await a.key('Tab', 'Tab');
 };
+/** Ferme et attend que l'interface l'ait pris en compte : un clic trop tôt rouvrirait un dialogue aussitôt refermé. */
+const closeDialog = async () => {
+  await a.ev("document.querySelector('dialog').close()");
+  await a.until('dialogue fermé', "return !document.querySelector('dialog')");
+};
 const CTRL = 2;
 
 try {
@@ -160,7 +165,7 @@ try {
     await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
     await shot('profils-comparaison');
     await a.click('Fermer').catch(() => {});
-    await a.ev("document.querySelector('dialog').close()");
+    await closeDialog();
   });
   await test('écoute du profil B, puis retour au brouillon', async () => {
     await a.inv('boot');
@@ -237,7 +242,7 @@ try {
     await a.until('dialogue', "return document.querySelector('dialog')?.innerText.includes('Quittez la simulation')");
     assert.equal(await a.ev("return [...document.querySelectorAll('dialog button')].at(-1).disabled"), true);
     await shot('sortie');
-    await a.ev("document.querySelector('dialog').close()");
+    await closeDialog();
   });
   await test('liens : pilote officiel proposé, cible inconnue refusée', async () => {
     await a.click('Sortie inactive');
@@ -245,7 +250,7 @@ try {
     const links = await a.ev("return [...document.querySelectorAll('dialog .link')].map(b=>b.innerText)");
     assert.ok(links.includes('Guide de la sortie'));
     if ((await a.inv('system_info')).vigem === 'absent') assert.ok(links.some((l) => l.includes('ViGEmBus 1.22.0')));
-    await a.ev("document.querySelector('dialog').close()");
+    await closeDialog();
     await assert.rejects(a.inv('open', { target: 'https://exemple.invalid' }));
   });
   await test('petit écran et zoom 150 %', async () => {

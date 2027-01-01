@@ -95,11 +95,19 @@ try {
     await a.ev("[...document.querySelectorAll('aside summary')].find(s=>s.innerText.includes('Je veux')).click()");
     await a.until('buts', "return document.querySelector('.goals button')?.offsetHeight>0");
     await shot('lab-buts');
+    await a.size(1360, 560); // trop bas pour tout montrer : la section doit vraiment défiler
     for (const [want, title] of [['diagonale', 'Forme de sortie'], ['parfaitement droit', 'Aimant d’angle'], ['autre axe', 'Zones mortes']]) {
+      await a.ev("document.querySelector('.goals button').scrollIntoView({block:'start'})");
       await a.ev(`[...document.querySelectorAll('aside details')].find(d=>d.innerText.startsWith(${JSON.stringify(title)})).open=false`);
       await go(want);
       assert.deepEqual(await a.ev("const s=document.activeElement,r=s.getBoundingClientRect(),p=s.closest('aside').getBoundingClientRect();return [s.tagName,s.innerText.includes(" + JSON.stringify(title) + "),s.parentElement.open,r.top>=p.top-1&&r.bottom<=p.bottom+1]"), ['SUMMARY', true, true, true]);
     }
+    await a.size(1360, 860);
+    await go('tremblement');
+    await a.until('calibration', "return document.querySelector('h1')?.innerText==='Calibration'");
+    await a.click('Stick Lab');
+    await a.until('réglages', "return !!document.querySelector('aside summary')");
+    await a.ev("[...document.querySelectorAll('aside summary')].find(s=>s.innerText.includes('Je veux')).click()");
     await go('centre');
     await a.until('courbes', "return document.querySelector('h1')?.innerText==='Courbes'");
     await a.click('Stick Lab');
@@ -200,10 +208,10 @@ try {
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
     await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Comparer').click()");
     await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
-    // Les deux contours sont tracés, et diffèrent : carré enregistré contre profil Precision.
+    // Les deux contours sont tracés, et diffèrent : forme libre à 0,8 en diagonale contre le rond de Precision.
     await a.until('dessins', "return document.querySelectorAll('dialog figure path.a').length>=2");
     assert.equal(await a.ev("const f=document.querySelector('dialog figure');return f.querySelector('path.a').getAttribute('d')!==f.querySelector('path.b').getAttribute('d')"), true);
-    assert.match(await text('dialog figure'), /vise 1,00 actuellement, 0,\d\d avec/);
+    assert.match(await text('dialog figure'), /0,57 ; 0,57 actuellement, 0,71 ; 0,71 pour « Precision »/);
     await shot('profils-comparaison');
     await closeDialog();
     // Une version de l'historique montre ce qu'elle changerait, sans rien restaurer.
@@ -212,6 +220,7 @@ try {
     await a.until('versions', "return !!document.querySelector('.revs')");
     await a.click(await a.ev("return document.querySelector('.revs [aria-expanded]').getAttribute('aria-label')"));
     await a.until('différences', "return document.querySelectorAll('.revs tbody tr').length>0");
+    await a.until('dessins', "return document.querySelectorAll('.revs figure path.a').length>=2");
     await shot('profils-historique');
     await closeDialog();
     assert.equal(await a.ev("return !!document.querySelector('.dirty')"), false);
@@ -221,7 +230,7 @@ try {
     await a.until('champ', "return !!document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]')");
     const before = await a.ev("return document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]').value");
     assert.equal(await a.ev("return document.body.innerText.includes('vos réglages')"), false);
-    // Le moteur doit vraiment jouer chaque version : carré enregistré (coins à 1,41), rond en cours (1 au plus).
+    // Le moteur doit vraiment jouer chaque version : forme libre enregistrée (1 au plus), carré en cours (coins à 1,41).
     await a.inv('set_signal', { signal: 'rotation', seed: 1 });
     const reach = async () => {
       await sleep(300);
@@ -231,25 +240,25 @@ try {
       assert.ok(t.length > 50, `${t.length} échantillons`);
       return Math.max(...t.map((p) => Math.hypot(p[3], p[4])));
     };
-    await select('aside select', 'native');
+    await select('aside select', 'square');
     const ab = "[...document.querySelectorAll('.lab .btn[aria-pressed]')].find(b=>/^(Avant|Après)/.test(b.innerText))";
     await a.until('bouton', `return ${ab}?.innerText.startsWith('Après')`);
     await a.ev(`${ab}.click()`);
     await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
     const old = await reach();
-    assert.ok(old > 1.2, `version enregistrée : ${old}`);
+    assert.ok(old < 1.05, `version enregistrée : ${old}`);
     await shot('lab-avant');
     await a.ev(`${ab}.click()`);
-    await a.until('après', `return ${ab}.innerText.startsWith('Après')&&document.querySelector('aside select').value==='native'`);
+    await a.until('après', `return ${ab}.innerText.startsWith('Après')&&document.querySelector('aside select').value==='square'`);
     const mine = await reach();
-    assert.ok(mine < 1.05, `réglages en cours : ${mine}`);
+    assert.ok(mine > 1.2, `réglages en cours : ${mine}`);
     // Quitter la page pendant l'écoute rend la main aux réglages en cours.
     await a.ev(`${ab}.click()`);
     await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
     await a.click('Courbes');
     await a.until('légende', "return document.querySelector('.page')?.innerText.includes('version enregistrée')");
     const away = await reach();
-    assert.ok(away < 1.05, `hors du Stick Lab : ${away}`);
+    assert.ok(away > 1.2, `hors du Stick Lab : ${away}`);
     await a.click('Stick Lab');
     await a.until('retour', `return ${ab}?.innerText.startsWith('Après')`);
     await a.ev(`${ab}.click()`);

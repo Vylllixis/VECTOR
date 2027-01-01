@@ -376,15 +376,25 @@ pub struct Contours {
     pub target: Vec<[f64; 2]>,
 }
 
-/// Réponse statique du réglage : la sortie pour une grille n × n de positions du stick,
-/// de (−1 ; −1) à (1 ; 1), ligne par ligne depuis le bas. C'est la vraie chaîne qui calcule ;
-/// seuls les filtres temporels, sans objet pour une position tenue, sont écartés.
-pub fn response_map(cfg: &StickConfig, n: usize) -> Vec<(Vec2, bool)> {
+/// Chaîne sans filtre temporel, pour une position tenue.
+fn held(cfg: &StickConfig) -> StickPipeline {
     let mut c = cfg.clone();
     c.noise = 0.0;
     c.smoothing_ms = 0.0;
     c.drift.enabled = false;
-    let mut p = StickPipeline::new(&c);
+    StickPipeline::new(&c)
+}
+
+/// Sortie d'une seule position tenue, calculée par la vraie chaîne.
+pub fn response_at(cfg: &StickConfig, raw: Vec2) -> Vec2 {
+    held(cfg).process(raw, 0.0).output
+}
+
+/// Réponse statique du réglage : la sortie pour une grille n × n de positions du stick,
+/// de (−1 ; −1) à (1 ; 1), ligne par ligne depuis le bas. C'est la vraie chaîne qui calcule ;
+/// seuls les filtres temporels, sans objet pour une position tenue, sont écartés.
+pub fn response_map(cfg: &StickConfig, n: usize) -> Vec<(Vec2, bool)> {
+    let mut p = held(cfg);
     let at = |i: usize| i as f64 / (n.max(2) - 1) as f64 * 2.0 - 1.0;
     let mut out = Vec::with_capacity(n * n);
     for y in 0..n {

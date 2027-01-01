@@ -7,9 +7,9 @@ use tauri::ipc::Invoke;
 use tauri::State;
 use vector_core::calib::{Report, Step};
 use vector_core::measure::Measures;
-use vector_core::pipeline::{response_map, Contours, StickPipeline};
+use vector_core::pipeline::{response_at, response_map, Contours, StickPipeline};
 use vector_core::sim::Signal;
-use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConfig};
+use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConfig, Vec2};
 use vector_engine::engine::{Activation, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
 use vector_engine::store::{Revision, Settings, Store};
@@ -135,6 +135,8 @@ fn apply_draft(app: A, profile: Profile, dirty: bool) -> Result<(), Vec<String>>
 pub struct StickPreview {
     contours: Contours,
     curve: Vec<[f64; 2]>,
+    /// Sortie d'un stick à butée ronde poussé à fond en haut à droite.
+    corner: Vec2,
     errors: Vec<String>,
     warnings: Vec<String>,
 }
@@ -154,6 +156,13 @@ fn preview_stick(config: StickConfig) -> StickPreview {
     StickPreview {
         contours: StickPipeline::new(&config).contours(360),
         curve: sampled(&config.curve),
+        corner: response_at(
+            &config,
+            Vec2::new(
+                std::f64::consts::FRAC_1_SQRT_2,
+                std::f64::consts::FRAC_1_SQRT_2,
+            ),
+        ),
         warnings: config.warnings(),
         errors,
     }

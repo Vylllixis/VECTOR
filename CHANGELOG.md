@@ -10,7 +10,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Calibration et Diagnostic disent en phrases ce que fait le stick : où il s'arrête, de combien il rebondit, où il va le moins
   loin. La calibration donne aussi une zone morte à essayer dans le jeu, pour jouer sans la sortie de VECTOR.
 - « Je veux… » en haut du Stick Lab : cinq buts courants, chacun ouvre le réglage qui convient sans rien changer.
-- **Comparer** et **Différences** superposent le contour et la courbe des deux versions, au-dessus de la liste.
+- **Comparer** et **Différences** superposent le contour et la courbe de chaque stick qui diffère.
 - Partage de profils : note modifiable, lien vers le dossier des exports, et avertissement si l'export laisse de côté des
   réglages en cours. À l'import, le centre corrigé d'une autre manette peut être remis à zéro.
 - Historique d'un profil : « Différences » montre ce qu'une version changerait avant de la restaurer.

@@ -25,9 +25,9 @@
   const GOALS: { want: string; use: string; go: 'calibration' | 'curves' | 's-output' | 's-magnet' | 's-dead' }[] = [
     { want: 'Supprimer un tremblement au repos', use: 'Calibration', go: 'calibration' },
     { want: 'Être plus précis près du centre', use: 'Courbes', go: 'curves' },
-    { want: 'Aller plus loin en diagonale', use: 'Forme de sortie', go: 's-output' },
-    { want: 'Aller parfaitement droit', use: 'Aimant d’angle', go: 's-magnet' },
-    { want: 'Garder l’autre axe à zéro', use: 'Zones mortes, mode axial', go: 's-dead' },
+    { want: 'Aller plus loin en diagonale', use: 'Forme de sortie : cercle–carré ou carré', go: 's-output' },
+    { want: 'Aller parfaitement droit quand je vise presque droit', use: 'Aimant d’angle', go: 's-magnet' },
+    { want: 'Ignorer les petits écarts sur l’autre axe', use: 'Zones mortes : mode Axiale, puis Intérieure', go: 's-dead' },
   ];
   const reach = (go: (typeof GOALS)[number]['go']): void => {
     if (go === 'calibration' || go === 'curves') return void (app.page = go);

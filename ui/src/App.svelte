@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { api } from './lib/api';
   import { app, startLoop, type Page } from './lib/app.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
@@ -41,6 +41,17 @@
     void api.answerClose(quit);
   };
 
+  let main = $state<HTMLElement>();
+  /** Le contrôle actif vient de disparaître avec sa page ou sa barre : la tabulation repart du contenu. */
+  $effect(() => {
+    void app.page;
+    void app.dirty;
+    void app.mode;
+    void app.slot;
+    void tick().then(() => {
+      if (document.activeElement === document.body) main?.focus({ preventScroll: true });
+    });
+  });
   onMount(() => void app.boot().then(startLoop));
   const save = (): void => {
     if (!app.dirty || app.errors.length) return;
@@ -53,19 +64,34 @@
     if (!e.ctrlKey || e.altKey || !app.ready) return;
     const typing = e.target instanceof HTMLInputElement && e.target.type !== 'range' && e.target.type !== 'checkbox';
     const k = e.key.toLowerCase();
-    if (k === 's') save();
+    // Un dialogue attend une réponse : rien ne change derrière lui. Ctrl+Z y annule la frappe, Ctrl+0 le zoom.
+    if (document.querySelector('dialog') && (['s', 'z', 'y'].includes(k) || /^Digit/.test(e.code))) {
+      if (k === 's') e.preventDefault();
+      return;
+    }
+    if (k === 's') {
+      // Une valeur tapée sans Entrée est validée en quittant le champ : elle fait partie de l'enregistrement.
+      const field = typing ? (e.target as HTMLInputElement) : null;
+      field?.blur();
+      save();
+      if (!naming) field?.focus();
+    }
     else if (k === 'z' && !typing) e.shiftKey ? app.redo() : app.undo();
     else if (k === 'y' && !typing) app.redo();
     else if (/^Digit[1-9]$/.test(e.code)) app.page = nav[Number(e.code[5]) - 1]?.id ?? app.page;
     else if (!['r', 'p', 'f', 'g', 'j', 'u'].includes(k)) return; // raccourcis de navigateur sans objet ici
     e.preventDefault();
   };
-  const change = (e: Event & { currentTarget: HTMLSelectElement }): void => {
-    const id = e.currentTarget.value;
+  const change = async (e: Event & { currentTarget: HTMLSelectElement }): Promise<void> => {
+    const list = e.currentTarget;
+    const id = list.value;
     if (app.dirty) {
-      e.currentTarget.value = app.settings.activeProfile;
+      list.value = app.settings.activeProfile;
       app.toast('warn', 'Enregistrez ou annulez d’abord les modifications en cours.');
-    } else void app.activate(id);
+    } else {
+      await app.activate(id);
+      list.value = app.settings.activeProfile; // refusé : la liste ne doit pas afficher autre chose que le profil actif
+    }
   };
 </script>
 
@@ -84,8 +110,8 @@
     <div class="top">
       <div class="dev" class:off={!app.view?.connected}>
         <span class="led" class:sim={app.mode === 'simulation'}></span>
-        <span><b>{app.mode === 'simulation' ? 'Simulation' : app.view?.connected ? dev : 'Aucune manette'}</b>
-          <small>{app.mode === 'simulation' ? 'Signal de test, pas de manette' : app.view?.connected ? `Connectée, emplacement ${(app.view.slot ?? 0) + 1}` : 'Recherche en cours'}</small></span>
+        <span><b>{app.mode === 'simulation' ? 'Simulation' : app.view?.connected ? dev : app.unread ? 'Manette illisible' : 'Aucune manette'}</b>
+          <small>{app.mode === 'simulation' ? app.system?.slots.length ? 'Manette détectée, non utilisée' : 'Signal de test, pas de manette' : app.view?.connected ? `Connectée, emplacement ${(app.view.slot ?? 0) + 1}` : app.slot >= 0 ? `Recherche limitée à l’emplacement ${app.slot + 1}` : app.unread ? 'Mode non pris en charge' : 'Recherche en cours'}</small></span>
       </div>
       <Segmented label="Mode" value={app.mode as Mode} options={MODES} onchange={(m) => void app.setMode(m)} />
       {#if app.mode === 'simulation'}<select class="select" aria-label="Signal de simulation" value={app.signal} onchange={(e) => { app.signal = e.currentTarget.value as typeof app.signal; void app.run(() => api.setSignal(app.signal, 1)); }}>{#each SIGNALS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select>{/if}
@@ -98,7 +124,7 @@
       {:else}<button class="btn out" onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>Sortie inactive</button>{/if}
     </div>
 
-    <main>{#key app.page}<Current />{/key}</main>
+    <main tabindex="-1" bind:this={main}>{#key app.page}<Current />{/key}</main>
   </div>
 {/if}
 
@@ -148,7 +174,7 @@
   .stop:hover:not(:disabled) { background: #ff93a5; border-color: #ff93a5; }
   .dirty { gap: 6px; animation: d var(--t3) var(--ease); }
   @keyframes d { from { opacity: 0; transform: translateX(8px); } }
-  main { min-height: 0; overflow: hidden; }
+  main { min-height: 0; overflow: hidden; outline: none; }
   .toasts { position: fixed; left: 50%; translate: -50% 0; bottom: 92px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
   .toast { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 8px 24px #0008; font-size: 13.5px; white-space: pre-line; animation: tin var(--t3) var(--ease); }
   .toast span { flex: 1; }

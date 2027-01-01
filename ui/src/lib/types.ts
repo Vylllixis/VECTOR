@@ -36,14 +36,14 @@ export interface Settings {
   version: number; activeProfile: string; compareProfile: string | null; rateHz: number; accent: string;
   motion: 'system' | 'full' | 'reduced'; sidebarCollapsed: boolean; logging: boolean; autoProfiles: boolean; rules: Rule[]; pad3d: boolean;
 }
-export interface Boot { version: string; settings: Settings; profiles: Profile[]; hotkey: boolean; defaultStick: StickConfig; defaultTrigger: TriggerConfig }
+export interface Boot { version: string; settings: Settings; profiles: Profile[]; hotkey: boolean; defaultStick: StickConfig; defaultTrigger: TriggerConfig; draft: Profile | null }
 export interface Pad { left: Vec2; right: Vec2; lt: number; rt: number; buttons: number }
 export interface StickTrace { raw: Vec2; centered: Vec2; filtered: Vec2; rotated: Vec2; snapped: Vec2; magnitude: number; curved: number; shaped: Vec2; scaled: Vec2; output: Vec2; saturated: boolean }
 export interface PadTrace { left: StickTrace; right: StickTrace; output: Pad }
 export type TrailPoint = [number, number, number, number, number];
 export interface Frame {
   seq: number; t: number; mode: Mode; connected: boolean; slot: number | null; virtualSlot: number | null;
-  raw: Pad; trace: PadTrace; observed: Pad | null; trail: TrailPoint[]; skipped: number; recorded: number; noticeId: number;
+  raw: Pad; trace: PadTrace; observed: Pad | null; trail: TrailPoint[]; skipped: number; recorded: number; recording: boolean; noticeId: number;
 }
 export interface Notice { id: number; level: 'info' | 'ok' | 'warn' | 'error'; text: string }
 export interface Summary { count: number; mean: number; min: number; max: number; median: number; stdDev: number; p95: number; p99: number }

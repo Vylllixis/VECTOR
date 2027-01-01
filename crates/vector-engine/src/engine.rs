@@ -169,6 +169,8 @@ pub struct Frame {
     /// Points omis par décimation d'affichage (les statistiques les conservent tous).
     pub skipped: usize,
     pub recorded: usize,
+    /// Faux dès que le moteur a coupé l'enregistrement, quelle qu'en soit la cause.
+    pub recording: bool,
     pub notice_id: u64,
 }
 
@@ -392,6 +394,7 @@ impl Engine {
             skipped: n - trail.len(),
             trail,
             recorded,
+            recording: l.recording.is_some(),
             notice_id: l.notice_id,
         }
     }
@@ -568,8 +571,7 @@ impl Worker {
                         "Sortie arrêtée après une veille ou une suspension. Réactivez-la si besoin.",
                     );
                 }
-                self.current = None;
-                self.pipe.reset();
+                self.forget();
                 self.next_scan = now;
                 self.say(
                     "info",

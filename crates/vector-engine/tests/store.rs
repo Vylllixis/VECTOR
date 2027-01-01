@@ -176,3 +176,174 @@ fn reglages_non_textuels_conserves_a_part() {
     let s = Store::open(&d.0).unwrap();
     assert!(s.warnings.len() == 1 && s.warnings[0].contains("illisible-"));
 }
+
+#[test]
+fn profil_d_une_version_plus_recente_laisse_intact() {
+    let d = Dir::new("recent");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Futur").unwrap();
+    let file = d.0.join("profils").join(format!("{}.json", p.id));
+    let mut v: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
+    v["schema"] = 99.into();
+    v["inconnu"] = true.into();
+    fs::write(&file, v.to_string()).unwrap();
+    let mut s = Store::open(&d.0).unwrap();
+    assert!(s.get(&p.id).is_none() && s.warnings[0].contains("plus récente"));
+    assert_ne!(s.create("native", "Futur").unwrap().id, p.id);
+    assert_eq!(fs::read_to_string(&file).unwrap(), v.to_string());
+}
+
+#[test]
+fn brouillon_retrouve_seulement_s_il_sert() {
+    let d = Dir::new("brouillon");
+    let file = d.0.join("brouillon.json");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Essai").unwrap();
+    let mut set = s.settings.clone();
+    set.active_profile = p.id.clone();
+    s.save_settings(set).unwrap();
+    assert!(s.take_draft().is_none());
+    let mut b = p.clone();
+    b.left.saturation = 0.8;
+    let write = s.draft_writer();
+    write(Some(&b)).unwrap();
+    let mut s = Store::open(&d.0).unwrap();
+    assert_eq!(s.take_draft().unwrap(), b);
+    assert_eq!(s.active(), &p, "le profil enregistré n'a pas changé");
+    // Seule la date diffère : déjà enregistré.
+    let mut same = p.clone();
+    same.updated_at += 1;
+    assert!(!s.differs(&same) && s.differs(&b));
+    write(Some(&same)).unwrap();
+    assert!(s.take_draft().is_none() && !file.exists() && s.warnings.is_empty());
+    write(None).unwrap();
+    // Un effacement refusé se voit : l'appelant réessaie.
+    fs::create_dir(&file).unwrap();
+    assert!(write(None).is_err());
+}
+
+#[test]
+fn brouillon_inutilisable_mis_de_cote() {
+    let d = Dir::new("brouillon-ecarte");
+    let file = d.0.join("brouillon.json");
+    let mut s = Store::open(&d.0).unwrap();
+    let other = s.create("native", "Autre").unwrap().to_json();
+    let newer = other.replacen("\"schema\": ", "\"schema\": 9", 1);
+    assert!(vector_core::Profile::is_newer(&newer));
+    for (i, text) in ["{", &newer, &other].into_iter().enumerate() {
+        fs::write(&file, text).unwrap();
+        assert!(s.take_draft().is_none() && !file.exists());
+        assert_eq!(s.warnings.len(), i + 1);
+        let name = s.warnings[i].split(['«', '»']).nth(1).unwrap().trim();
+        assert_eq!(fs::read_to_string(d.0.join(name)).unwrap(), text);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn profil_fourni_non_charge_jamais_remplace() {
+    let d = Dir::new("fourni");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut mine = s.get("rl-square").unwrap().clone();
+    mine.left.saturation = 0.7;
+    let mine = s.save(mine).unwrap();
+    let file = d.0.join("profils").join("rl-square.json");
+    let text = mine.to_json().replacen("\"schema\": ", "\"schema\": 9", 1);
+    fs::write(&file, &text).unwrap();
+    // Trop récent : la version d'usine est proposée, puis enregistrée par l'utilisateur.
+    let mut s = Store::open(&d.0).unwrap();
+    let factory = s.get("rl-square").unwrap().clone();
+    assert_ne!(factory.left.saturation, 0.7);
+    s.warnings.clear();
+    // Écriture refusée : le fichier d'origine reprend sa place.
+    let block = file.with_extension("tmp");
+    fs::create_dir(&block).unwrap();
+    assert!(s.save(factory.clone()).is_err() && s.warnings.is_empty());
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    fs::remove_dir(&block).unwrap();
+    s.save(factory).unwrap();
+    assert!(s.warnings[0].contains("conservée sous"));
+    let kept: Vec<String> = fs::read_dir(d.0.join("profils"))
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains("ecarte"))
+        .map(|e| fs::read_to_string(e.path()).unwrap())
+        .collect();
+    assert_eq!(kept, [text]);
+}
+
+#[test]
+fn echecs_repetes_sans_perte() {
+    let d = Dir::new("echecs");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Essai").unwrap();
+    let file = d.0.join("profils").join(format!("{}.json", p.id));
+    // Un dossier à la place du fichier temporaire : l'écriture échoue, pas l'historique.
+    let block = file.with_extension("tmp");
+    fs::create_dir(&block).unwrap();
+    for _ in 0..30 {
+        assert!(s.save(p.clone()).is_err());
+    }
+    assert_eq!(s.history(&p.id).unwrap().len(), 1);
+    fs::remove_dir(&block).unwrap();
+    // Paramètres refusés : la suppression est annulée en entier.
+    let block = d.0.join("parametres.tmp");
+    fs::create_dir(&block).unwrap();
+    assert!(s.delete(&p.id).is_err());
+    assert!(s.get(&p.id).is_some() && file.exists());
+    assert!(Store::open(&d.0).unwrap().get(&p.id).is_some());
+    fs::remove_dir(&block).unwrap();
+    s.delete(&p.id).unwrap();
+    assert!(s.get(&p.id).is_none() && !file.exists());
+}
+
+#[test]
+fn brouillon_plus_vieux_que_le_profil_mis_de_cote() {
+    let d = Dir::new("brouillon-vieux");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Essai").unwrap();
+    let mut set = s.settings.clone();
+    set.active_profile = p.id.clone();
+    s.save_settings(set).unwrap();
+    let mut b = p.clone();
+    b.left.saturation = 0.8;
+    s.draft_writer()(Some(&b)).unwrap();
+    let mut newer = p.clone();
+    newer.left.saturation = 0.9;
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    s.save(newer).unwrap();
+    assert!(s.take_draft().is_none());
+    assert!(s.warnings[0].contains("conservés"));
+}
+
+#[cfg(windows)]
+#[test]
+fn profil_bloque_garde_son_brouillon_et_son_fichier() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = Dir::new("fourni-bloque");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut mine = s.get("rl-square").unwrap().clone();
+    mine.left.saturation = 0.7;
+    let mine = s.save(mine).unwrap();
+    let mut set = s.settings.clone();
+    set.active_profile = mine.id.clone();
+    s.save_settings(set).unwrap();
+    let mut b = mine.clone();
+    b.left.saturation = 0.8;
+    s.draft_writer()(Some(&b)).unwrap();
+    let file = d.0.join("profils").join("rl-square.json");
+    // Aucun partage : ni lecture, ni renommage possibles, comme pendant une analyse antivirus.
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&file)
+        .unwrap();
+    let mut s = Store::open(&d.0).unwrap();
+    let draft = s.take_draft().unwrap();
+    assert_eq!(draft.left.saturation, 0.8);
+    assert!(s.save(draft.clone()).unwrap_err().contains("bloquée"));
+    drop(held);
+    assert_eq!(fs::read_to_string(&file).unwrap(), mine.to_json());
+    s.save(draft).unwrap();
+    assert_eq!(s.get("rl-square").unwrap().left.saturation, 0.8);
+}

@@ -175,6 +175,23 @@ fn calibration_incomplete_refusee() {
     assert!(analyze(&r, &StickConfig::default())
         .unwrap_err()
         .contains("rotation"));
+    // Sans relâchement, « erreur de retour 0 % » serait une fausse mesure.
+    let mut r = recording(Vec2::ZERO, 1.0);
+    r.restart(Step::Release);
+    assert!(analyze(&r, &StickConfig::default())
+        .unwrap_err()
+        .contains("relâchement"));
+    for (step, name) in [
+        (Step::Cardinals, "directions"),
+        (Step::Diagonals, "diagonales"),
+    ] {
+        let mut r = recording(Vec2::ZERO, 1.0);
+        r.restart(step);
+        // Une seule direction sur quatre.
+        r.push(step, Vec2::new(1.0, 0.0));
+        let e = analyze(&r, &StickConfig::default()).unwrap_err();
+        assert!(e.contains(name), "{e}");
+    }
 }
 
 #[test]
@@ -213,10 +230,9 @@ fn calibration_refuse_une_capture_a_mi_course_ou_un_stick_tenu() {
         for i in 0..2000 {
             let a = f64::from(i) * 0.02;
             r.push(Step::Rest, Vec2::ZERO);
-            r.push(
-                Step::Rotation,
-                Vec2::new(radius * a.cos(), radius * a.sin()),
-            );
+            for s in [Step::Rotation, Step::Cardinals, Step::Diagonals] {
+                r.push(s, Vec2::new(radius * a.cos(), radius * a.sin()));
+            }
             r.push(Step::Release, Vec2::new(end, 0.0));
         }
         analyze(&r, &StickConfig::default())

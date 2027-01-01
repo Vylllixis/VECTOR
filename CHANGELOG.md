@@ -4,6 +4,28 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.4.0] - 2027-01-01
+
+Réglages mieux protégés, premier lancement mieux expliqué.
+
+### Ajouté
+- Les réglages non enregistrés sont retrouvés après un plantage ou un arrêt brutal.
+- Zoom de toute l'interface : `Ctrl` avec la molette, `+`, `-` ou `0`. Le graphique du Stick Lab se lit aussi aux flèches.
+- Une manette branchée pendant la simulation est signalée, une manette illisible n'est plus dite absente, et un bouton
+  indisponible explique pourquoi.
+
+### Modifié
+- Calibration : une étape ratée se refait aussitôt, une direction oubliée est signalée, et un résultat simulé est annoncé
+  comme tel.
+- L'affichage passe à 30 images par seconde quand un autre programme, comme un jeu, est au premier plan. La lecture de la
+  manette ne change pas.
+
+### Corrigé
+- Un réglage modifié pendant un enregistrement n'est plus perdu. Un profil bloqué au démarrage, ou venu d'une
+  version plus récente, n'est jamais remplacé.
+- Après une veille, une manette éteinte n'est plus affichée comme connectée. Une mesure coupée est annoncée comme interrompue.
+- La fenêtre tient dans l'écran au premier lancement, et la légende du Stick Lab ne recouvre plus le graphique.
+
 ## [0.3.0] - 2027-01-01
 
 Première version avec installateur.
@@ -39,5 +61,6 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.3.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.4.0...develop
+[0.4.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.3.0

@@ -35,8 +35,14 @@ const closeDialog = async () => {
 const CTRL = 2;
 
 try {
-  await a.size(1360, 860);
   await a.until('démarrage', "return !!document.querySelector('.shell')");
+  await test('la fenêtre tient dans l’écran', async () => {
+    const w = await a.ev('return [screenX,screenY,outerWidth,outerHeight,screen.availWidth,screen.availHeight]');
+    console.log('     fenêtre et écran :', w.join(' '));
+    // 10 px : bordures invisibles de Windows.
+    assert.ok(w[0] >= -10 && w[1] >= -10 && w[0] + w[2] <= w[4] + 10 && w[1] + w[3] <= w[5] + 10, w.join());
+  });
+  await a.size(1360, 860);
   await test('démarre en lecture seule, profil Native', async () => {
     assert.equal((await frame()).mode, 'analysis');
     assert.match(await text('.prof'), /Profil actif/);
@@ -263,6 +269,78 @@ try {
     }
     await a.size(1360, 860);
   });
+  await test('Ctrl+S : valeur tapée comprise, réglage modifié pendant l’écriture conservé', async () => {
+    await a.click('Stick Lab');
+    if (!(await a.ev("return !!document.querySelector('aside select')"))) await a.click('Panneau de réglages');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    const saved = async () => (await a.inv('profiles')).find((p) => p.id === 'mon-r-glage').left;
+    await a.ev("const e=document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]');e.focus();e.select()");
+    await a.cmd('Input.insertText', { text: '7,5' });
+    await a.key('s', 'KeyS', CTRL); // sans Entrée ni Tab
+    await a.until('enregistré', "return !document.querySelector('.dirty')");
+    assert.equal((await saved()).deadzone.innerX, 0.075);
+    // Un second réglage part dans le même instant que l'enregistrement.
+    await select('aside select', 'circle');
+    await a.until('modifié', "return !!document.querySelector('.dirty')");
+    await a.ev("dispatchEvent(new KeyboardEvent('keydown',{key:'s',code:'KeyS',ctrlKey:true}));const e=document.querySelector('aside select');e.value='diamond';e.dispatchEvent(new Event('change',{bubbles:true}))");
+    await sleep(600);
+    assert.equal((await saved()).output.kind, 'circle');
+    assert.equal(await a.ev("return document.querySelector('aside select').value"), 'diamond');
+    assert.equal(await a.ev("return !!document.querySelector('.dirty')"), true);
+    await a.key('s', 'KeyS', CTRL);
+    await a.until('tout est enregistré', "return !document.querySelector('.dirty')");
+    assert.equal((await saved()).output.kind, 'diamond');
+  });
+  await test('erreur visible dans un dialogue ouvert', async () => {
+    await a.click('Profils');
+    await a.until('profils', "return document.querySelector('h1')?.innerText==='Profils'");
+    await a.ev("[...document.querySelectorAll('.list button')].filter(b=>b.textContent.trim()==='Dupliquer').at(-1).click()");
+    await a.until('dialogue', "return !!document.querySelector('dialog input')");
+    await a.ev("const e=document.querySelector('dialog input');e.value='   ';e.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog form').requestSubmit()");
+    await a.until('erreur', "return !!document.querySelector('dialog [role=alert]')?.innerText");
+    await shot('dialogue-erreur');
+    await closeDialog();
+  });
+  await test('graphique au clavier : position lue, puis effacée', async () => {
+    await a.click('Stick Lab');
+    await a.until('graphique', "return !!document.querySelector('canvas[tabindex]')");
+    await a.ev("document.querySelector('canvas[tabindex]').focus()");
+    const spoken = "document.querySelector('.spoken').textContent";
+    await a.key('ArrowRight', 'ArrowRight');
+    await a.until('centre', `return ${spoken}.startsWith('Stick')`);
+    for (let i = 0; i < 25; i++) await a.key('ArrowRight', 'ArrowRight');
+    await a.until('butée', `return /^Stick \\+1,000?/.test(${spoken})`);
+    await shot('sonde-clavier');
+    await a.key('Escape', 'Escape');
+    await a.until('effacé', `return ${spoken}===''`);
+  });
+  await test('débutant : indisponibilités expliquées, sortie de la simulation proposée', async () => {
+    const acts = ".list li:first-child .acts button";
+    await a.click('Profils');
+    await a.until('liste', `return !!document.querySelector('${acts}')`);
+    await a.ev(`document.querySelector('${acts}[aria-label^=Supprimer]').click()`);
+    await a.until('raison', "return document.querySelector('.toasts').innerText.includes('ne peut pas être supprimé')");
+    assert.equal(await a.ev("return !!document.querySelector('dialog')"), false);
+    await a.inv('set_signal', { signal: 'rotation', seed: 1 });
+    await a.click('Calibration');
+    await a.until('avertissement', "return document.querySelector('.page').innerText.includes('seule une vraie manette')");
+    await a.click('Commencer');
+    await a.until('repos', "return document.querySelector('.page').innerText.includes('Démarrer la capture')");
+    await a.click('Démarrer la capture');
+    // Le stick tourne pendant l'étape repos : refusée tout de suite, sans passer à la rotation.
+    await a.until('échec immédiat', "return document.querySelector('.note.error')?.innerText.includes('repos')", 12000);
+    assert.equal(await a.ev("return document.querySelectorAll('.steps .done').length"), 0);
+    await a.click('Abandonner');
+    await a.click('Accueil');
+    await a.click('Quitter la simulation');
+    await a.until('analyse', "return document.querySelector('.dev').innerText.includes('Aucune manette')");
+    await shot('accueil-sans-manette');
+    await a.click('Boutons');
+    await a.until('explication', "return !!document.querySelector('.note.analysis')");
+    await shot('boutons-analyse');
+    await a.click('Simulation');
+    await a.until('simulation', "return document.querySelector('.dev').innerText.includes('Simulation')");
+  });
   await test('animations réduites et accent', async () => {
     const s = (await a.inv('boot')).settings;
     await a.click('Paramètres');
@@ -312,6 +390,33 @@ try {
     assert.match(n, /illisible/);
     assert.match(n, /redémarre en lecture seule/);
     assert.equal(existsSync(join(a.dir, 'sortie-active')), false);
+  });
+  await test('arrêt brutal : réglages non enregistrés retrouvés, puis abandonnés', async () => {
+    const kept = join(a.dir, 'brouillon.json');
+    await a.click('Stick Lab');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    await select('aside select', 'octagon');
+    await a.until('modifié', "return !!document.querySelector('.dirty')");
+    for (let i = 0; i < 60 && !existsSync(kept); i++) await sleep(100);
+    assert.equal(existsSync(kept), true);
+    // Écouter en B la version enregistrée du même profil ne remplace pas le brouillon.
+    const before = (await a.inv('profiles')).find((p) => p.id === 'mon-r-glage');
+    await a.inv('apply_draft', { profile: before, dirty: true });
+    await sleep(2500);
+    a.child.kill(); // sans prévenir, comme une coupure
+    await sleep(2000);
+    a = await launch(exe, { data: a.dir, port: 9335 });
+    await a.until('retrouvé', "return !!document.querySelector('.dirty')");
+    await a.until('message', "return document.querySelector('.toasts').innerText.includes('non enregistrés ont été retrouvés')");
+    assert.equal((await frame()).mode, 'analysis');
+    await a.click('Stick Lab');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    assert.equal(await a.ev("return document.querySelector('aside select').value"), 'octagon');
+    assert.equal((await a.inv('profiles')).find((p) => p.id === 'mon-r-glage').left.output.kind, 'diamond');
+    await a.click('Abandonner les modifications');
+    await a.until('abandonné', "return !document.querySelector('.dirty')");
+    for (let i = 0; i < 60 && existsSync(kept); i++) await sleep(100);
+    assert.equal(existsSync(kept), false);
     assert.equal(await a.close(), true);
   });
 } finally {

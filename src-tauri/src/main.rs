@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use vector_core::Profile;
 use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
 use vector_engine::win::{
@@ -14,18 +15,79 @@ use vector_engine::win::{
 };
 use vector_engine::{vigem::Vigem, xinput::XInput, Engine};
 
+type DraftWriter = Box<dyn Fn(Option<&Profile>) -> Result<(), String> + Send>;
+
+/// Dernier brouillon valide, et l'état de sa copie de secours.
+#[derive(Default)]
+pub struct Draft {
+    profile: Option<Profile>,
+    /// La copie sur disque n'est plus à jour.
+    pending: bool,
+    /// Échecs d'écriture de suite.
+    failed: u32,
+}
+
 pub struct App {
     pub engine: Engine,
     pub store: Mutex<Store>,
     pub messages: MessageThread,
     /// Un brouillon non enregistré bloque le changement automatique de profil.
     pub dirty: AtomicBool,
+    pub draft: Mutex<Draft>,
+    /// Écriture de la copie de secours. Ce verrou se prend avant celui du brouillon.
+    pub copy: Mutex<DraftWriter>,
     /// Confirmation de fermeture en attente : une seconde demande ferme sans condition.
     pub closing: AtomicBool,
 }
 impl App {
     pub fn store(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    fn draft(&self) -> MutexGuard<'_, Draft> {
+        self.draft.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub fn current_draft(&self) -> Option<Profile> {
+        self.draft().profile.clone()
+    }
+    pub fn set_draft(&self, p: Option<Profile>) {
+        let mut d = self.draft();
+        if d.profile != p {
+            d.profile = p;
+            d.pending = true;
+        }
+    }
+    /// Plus rien à enregistrer.
+    pub fn clean(&self) {
+        self.dirty.store(false, Ordering::Relaxed);
+        self.set_draft(None);
+    }
+    /// Met la copie de secours à jour si besoin. Appelé toutes les deux secondes, jamais par le moteur.
+    fn flush_draft(&self) {
+        // Une écriture à la fois : la dernière porte toujours le dernier état.
+        let write = self.copy.lock().unwrap_or_else(|e| e.into_inner());
+        let p = {
+            let mut d = self.draft();
+            if !std::mem::take(&mut d.pending) {
+                return;
+            }
+            d.profile.clone()
+        };
+        let r = write(p.as_ref());
+        let failed = {
+            let mut d = self.draft();
+            d.pending |= r.is_err(); // nouvel essai au passage suivant
+            d.failed = if r.is_err() { d.failed + 1 } else { 0 };
+            d.failed
+        };
+        let Err(e) = r else { return };
+        // Trois échecs de suite, soit quelques secondes : ce n'est plus un blocage passager.
+        if failed == 3 && p.is_some() {
+            self.engine.notify("warn", format!("Vos réglages non enregistrés ne sont plus protégés contre un arrêt brutal. Enregistrez votre profil. {e}"));
+        }
+        if failed == 1 {
+            self.store()
+                .log(&format!("copie de secours impossible : {e}"));
+        }
     }
 }
 
@@ -58,12 +120,17 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
     --disable-background-networking --disable-component-update --disable-domain-reliability \
     --disable-sync --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\"";
 
-fn auto_profiles(handle: tauri::AppHandle) {
+/// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
+fn background(handle: tauri::AppHandle) {
     let mut last: Option<(String, String)> = None;
     let mut blocked = false;
     loop {
         std::thread::sleep(Duration::from_secs(2));
         let app = handle.state::<Arc<App>>();
+        app.flush_draft();
+        for w in std::mem::take(&mut app.store().warnings) {
+            app.engine.notify("warn", w);
+        }
         let (on, rules) = {
             let s = app.store();
             (s.settings.auto_profiles, s.settings.rules.clone())
@@ -82,17 +149,23 @@ fn auto_profiles(handle: tauri::AppHandle) {
             continue;
         }
         if let Some((exe, id)) = &hit {
-            if app.dirty.load(Ordering::Relaxed) {
+            if app.dirty.load(Ordering::Relaxed) || app.current_draft().is_some() {
                 if !blocked {
                     app.engine.notify("warn", format!("{exe} détecté : profil inchangé car des réglages ne sont pas enregistrés."));
                     blocked = true;
                 }
                 continue;
             }
-            if commands::activate_profile(&app, id).is_ok() {
-                app.engine
-                    .notify("info", format!("{exe} détecté : profil associé activé."));
-                let _ = handle.emit("profile-changed", id);
+            match commands::activate_profile(&app, id) {
+                Ok(_) => {
+                    app.engine
+                        .notify("info", format!("{exe} détecté : profil associé activé."));
+                    let _ = handle.emit("profile-changed", id);
+                }
+                Err(e) => app.engine.notify(
+                    "error",
+                    format!("{exe} détecté, mais son profil n’a pas pu être activé. {e}"),
+                ),
             }
         }
         blocked = false;
@@ -100,15 +173,26 @@ fn auto_profiles(handle: tauri::AppHandle) {
     }
 }
 
+/// Aucune interface possible : le moteur est arrêté proprement et la cause est expliquée.
+fn no_window(app: &App, trial: bool, e: &dyn std::fmt::Display) -> ! {
+    app.engine.shutdown();
+    if !trial {
+        error_box(TITLE, &format!("VECTOR ne peut pas afficher sa fenêtre.\n\nVérifiez que « Microsoft Edge WebView2 Runtime » est présent dans les applications installées, qu’il reste de la place sur le disque et que le dossier %LOCALAPPDATA%\\VECTOR est accessible, puis relancez VECTOR.\n\nDétail : {e}"));
+    }
+    eprintln!("Interface indisponible : {e}");
+    std::process::exit(2);
+}
+
+const TITLE: &str = "VECTOR";
+
 fn main() {
-    const TITLE: &str = "VECTOR";
     // Un dossier de données imposé désigne un essai : il ne doit ni bloquer ni réveiller le VECTOR
     // que l'utilisateur a ouvert.
     let trial = std::env::var_os("VECTOR_DATA").is_some();
     let Some(_instance) = SingleInstance::acquire(TITLE, trial) else {
         return;
     };
-    let (store, dir) = match open_store() {
+    let (mut store, dir) = match open_store() {
         Ok(v) => v,
         Err(e) => {
             // Sans interface ni console, seule une boîte Windows peut expliquer l'échec.
@@ -125,8 +209,9 @@ fn main() {
         store.active(),
         store.settings.rate_hz,
     );
-    for w in &store.warnings {
-        engine.notify("warn", w.clone());
+    let kept = store.take_draft();
+    for w in std::mem::take(&mut store.warnings) {
+        engine.notify("warn", w);
     }
     if let Err(e) = engine.on_output(store.output_marker()) {
         engine.notify("error", e);
@@ -135,12 +220,19 @@ fn main() {
     store.log("démarrage");
     let app = Arc::new(App {
         engine,
+        copy: Mutex::new(Box::new(store.draft_writer())),
         store: Mutex::new(store),
         messages,
+        // L'interface le signale une fois prête : d'ici là, fermer garde simplement la copie.
         dirty: AtomicBool::new(false),
+        draft: Mutex::new(Draft {
+            profile: kept,
+            ..Draft::default()
+        }),
         closing: AtomicBool::new(false),
     });
     let shared = app.clone();
+    let (owner, late) = (app.clone(), app.clone());
 
     let built = tauri::Builder::default()
         .manage(app)
@@ -162,24 +254,35 @@ fn main() {
         })
         .setup(move |t| {
             // La fenêtre est créée ici pour ranger les données WebView2 avec celles de l'application.
-            WebviewWindowBuilder::new(t, "main", WebviewUrl::default())
+            // Une erreur renvoyée à Tauri ici finirait en arrêt brutal, sans explication.
+            let window = WebviewWindowBuilder::new(t, "main", WebviewUrl::default())
                 .title(TITLE)
                 .window_classname(WINDOW_CLASS)
                 .inner_size(1360.0, 860.0)
-                .min_inner_size(760.0, 540.0)
+                .min_inner_size(760.0, 440.0)
+                // Petit écran ou forte mise à l'échelle : la barre de titre doit rester accessible.
+                .prevent_overflow()
                 .center()
                 .theme(Some(tauri::Theme::Dark))
                 .background_color(tauri::window::Color(9, 12, 17, 255))
                 .data_directory(dir.join("webview"))
                 .additional_browser_args(BROWSER_ARGS)
+                // Ctrl + molette, Ctrl + « + », « − » et 0 : indispensable pour une vue basse.
+                .zoom_hotkeys_enabled(true)
                 .on_navigation(|u| {
                     u.host_str().is_some_and(|h| h == "tauri.localhost") || u.scheme() == "tauri"
                 })
-                .build()?;
+                .build();
+            if let Err(e) = window {
+                no_window(&owner, trial, &e);
+            }
             let h = t.handle().clone();
-            std::thread::Builder::new()
+            let thread = std::thread::Builder::new()
                 .name("vector-profils".into())
-                .spawn(move || auto_profiles(h))?;
+                .spawn(move || background(h));
+            if let Err(e) = thread {
+                no_window(&owner, trial, &e);
+            }
             Ok(())
         })
         .build(tauri::generate_context!());
@@ -187,18 +290,11 @@ fn main() {
         Ok(a) => a.run(move |_, e| {
             if let tauri::RunEvent::Exit = e {
                 shared.engine.shutdown();
+                shared.flush_draft();
                 let s = shared.store();
                 s.log("arrêt");
             }
         }),
-        Err(e) => {
-            // WebView2 absent : aucune interface possible, le moteur est arrêté proprement.
-            shared.engine.shutdown();
-            if !trial {
-                error_box(TITLE, &format!("VECTOR ne peut pas afficher sa fenêtre.\n\nVérifiez que « Microsoft Edge WebView2 Runtime » est présent dans les applications installées, puis relancez VECTOR.\n\nDétail : {e}"));
-            }
-            eprintln!("Interface indisponible : {e}");
-            std::process::exit(2);
-        }
+        Err(e) => no_window(&late, trial, &e),
     }
 }

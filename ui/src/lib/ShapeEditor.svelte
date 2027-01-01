@@ -90,7 +90,7 @@
     <path class="shape" d={outline} />
     {#each shape.radii as r, i (i)}
       {@const p = pos(i, r)}
-      <circle class="h" class:sel={twins(sel).includes(i)} cx={p[0]} cy={p[1]} r="6" tabindex="0" role="slider" aria-label="Rayon à {num((i / n) * 360, 1)}°" aria-valuenow={r}
+      <circle class="h" class:sel={twins(sel).includes(i)} cx={p[0]} cy={p[1]} r="6" tabindex="0" role="slider" aria-label="Rayon à {num((i / n) * 360, 1)}°" aria-valuemin={0.05} aria-valuemax={1.414} aria-valuenow={r} aria-valuetext={num(r, 3)}
         onpointerdown={(e) => drag(e, i)} onfocus={() => (sel = i)}
         onkeydown={(e) => { const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0; if (d) { e.preventDefault(); setR(i, r + d * (e.shiftKey ? 0.05 : 0.005)); } }} />
     {/each}

@@ -12,12 +12,14 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 ## Comparer
 
 - **Comparer** affiche les réglages qui diffèrent du profil actif.
-- **Choisir en B** ajoute un bouton dans le Stick Lab pour passer d'un profil à l'autre en direct.
+- **Essayer en B** ajoute un bouton dans le Stick Lab pour passer d'un profil à l'autre en direct.
 
 ## Revenir en arrière
 
 **Historique** garde les vingt dernières versions enregistrées de chaque profil. Restaurer une version n'efface pas la plus récente.
 Un profil fourni peut toujours revenir à son état d'origine.
+
+Un réglage non enregistré n'est pas perdu si VECTOR ou Windows s'arrête brutalement : VECTOR le propose au lancement suivant.
 
 ## Partager
 

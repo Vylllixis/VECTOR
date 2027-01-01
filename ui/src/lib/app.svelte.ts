@@ -38,6 +38,8 @@ class AppState {
   hotkey = $state(false);
   /** Fermeture demandée avec un brouillon non enregistré. */
   closing = $state(false);
+  /** Fenêtre réduite. `document.hidden` reste faux dans WebView2. */
+  minimized = $state(false);
   /** Emplacement choisi pour la lecture, −1 pour automatique. */
   slot = $state(-1);
   reducedMotion = $state(false);
@@ -57,6 +59,8 @@ class AppState {
   active = $derived(this.profiles.find((p) => p.id === this.settings.activeProfile));
   compare = $derived(this.profiles.find((p) => p.id === this.settings.compareProfile) ?? null);
   dirty = $derived(!!this.draft && !!this.active && JSON.stringify(this.draft) !== JSON.stringify(this.active));
+  /** Manette branchée que XInput ne voit pas : elle n'est pas lisible, mais elle n'est pas absente. */
+  unread = $derived(this.view?.connected || this.system?.slots.length ? undefined : this.system?.devices.find((d) => !d.xinput));
   locked = $derived(this.draft?.id === 'native');
   canUndo = $derived(this.undoStack.length > 0);
   canRedo = $derived(this.redoStack.length > 0);
@@ -72,7 +76,7 @@ class AppState {
       this.defaults = { stick: b.defaultStick, trigger: b.defaultTrigger };
       const p = b.profiles.find((q) => q.id === b.settings.activeProfile) ?? b.profiles[0];
       if (!p) throw new Error('Aucun profil disponible.');
-      this.draft = p;
+      this.draft = b.draft?.id === p.id ? b.draft : p;
       const mq = matchMedia('(prefers-reduced-motion: reduce)');
       mq.addEventListener('change', () => this.applyLook());
       this.applyLook();
@@ -81,6 +85,10 @@ class AppState {
       this.ready = true;
       await listen<string>('profile-changed', (e) => void this.reload(e.payload));
       await listen('confirm-close', () => (this.closing = true));
+      if (this.dirty) {
+        await this.push();
+        this.toast('warn', 'Des réglages non enregistrés ont été retrouvés. Enregistrez-les ou abandonnez-les avec les boutons du haut.');
+      }
       void this.refreshSystem();
     } catch (e) {
       this.fatal = errorText(e);
@@ -97,7 +105,8 @@ class AppState {
 
   toast(level: Toast['level'], text: string): void {
     const id = ++this.toastId;
-    this.toasts = [...this.toasts.slice(-3), { id, level, text }];
+    // Un message répété remplace le précédent au lieu de s'empiler.
+    this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-3), { id, level, text }];
     setTimeout(() => this.dismiss(id), level === 'error' ? 9000 : level === 'warn' ? 7000 : 4000);
   }
   dismiss(id: number): void {
@@ -114,7 +123,17 @@ class AppState {
   }
 
   async refreshSystem(): Promise<void> {
-    this.system = (await this.run(() => api.systemInfo())) ?? this.system;
+    this.setSystem(await this.run(() => api.systemInfo()));
+  }
+  /** Relecture périodique : un échec passager ne mérite pas de message. */
+  async watchSystem(): Promise<void> {
+    this.setSystem(await api.systemInfo().catch(() => undefined));
+  }
+  private setSystem(s: SystemInfo | undefined): void {
+    if (!s) return;
+    const had = this.system?.slots.length ?? 0;
+    this.system = s;
+    if (this.mode === 'simulation' && !had && s.slots.length) this.toast('ok', 'Manette détectée. Quittez la simulation pour l’utiliser.');
   }
 
   /** Modifie le brouillon. `key` regroupe les petites variations d'un même réglage. */
@@ -161,7 +180,8 @@ class AppState {
   }
 
   private setDraft(p: Profile): void {
-    this.draft = p;
+    // Annuler après un enregistrement ne ramène pas l'ancienne date : elle dit de quelle version part le brouillon.
+    this.draft = { ...p, updatedAt: this.active?.updatedAt ?? p.updatedAt };
     this.listeningB = false;
     void this.push();
   }
@@ -205,11 +225,16 @@ class AppState {
   }
 
   async save(): Promise<void> {
-    const p = await this.run(() => api.saveProfile(this.draft));
+    const sent = this.draft;
+    const p = await this.run(() => api.saveProfile(sent));
     if (!p) return;
     this.profiles = this.profiles.map((q) => (q.id === p.id ? p : q));
-    this.draft = p;
-    this.listeningB = false; // l'enregistrement a remis le profil actif dans le moteur
+    // Un réglage a pu bouger pendant l'écriture : il reste dans le brouillon, à enregistrer.
+    if (this.draft === sent) {
+      this.draft = p;
+      this.listeningB = false; // l'enregistrement a remis le profil actif dans le moteur
+      void this.push(); // un envoi parti avant la réponse a pu signaler un brouillon
+    } else this.setDraft(this.draft);
     this.toast('ok', `Profil « ${p.name} » enregistré.`);
   }
   /** Enregistre le brouillon sous un nouveau nom et l'active. */
@@ -235,7 +260,7 @@ class AppState {
     this.redoStack = [];
     this.lastKey = '';
     this.listeningB = false;
-    await this.refreshPreviews();
+    await this.push(); // un envoi parti avant le changement a pu laisser l'ancien réglage au moteur
   }
   /** Relit la liste après une opération côté Rust. */
   async reload(activeId?: string): Promise<void> {
@@ -257,6 +282,11 @@ class AppState {
       if ('compareProfile' in change) await this.refreshCompare();
     }
     return !!ok;
+  }
+
+  async chooseSlot(v: number): Promise<void> {
+    this.slot = v;
+    await this.run(() => api.selectSlot(v < 0 ? null : v));
   }
 
   async setMode(m: Mode): Promise<void> {
@@ -343,17 +373,17 @@ const IDLE_PERIOD_MS = 33;
 
 /** Cadencée par l'écran, suspendue quand la fenêtre est réduite : le moteur continue seul. */
 export function startLoop(): void {
-  let minimized = false;
   let active = performance.now();
   let lastSeq = -1;
   let last = 0;
   const step = (now: number): void => {
-    if (minimized) return;
+    if (app.minimized) return;
     if (live.frame && live.frame.seq !== lastSeq) {
       lastSeq = live.frame.seq;
       active = now;
     }
-    if (now - active < IDLE_AFTER_MS || now - last >= IDLE_PERIOD_MS) {
+    // Un jeu au premier plan passe avant l'affichage de VECTOR.
+    if ((now - active < IDLE_AFTER_MS && document.hasFocus()) || now - last >= IDLE_PERIOD_MS) {
       last = now;
       if (!busy) pull().catch((e: unknown) => console.error(e));
       for (const p of painters) p(now);
@@ -363,8 +393,12 @@ export function startLoop(): void {
   const wake = (): void => void (active = performance.now());
   for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'resize']) addEventListener(e, wake, { passive: true });
   void listen<boolean>('minimized', (e) => {
-    if (minimized && !e.payload) requestAnimationFrame(step);
-    minimized = e.payload;
+    if (app.minimized && !e.payload) requestAnimationFrame(step);
+    app.minimized = e.payload;
   });
+  // Sans manette lue, Windows est interrogé régulièrement : un branchement doit se voir.
+  setInterval(() => {
+    if (app.ready && !app.minimized && (!app.view?.connected || app.mode === 'simulation')) void app.watchSystem();
+  }, 3000);
   requestAnimationFrame(step);
 }

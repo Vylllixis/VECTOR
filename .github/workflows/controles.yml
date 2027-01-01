@@ -44,3 +44,26 @@ jobs:
         working-directory: tools/vector-verify
         shell: bash
         run: cargo fmt --check && cargo test --locked
+      # WebView2 ignore ses variables d'environnement quand le programme est administrateur, comme ici :
+      # le port de débogage passe par une stratégie de cette machine jetable.
+      - name: Parcours complet dans l'application
+        shell: pwsh
+        env:
+          VECTOR_PORT: 9333
+        run: |
+          cargo build -p vector --locked
+          if ($LASTEXITCODE) { exit 1 }
+          $policy = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Force $policy | Out-Null
+          Set-ItemProperty $policy -Name 'vector.exe' -Value '--remote-debugging-port=9333'
+          node ui/e2e/run.mjs target/debug/vector.exe "$env:RUNNER_TEMP/captures"
+          if ($LASTEXITCODE) { exit 1 }
+          # Images de la documentation, à recopier dans docs/images quand l'interface change.
+          node ui/e2e/captures.mjs target/debug/vector.exe "$env:RUNNER_TEMP/captures/docs"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: captures
+          path: ${{ runner.temp }}/captures
+          retention-days: 7
+          if-no-files-found: ignore

@@ -34,6 +34,8 @@ struct World {
     noise: u32,
     connect_ms: u64,
     panic: bool,
+    /// Prochaine lecture figée, comme pendant une veille, puis manette absente au réveil.
+    sleep: bool,
 }
 type W = Arc<Mutex<World>>;
 struct FakeIn(W);
@@ -42,6 +44,11 @@ struct FakeOut(W);
 impl Input for FakeIn {
     fn read(&mut self, s: u32) -> Option<Reading> {
         let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if std::mem::take(&mut w.sleep) {
+            std::thread::sleep(Duration::from_millis(2200));
+            let last = w.pads[0].take();
+            return last;
+        }
         assert!(!w.panic, "panique provoquée par le test");
         let ms = Duration::from_millis(w.appear_ms);
         if !w.late && w.pads[w.virt].is_none() && w.plugged_at.is_some_and(|t| t.elapsed() >= ms) {
@@ -452,9 +459,27 @@ fn calibration_par_le_moteur() {
         w.lock().unwrap().pads[0] = pad(c, s, i + 2);
         std::thread::sleep(Duration::from_millis(4));
     }
-    for s in [Step::Cardinals, Step::Diagonals, Step::Release] {
+    for s in [Step::Cardinals, Step::Diagonals] {
         e.calib_step(Side::Left, s);
+        for i in 0..16u32 {
+            let (s, c) = (f64::from(i) * std::f64::consts::FRAC_PI_4).sin_cos();
+            w.lock().unwrap().pads[0] = pad(c, s, i + 100);
+            std::thread::sleep(Duration::from_millis(8));
+        }
     }
+    e.calib_step(Side::Left, Step::Release);
+    assert!(frame(&e).recording);
+    // Étape relâchement arrêtée aussitôt : refusée, pas « erreur de retour 0 % ».
+    e.stop_recording();
+    assert!(!frame(&e).recording);
+    assert!(e
+        .calib_report(&StickConfig::default())
+        .unwrap_err()
+        .contains("relâchement"));
+    w.lock().unwrap().pads[0] = pad(0.02, 0.0, 200);
+    until("retour au centre", || frame(&e).raw.left.x == 0.02);
+    e.calib_step(Side::Left, Step::Release);
+    until("relâchement", || frame(&e).recorded > 150);
     let r = e.calib_report(&StickConfig::default()).unwrap();
     assert!((r.center.x - 0.02).abs() < 1e-9);
 }
@@ -604,4 +629,17 @@ fn panique_du_moteur_coupe_la_sortie_et_se_voit() {
     assert!(!w.lock().unwrap_or_else(|e| e.into_inner()).plugged);
     assert_eq!(*marks.lock().unwrap(), [true, false]);
     assert!(!frame(&e).connected);
+}
+
+#[test]
+fn manette_eteinte_pendant_une_veille_n_est_plus_affichee() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
+    until("connexion", || frame(&e).connected);
+    w.lock().unwrap().sleep = true;
+    until("reprise", || {
+        e.notices(0).iter().any(|n| n.text.contains("interruption"))
+    });
+    std::thread::sleep(Duration::from_millis(100));
+    let f = frame(&e);
+    assert!(!f.connected && f.slot.is_none() && f.raw == PadState::default());
 }

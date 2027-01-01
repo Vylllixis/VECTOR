@@ -132,16 +132,25 @@ pub fn device_name(vid: u16, pid: u16) -> String {
     }
 }
 
+/// Identifiant après `KEY_` (USB) ou `KEY&` (Bluetooth, précédé de l'origine du numéro).
 fn hex_after(s: &str, key: &str) -> Option<u16> {
     let i = s.find(key)? + key.len();
-    u16::from_str_radix(s.get(i..i + 4)?, 16).ok()
+    let digits = s.get(i + 1..)?;
+    let n = digits
+        .find(|c: char| !c.is_ascii_hexdigit())
+        .unwrap_or(digits.len());
+    match s.as_bytes().get(i)? {
+        b'_' if n >= 4 => u16::from_str_radix(&digits[..4], 16).ok(),
+        b'&' if n >= 4 => u16::from_str_radix(&digits[n - 4..n], 16).ok(),
+        _ => None,
+    }
 }
 
 pub fn parse_ids(path: &str) -> Option<(u16, u16, bool)> {
     let p = path.to_ascii_uppercase();
     Some((
-        hex_after(&p, "VID_")?,
-        hex_after(&p, "PID_")?,
+        hex_after(&p, "VID")?,
+        hex_after(&p, "PID")?,
         p.contains("IG_"),
     ))
 }
@@ -537,6 +546,10 @@ mod tests {
         assert_eq!(
             parse_ids(r"\\?\hid#vid_054c&pid_0ce6#x"),
             Some((0x054C, 0x0CE6, false))
+        );
+        assert_eq!(
+            parse_ids(r"\\?\HID#{00001124-0000-1000-8000-00805f9b34fb}_VID&0002054c_PID&09cc#x"),
+            Some((0x054C, 0x09CC, false))
         );
         assert_eq!(parse_ids("VID_15"), None);
     }

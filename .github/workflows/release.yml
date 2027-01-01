@@ -62,7 +62,13 @@ jobs:
           if-no-files-found: error
       - name: Installer, lancer, mettre à jour, désinstaller
         shell: pwsh
-        run: ./tools/installateur/essai.ps1 -Setup (Get-Item sortie/*.exe).FullName -Captures "$env:RUNNER_TEMP/captures"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Point de départ de la mise à jour : ce que les utilisateurs ont aujourd'hui.
+          gh release download --pattern '*.exe' --dir "$env:RUNNER_TEMP/ancien"
+          if ($LASTEXITCODE) { exit 1 }
+          ./tools/installateur/essai.ps1 -Setup (Get-Item sortie/*.exe).FullName -Captures "$env:RUNNER_TEMP/captures" -Ancien (Get-Item "$env:RUNNER_TEMP/ancien/*.exe").FullName
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -18,18 +18,31 @@
   let failure = $state('');
   let before = $state(false);
   let timer = 0;
+  let source = $state(app.mode);
+  /** Change à chaque arrêt : une réponse tardive du moteur ne s'applique pas à la tentative suivante. */
+  let attempt = 0;
   let cur = $derived(CALIB[step]);
 
   const stop = (): void => {
     clearInterval(timer);
+    attempt++;
     running = false;
   };
   onDestroy(() => {
     stop();
     void api.stopRecording();
   });
+  // Changer de mode arrête l'enregistrement et peut mêler une vraie manette et une simulation.
+  $effect(() => {
+    if (step < 0 || step > 4 || app.mode === source) return;
+    stop();
+    void api.stopRecording();
+    step = -1;
+    failure = 'Le mode a changé pendant la calibration : les captures ont été abandonnées.';
+  });
   async function begin(): Promise<void> {
     if (!app.view?.connected) return app.toast('warn', 'Branchez une manette ou lancez la simulation.');
+    source = app.mode;
     before = app.mode === 'preview';
     report = null;
     failure = '';
@@ -40,31 +53,50 @@
     const c = cur;
     if (!c || running) return;
     failure = '';
-    await app.run(() => api.calibStep(app.side, c.id));
     running = true;
+    const mine = ++attempt;
+    await app.run(() => api.calibStep(app.side, c.id));
+    if (mine !== attempt) return;
+    let seen = false;
     const end = performance.now() + c.seconds * 1000;
     left = c.seconds;
     timer = window.setInterval(async () => {
       left = Math.max(0, (end - performance.now()) / 1000);
-      if (!app.view?.connected) {
+      const cut = seen && !app.view?.recording;
+      seen ||= !!app.view?.recording;
+      if (cut || !app.view?.connected) {
         stop();
-        failure = 'Manette déconnectée. Rebranchez-la puis recommencez cette étape.';
+        failure = cut && app.view?.connected ? 'Capture interrompue. Recommencez cette étape.' : 'Manette déconnectée. Rebranchez-la puis recommencez cette étape.';
         return;
       }
       if (left > 0) return;
-      stop();
+      clearInterval(timer);
       await app.run(() => api.stopRecording());
-      step += 1;
-      if (step === 5) await finish();
+      await finish(step, mine);
+      if (mine === attempt) running = false;
     }, 50);
   }
-  async function finish(): Promise<void> {
+  /** Une étape ratée se refait tout de suite, sans attendre la fin des cinq. */
+  async function finish(done: number, mine: number): Promise<void> {
     try {
-      report = await api.calibReport(app.draft[app.side]);
+      const r = await api.calibReport(app.draft[app.side]);
+      if (mine !== attempt) return;
+      if (done === 4) {
+        report = r;
+        step = 5;
+        return;
+      }
     } catch (e) {
-      failure = String(e);
-      step = failure.includes('rotation') ? 1 : 0;
+      const text = String(e);
+      const at = Math.max(0, ['repos', 'rotation', 'directions', 'diagonales', 'relâchement'].findIndex((k) => text.includes(`Étape ${k}`)));
+      if (mine !== attempt) return;
+      if (at <= done) {
+        failure = text;
+        step = at;
+        return;
+      }
     }
+    step += 1;
   }
   function apply(): void {
     const r = report;
@@ -74,6 +106,8 @@
     app.toast('ok', 'Correction appliquée au brouillon. Annuler reste possible avec Ctrl+Z.');
   }
 </script>
+
+{#snippet fake(text: string)}<div class="note warn"><Icon name="warn" /><span>{text}</span></div>{/snippet}
 
 <div class="page">
   <header>
@@ -86,22 +120,24 @@
   </ol>
 
   <div class="cols">
-    <div class="plot"><StickPlot view="input" seconds={cur?.id === 'rest' ? 0.3 : 4} /></div>
+    <div class="plot"><StickPlot view="input" plain seconds={cur?.id === 'rest' ? 0.3 : 4} /></div>
     <div class="stack">
       {#if step === -1}
         <h2>{SIDE_LABEL[app.side]}</h2>
+        {#if app.mode === 'simulation'}{@render fake('Simulation en cours : vous pouvez découvrir les étapes, mais seule une vraie manette peut être calibrée.')}{/if}
         <p class="dim">Comptez environ une minute. Commencez manette posée, sans toucher le stick.</p>
         <button class="btn primary" onclick={begin}>Commencer</button>
       {:else if cur}
-        <h2>{cur.title}</h2>
-        <p class="big">{cur.text}</p>
+        <div class="stack" aria-live="polite"><h2>{cur.title}</h2>
+          <p class="big">{cur.text}</p></div>
         <div class="count"><div class="fill" style="transform:scaleX({running ? 1 - left / cur.seconds : 0})"></div></div>
         <p class="mono dim">{running ? `${num(left, 1)} s, ${app.view?.recorded ?? 0} lectures` : `${cur.seconds} s de capture`}</p>
-        <div class="row"><button class="btn primary" disabled={running} onclick={capture}>{running ? 'Capture en cours' : 'Démarrer la capture'}</button>
-          <button class="btn ghost" onclick={() => { stop(); void api.stopRecording(); step = -1; }}>Abandonner</button></div>
+        <div class="row"><button class="btn primary" aria-disabled={running} onclick={capture}>{running ? 'Capture en cours' : 'Démarrer la capture'}</button>
+          <button class="btn ghost" onclick={() => { stop(); void api.stopRecording(); step = -1; failure = ''; }}>Abandonner</button></div>
       {:else if report}
         {@const r = report}
         <h2>Résultats, {SIDE_LABEL[app.side].toLowerCase()}</h2>
+        {#if source === 'simulation'}{@render fake('Données simulées : ces résultats et cette correction ne décrivent pas votre manette.')}{/if}
         <table><tbody>
           <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>
           <tr><td>Bruit au repos, P99</td><td class="mono">{pct(r.rest.p99, 2)}</td></tr>

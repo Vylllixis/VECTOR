@@ -73,6 +73,6 @@ Après un arrêt anormal en sortie active, VECTOR redémarre en lecture seule et
 Windows attribue un emplacement à chaque manette. Si VECTOR ne sait pas lequel est le sien, il pourrait relire sa propre sortie
 comme si c'était votre geste : il préfère ne pas démarrer. Le cas a été vu sur un PC avec ViGEmBus 1.22.0 et sans HidHide.
 
-La 0.3.0 cherche plus longtemps et de plusieurs façons. C'est vérifié en simulation, **pas encore sur le PC concerné**. Si le message
+Depuis la 0.3.0, VECTOR cherche plus longtemps et de plusieurs façons. C'est vérifié en simulation, **pas encore sur le PC concerné**. Si le message
 revient, réessayez une fois, puis **Diagnostic**, **Exporter**, et joignez `diagnostic.json` à un
 [signalement](https://github.com/Vylllixis/VECTOR/issues/new/choose).

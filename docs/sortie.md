@@ -11,6 +11,7 @@
 - **Il faut un pilote, ViGEmBus**, que VECTOR n'installe jamais. Il est signé et répandu, mais archivé depuis novembre 2023 : une
   faille future ne serait pas corrigée. Il s'installe avec les droits administrateur.
 - **Un jeu peut voir deux manettes**, la vraie et la virtuelle. HidHide peut masquer la vraie, sans garantie avec une manette XInput.
+- **Le jeu ne fait plus vibrer la manette** : VECTOR ne renvoie pas les vibrations.
 - **La sortie s'arrête seule** après une veille, un changement d'utilisateur ou la fermeture d'un bureau à distance. Elle ne repart
   jamais d'elle-même. Un simple verrouillage (`Win+L`) ne l'arrête pas : arrêtez-la avant de laisser votre PC.
 - Ne désactivez jamais l'intégrité de la mémoire, Secure Boot ou une autre protection pour un pilote.
@@ -36,15 +37,16 @@ cd $env:LOCALAPPDATA\Programs\VECTOR
 ```
 
 1. `.\vector-verify liste` : noter le numéro de la manette. L'outil compte à partir de 0, VECTOR à partir de 1.
-2. Dans VECTOR : **Prévisualisation**, profil `Rocket League Square`, puis « Sortie inactive » et activer.
+2. Dans VECTOR : **Prévisualisation**, profil `Rocket League Square`, puis bouton **Sortie inactive** en haut à droite. Cochez « J'ai compris ces
+   limites… », puis **Activer la sortie**. Après une coupure, ce bouton s'appelle **Sortie coupée : pourquoi ?** et donne la raison.
 3. `.\vector-verify liste` : un second emplacement est apparu.
 4. `.\vector-verify comparer --entree 0 --sortie 1 --duree 20`, en tenant plusieurs directions. Remplacez 0 et 1 par les numéros
    relevés aux étapes 1 et 3.
-5. `Ctrl+Alt+F12`, puis `.\vector-verify liste` : l'état initial est revenu.
+5. Bouton **Arrêter la sortie** ou `Ctrl+Alt+F12`, puis `.\vector-verify liste` : l'état initial est revenu. VECTOR repasse en Analyse.
 
 ## 3. Masquer la manette aux jeux
 
-Facultatif, et utile seulement si le jeu réagit deux fois. HidHide : <https://github.com/nefarius/HidHide/releases>.
+Inutile pour l'essai avec `vector-verify`. Avec un jeu, sans masquage, il verra sans doute deux manettes et peut réagir deux fois. HidHide : <https://github.com/nefarius/HidHide/releases>.
 
 Dans « HidHide Configuration Client » :
 
@@ -53,15 +55,15 @@ Dans « HidHide Configuration Client » :
 3. Cocher « Enable device hiding », puis rebrancher la manette.
 
 **Contrôle décisif** : `vector-verify` n'est pas dans la liste, il voit donc la même chose qu'un jeu. Avec la sortie active,
-`vector-verify liste` ne doit montrer qu'**une** manette. S'il en montre deux, le masquage ne marche pas sur ce PC :
+`.\vector-verify liste` ne doit montrer qu'**une** manette. S'il en montre deux, le masquage ne marche pas sur ce PC :
 revenir en arrière et ne pas utiliser la sortie en jeu.
 
 ## 4. Restaurer
 
 | Situation | Action |
 |---|---|
-| Arrêt normal | `Ctrl+Alt+F12`, ou fermer VECTOR |
-| VECTOR a planté | Windows ferme la connexion au pilote, qui retire la manette virtuelle. Contrôler avec `vector-verify liste`. |
+| Arrêt normal | **Arrêter la sortie**, `Ctrl+Alt+F12`, ou fermer VECTOR |
+| VECTOR a planté | Windows ferme la connexion au pilote, qui retire la manette virtuelle. Contrôler avec `.\vector-verify liste`. |
 | Une manette virtuelle reste visible | Redémarrer Windows |
 | La vraie manette est invisible partout | Décocher « Enable device hiding » dans HidHide, puis rebrancher la manette |
 | Tout retirer | Décocher le masquage, puis désinstaller HidHide et ViGEmBus dans « Applications installées », et redémarrer |
@@ -70,7 +72,7 @@ Après un arrêt anormal en sortie active, VECTOR redémarre en lecture seule et
 
 ## Problème connu
 
-« Emplacement de la manette virtuelle introuvable. La sortie reste inactive pour éviter une boucle. »
+« Emplacement de la manette virtuelle introuvable. La sortie reste inactive pour éviter une boucle. Exportez un diagnostic pour le signaler. »
 
 Windows attribue un emplacement à chaque manette. Si VECTOR ne sait pas lequel est le sien, il pourrait relire sa propre sortie
 comme si c'était votre geste : il préfère ne pas démarrer. Le cas a été vu sur un PC avec ViGEmBus 1.22.0 et sans HidHide.

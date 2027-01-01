@@ -20,7 +20,8 @@ le profil neutre rend donc l'entrée bit à bit, diagonales comprises. Gâchette
 4. **Rotation**, puis **aimant d'angle** (désactivé par défaut). Avec δ l'écart entre la direction du stick et la plus proche des 4 ou 8
    directions, w l'angle calé et b la transition : δ' = 0 si |δ| ≤ w ; δ' = signe(δ)·(|δ|−w)·(w+b)/b si w < |δ| < w+b ; δ' = δ au-delà.
    La norme est conservée. Sur un axe calé, l'autre axe vaut exactement 0. La réponse reste continue, mais les directions proches de
-   l'axe sont comprimées : la transition multiplie la vitesse angulaire par (w+b)/b. w + b ne dépasse pas la moitié du secteur (45° ou 22,5°).
+   l'axe sont comprimées : la transition multiplie la vitesse angulaire par (w+b)/b. w et b valent 30° au plus chacun,
+   et w + b ne dépasse pas la moitié du secteur (45° ou 22,5°).
 5. **Zones mortes.** m = (r − R_int)/(R_ext − R_int), dans la direction θ. En mode axial, chaque axe est traité seul :
    la zone est une croix de largeur constante, |x| < R_int ou |y| < R_int, qui touche les quatre bords.
    Horizontal et vertical différents : ellipse. Extérieure : R_ext = R_limite·(1 − (ox·cos²θ + oy·sin²θ)).

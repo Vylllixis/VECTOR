@@ -4,7 +4,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
+
 ### Corrigé
+- Aimant d'angle : les curseurs ne proposent plus d'angle au-delà de 30°, que VECTOR refusait d'enregistrer.
+- La calibration prévient si elle remplace une zone morte axiale.
+- Guides relus bouton par bouton : arrêt de la sortie, calibration, profil supprimé, et un petit lexique.
 - La sortie s'arrête aussi quand on change d'utilisateur Windows ou que l'on ferme un bureau à distance. Elle ne repart jamais
   seule.
 - Heure du PC qui recule : l'historique d'un profil ne perd plus la version qu'il vient de garder.

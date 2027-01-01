@@ -149,6 +149,22 @@ fn recording(center: Vec2, reach: f64) -> Recorder {
 }
 
 #[test]
+fn calibration_annonce_la_zone_axiale_remplacee() {
+    let rec = recording(Vec2::ZERO, 1.0);
+    let said = |base: &StickConfig| {
+        let r = analyze(&rec, base).unwrap();
+        assert!(r.proposal.deadzone.mode == DeadzoneMode::Radial);
+        r.notes
+            .iter()
+            .any(|n| n.contains("axiale serait remplacée"))
+    };
+    let mut axial = StickConfig::default();
+    assert!(!said(&axial));
+    axial.deadzone.mode = DeadzoneMode::Axial;
+    assert!(said(&axial));
+}
+
+#[test]
 fn calibration_retrouve_le_defaut() {
     let r = analyze(
         &recording(Vec2::new(0.03, -0.02), 0.95),

@@ -11,10 +11,11 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 
 ## Comparer
 
-- **Avant / après**, dans le Stick Lab, apparaît dès qu'un réglage change, sauf si un profil B est choisi : il fait réécouter
-  la version enregistrée. Quitter le Stick Lab rend la main à vos réglages.
+- **Avant / après** : dans le Stick Lab, un bouton **Après** apparaît dès qu'un réglage change, sauf si un profil B est choisi. Cliquez :
+  il devient **Avant** et fait réécouter la version enregistrée. Il faut être en Prévisualisation ou en Simulation. Quitter le Stick
+  Lab rend la main à vos réglages.
 - **Comparer** superpose la forme et la courbe de chaque stick qui diffère, puis liste les réglages qui diffèrent du profil actif.
-- **Essayer en B** ajoute un bouton dans le Stick Lab pour passer d'un profil à l'autre en direct.
+- **Essayer en B** ajoute au Stick Lab un bouton marqué **A** ou **B** pour passer d'un profil à l'autre en direct.
 
 ## Revenir en arrière
 
@@ -26,8 +27,8 @@ Un réglage non enregistré n'est pas perdu si VECTOR ou Windows s'arrête bruta
 
 ## Partager
 
-**Exporter** crée un fichier `.vector.json` dans `%LOCALAPPDATA%\VECTOR\exports`. Votre ami utilise le bouton d'import de la
-page Profils. Un fichier invalide est refusé, et un profil existant n'est jamais remplacé.
+**Exporter** crée un fichier `.vector.json` dans `%LOCALAPPDATA%\VECTOR\exports` : le lien **Ouvrir le dossier des exports**
+vous y mène. Votre ami utilise **Importer un profil**, page Profils. Un fichier invalide est refusé, et un profil existant n'est jamais remplacé.
 
 - Seule la version **enregistrée** part dans le fichier. VECTOR le dit si des réglages sont encore en cours.
 - **Nom et note** permet d'expliquer un réglage : la note part avec le fichier.
@@ -36,7 +37,8 @@ page Profils. Un fichier invalide est refusé, et un profil existant n'est jamai
 
 ## Changer de profil selon le jeu
 
-En bas de la page, activez **Suivre les programmes lancés**, puis associez un nom d'exécutable, par exemple `jeu.exe`, à un profil. Il s'active au lancement du programme.
+En bas de la page, activez **Suivre les programmes lancés**, puis associez un nom d'exécutable, par exemple `jeu.exe`, à un profil. Il s'active au lancement du programme,
+sauf si des réglages ne sont pas enregistrés : VECTOR le signale et garde le profil en cours.
 VECTOR lit seulement la liste des noms, sans ouvrir aucun programme. La sortie ne s'active jamais toute seule.
 
 ## Un profil a disparu ?
@@ -49,4 +51,5 @@ VECTOR n'efface jamais un fichier de profil qu'il ne comprend pas. Dans `%LOCALA
   tout enregistrement.
 - **Bloqué ou venu d'une version plus récente** : il reste tel quel, et reviendra au lancement où il sera lisible.
 
-VECTOR l'annonce à chaque fois. Un profil supprimé reste récupérable dans le dossier `historique`.
+VECTOR l'annonce à chaque fois. Un profil supprimé reste récupérable : **Paramètres**, **Ouvrir le dossier des données**, `historique`,
+puis le dossier à son nom. Importez le fichier au plus grand nombre avec **Importer un profil**.

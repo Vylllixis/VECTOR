@@ -149,6 +149,9 @@ try {
     await a.click('Caler le stick sur les axes');
     await locked((x, y) => (Math.atan2(Math.min(Math.abs(x), Math.abs(y)), Math.max(Math.abs(x), Math.abs(y))) * 180) / Math.PI <= 8);
     await shot('lab-aimant');
+    // Le moteur refuse plus de 30° : aucun curseur ne doit y mener.
+    const tops = await a.ev("return [...document.querySelectorAll('#s-magnet input[type=range]')].map(x=>+x.max)");
+    assert.ok(tops.length === 2 && tops.every((m) => m <= 30), `maximums : ${tops}`);
   });
   await abandon();
   for (const [label, n] of [['Côte à côte', 'split'], ['Historique', 'historique'], ['Densité', 'densite']]) {

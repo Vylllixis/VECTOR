@@ -165,6 +165,9 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     // Zone morte : bruit P99 ou erreur de retour (le plus grand), marge de 25 %.
     let dz = (rest_stats.p99.max(release_error) * 1.25 * 1000.0).ceil() / 1000.0;
     if dz >= 0.002 {
+        if base.deadzone.mode == DeadzoneMode::Axial {
+            notes.push("Votre zone morte axiale serait remplacée par une zone morte radiale : ce réglage serait à refaire.".into());
+        }
         proposal.deadzone.mode = DeadzoneMode::Radial;
         proposal.deadzone.inner_x = dz.min(0.2);
         proposal.deadzone.inner_y = dz.min(0.2);

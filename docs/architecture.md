@@ -56,7 +56,7 @@ tout dans des tampons bornés ; seul l'affichage est allégé.
 | Risque | Réponse |
 |---|---|
 | Bouton resté enfoncé | Neutre envoyé à la perte de la manette, au changement d'emplacement ou de mode, à l'arrêt |
-| Relire sa propre sortie | L'emplacement virtuel est exclu de la lecture. L'activation exige l'accord du pilote et de Windows sur l'emplacement ; sinon VECTOR envoie deux positions minuscules du stick, moins de 1 %, et les relit. Sans certitude après 5 s, la sortie ne démarre pas |
+| Relire sa propre sortie | L'emplacement virtuel est exclu de la lecture. L'activation exige l'accord du pilote et de Windows sur l'emplacement ; sinon VECTOR envoie deux positions minuscules du stick, moins de 1 %, et les relit. Sans certitude après 5 s, la sortie ne démarre pas, sauf si le pilote nomme un emplacement où Windows ne montre aucune manette : il est alors exclu de la lecture |
 | Mauvaise manette reprise | Après une perte, les emplacements déjà occupés ne sont pas repris d'office |
 | Erreur d'envoi ou erreur interne | Manette virtuelle retirée, retour en lecture seule, message |
 | Activation trop lente | Refusée si la connexion au pilote dépasse 2 s. Après 10 s en tout, l'échec est annoncé et la sortie ne démarre plus |

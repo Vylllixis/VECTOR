@@ -20,7 +20,7 @@ Grille à remplir pour ce que les tests automatiques ne couvrent pas : une main 
 | A2 | Bouger sticks, gâchettes, boutons sur Accueil | Le dessin suit, chaque bouton au bon endroit | | |
 | A3 | `vector-verify lire --slot 0` en parallèle | Mêmes valeurs que VECTOR | | |
 | A4 | Appuyer sur M1 à M6 | Rien, sauf affectation à un bouton standard dans Synapse | | |
-| A5 | Boutons, tester les vibrations | Vibration d'une seconde au plus, puis arrêt | | |
+| A5 | Accueil, **Tester la vibration** | Vibration brève, puis arrêt | | |
 | A6 | Débrancher, puis rebrancher sur un autre port | Message, puis reprise automatique | | |
 | A7 | Mettre en veille, réveiller | Lecture reprise | | |
 | A7 bis | Sortie active : mettre en veille, réveiller, puis `vector-verify liste` | Une seule manette, message « Sortie arrêtée après une veille » | | |

@@ -18,7 +18,7 @@ cd ..
 cargo run --release -p vector
 ```
 
-L'installateur, dans `target\release\bundle\nsis` :
+L'installateur, `VECTOR_x.y.z_x64-setup.exe` dans `target\release\bundle\nsis` (renommé `VECTOR-Setup-x.y.z.exe` à la publication) :
 
 ```
 cd tools\vector-verify

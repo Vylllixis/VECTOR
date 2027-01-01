@@ -26,7 +26,7 @@ page Profils. Un fichier invalide est refusé, et un profil existant n'est jamai
 
 ## Changer de profil selon le jeu
 
-En bas de la page, associez un nom d'exécutable, par exemple `jeu.exe`, à un profil. Il s'active au lancement du programme.
+En bas de la page, activez **Suivre les programmes lancés**, puis associez un nom d'exécutable, par exemple `jeu.exe`, à un profil. Il s'active au lancement du programme.
 VECTOR lit seulement la liste des noms, sans ouvrir aucun programme. La sortie ne s'active jamais toute seule.
 
 ## Un profil a disparu ?

@@ -85,7 +85,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<svg bind:this={svg} viewBox="-34 -14 {S + 50} {S + 48}" role="group" aria-label="Éditeur de courbe"
+<svg bind:this={svg} viewBox="-40 -14 {S + 56} {S + 48}" role="group" aria-label="Éditeur de courbe"
   ondblclick={(e) => { if (curve.kind === 'points') { const p = at(e); add(p.x, p.y); } }}>
   {#each [0, 0.25, 0.5, 0.75, 1] as g (g)}
     <path class="grid" d="M{g * S} 0V{S}M0 {g * S}H{S}" />
@@ -100,12 +100,12 @@
     <path class="arm" d="M0 {S}L{bz[0] * S} {(1 - bz[1]) * S}M{S} 0L{bz[2] * S} {(1 - bz[3]) * S}" />
     {#each [0, 1] as i (i)}
       {@const x = bz[i * 2] ?? 0}{@const y = bz[i * 2 + 1] ?? 0}
-      <circle class="pt" cx={x * S} cy={(1 - y) * S} r="7" tabindex="0" role="slider" aria-label="Poignée {i + 1}" aria-valuenow={y} aria-valuetext="x {num(x)}, y {num(y)}"
+      <circle class="pt" cx={x * S} cy={(1 - y) * S} r="9" tabindex="0" role="slider" aria-label="Poignée {i + 1}" aria-valuenow={y} aria-valuetext="x {num(x)}, y {num(y)}"
         onpointerdown={(e) => drag(e, (a, b) => handle(i, a, b))} onkeydown={(e) => arrows(e, x, y, (a, b) => handle(i, a, b))} />
     {/each}
   {:else if curve.kind === 'points'}
     {#each curve.points as p, i (i)}
-      <circle class="pt" class:sel={i === selected} cx={p.x * S} cy={(1 - p.y) * S} r="7" tabindex="0" role="slider" aria-label="Point {i + 1}" aria-valuenow={p.y} aria-valuetext="x {num(p.x)}, y {num(p.y)}"
+      <circle class="pt" class:sel={i === selected} cx={p.x * S} cy={(1 - p.y) * S} r="9" tabindex="0" role="slider" aria-label="Point {i + 1}" aria-valuenow={p.y} aria-valuetext="x {num(p.x)}, y {num(p.y)}"
         onpointerdown={(e) => { selected = i; drag(e, (a, b) => move(i, a, b)); }} onfocus={() => (selected = i)} ondblclick={(e) => { e.stopPropagation(); remove(i); }}
         onkeydown={(e) => (e.key === 'Delete' ? remove(i) : arrows(e, p.x, p.y, (a, b) => move(i, a, b)))} />
     {/each}
@@ -121,11 +121,11 @@
   .curve { fill: none; stroke: var(--out); stroke-width: 2.25; vector-effect: non-scaling-stroke; }
   .arm { stroke: var(--text2); vector-effect: non-scaling-stroke; }
   .pt { fill: var(--bg2); stroke: var(--text); stroke-width: 2; cursor: grab; transition: r var(--t2) var(--ease), fill var(--t2); }
-  .pt:hover { r: 9px; }
+  .pt:hover { r: 11px; }
   .pt.sel { fill: var(--text); }
   .dot { pointer-events: none; }
   .dot path { stroke: var(--accent); stroke-width: 1.5; }
   .dot circle { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
-  text { fill: var(--text2); font: 10.5px var(--mono); }
-  .lab { font-family: var(--ui); font-size: 11.5px; }
+  text { fill: var(--text2); font: 12px var(--mono); }
+  .lab { font-family: var(--ui); font-size: 12.5px; }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
   import { num, pct, signed } from '../lib/format';
@@ -98,6 +98,17 @@
     }
     step += 1;
   }
+  /** « Commencer » et « Démarrer la capture » disparaissent : le focus va au titre, qui est alors lu. */
+  let cols: HTMLElement;
+  let phase = -1;
+  $effect(() => {
+    const now = step < 0 ? -1 : step === 5 ? 5 : 0;
+    if (now === phase) return;
+    phase = now;
+    void tick().then(() => {
+      if (document.activeElement === document.body) cols?.querySelector('h2')?.focus({ preventScroll: true });
+    });
+  });
   function apply(): void {
     const r = report;
     if (!r) return;
@@ -119,16 +130,16 @@
     {#each [...CALIB.map((c) => c.title), 'Analyse'] as t, i (t)}<li class:done={i < step} class:now={i === step} aria-current={i === step ? 'step' : undefined}><span>{#if i < step}<Icon name="ok" size={13} />{:else}{i + 1}{/if}</span>{t}</li>{/each}
   </ol>
 
-  <div class="cols">
+  <div class="cols" bind:this={cols}>
     <div class="plot"><StickPlot view="input" plain seconds={cur?.id === 'rest' ? 0.3 : 4} /></div>
     <div class="stack">
       {#if step === -1}
-        <h2>{SIDE_LABEL[app.side]}</h2>
+        <h2 tabindex="-1">{SIDE_LABEL[app.side]}</h2>
         {#if app.mode === 'simulation'}{@render fake('Simulation en cours : vous pouvez découvrir les étapes, mais seule une vraie manette peut être calibrée.')}{/if}
         <p class="dim">Comptez environ une minute. Commencez manette posée, sans toucher le stick.</p>
         <button class="btn primary" onclick={begin}>Commencer</button>
       {:else if cur}
-        <div class="stack" aria-live="polite"><h2>{cur.title}</h2>
+        <div class="stack" aria-live="polite"><h2 tabindex="-1">{cur.title}</h2>
           <p class="big">{cur.text}</p></div>
         <div class="count"><div class="fill" style="transform:scaleX({running ? 1 - left / cur.seconds : 0})"></div></div>
         <p class="mono dim">{running ? `${num(left, 1)} s, ${app.view?.recorded ?? 0} lectures` : `${cur.seconds} s de capture`}</p>
@@ -136,7 +147,7 @@
           <button class="btn ghost" onclick={() => { stop(); void api.stopRecording(); step = -1; failure = ''; }}>Abandonner</button></div>
       {:else if report}
         {@const r = report}
-        <h2>Résultats, {SIDE_LABEL[app.side].toLowerCase()}</h2>
+        <h2 tabindex="-1">Résultats, {SIDE_LABEL[app.side].toLowerCase()}</h2>
         {#if source === 'simulation'}{@render fake('Données simulées : ces résultats et cette correction ne décrivent pas votre manette.')}{/if}
         <table><tbody>
           <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>

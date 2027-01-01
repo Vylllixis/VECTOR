@@ -4,6 +4,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Modifié
+- Dialogues : bouton Fermer partout, refus affichés dedans, et le clavier revient là où il était.
+- Les erreurs restent affichées jusqu'à leur fermeture ; les autres messages attendent tant qu'ils sont survolés.
+- Le contraste élevé de Windows, le lecteur d'écran et les forts zooms sont mieux pris en compte. Lecteur d'écran non
+  essayé réellement.
+- Historique du Stick Lab : entrée en tirets, sortie en trait épais. La zone plafonnée a un contour visible.
+
 ### Corrigé
 - Une lecture manquée de la manette coupait l'entrée pendant une seconde : elle reprend en quelques millisecondes.
 - Filtre de bruit : stick relâché dans la zone morte, la sortie revient toujours à zéro.

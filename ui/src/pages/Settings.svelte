@@ -42,6 +42,7 @@
         <tr><td><code>Ctrl+Alt+F12</code></td><td>Arrêt d’urgence de la sortie, même en jeu{app.hotkey ? '' : ' (indisponible : déjà utilisé par un autre logiciel)'}</td></tr>
         <tr><td><code>Ctrl+Z</code> <code>Ctrl+Y</code></td><td>Annuler, rétablir un réglage</td></tr>
         <tr><td><code>Ctrl+S</code></td><td>Enregistrer le profil</td></tr>
+        <tr><td><code>Ctrl+plus</code> <code>Ctrl+moins</code> <code>Ctrl+0</code></td><td>Agrandir, réduire ou rétablir la taille de l’interface</td></tr>
         <tr><td><code>Ctrl+1</code> à <code>Ctrl+9</code></td><td>Changer de page</td></tr>
       </tbody></table>
       <p class="dim small" style="margin-top:14px">VECTOR {app.version} · <Ext to="help">Aide et documentation</Ext></p>

@@ -190,7 +190,7 @@ export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: 
     ctx.beginPath();
     ctx.rect(left, top, w - left - 10, bandH);
     ctx.clip();
-    for (const [on, at, col] of [[show.input, 1, c.input], [show.output, 3, c.output]] as const) {
+    for (const [on, at, col] of [[show.input, 1, c.input], [show.output, 3, c.output]] as const /* tirets fins, puis trait épais : la couleur n'est pas le seul repère */) {
       if (!on || !t.length) continue;
       let i = t.length - 1;
       while (i > 0 && (t[i]?.[0] ?? 0) > now - seconds) i--;
@@ -206,7 +206,8 @@ export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: 
       }
       if (last !== null) ctx.lineTo(x(now), last);
       ctx.strokeStyle = col;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = at === 1 ? 1.5 : 2.5;
+      ctx.setLineDash(at === 1 ? [5, 3] : []);
       ctx.stroke();
     }
     ctx.restore();
@@ -232,7 +233,7 @@ export function mapArt(m: ResponseMap): MapArt {
   for (const l of [0.25, 0.5, 0.75]) levels.addPath(path(m.level(l)));
   const mesh = new Path2D();
   for (const line of m.mesh()) line.forEach((q, i) => (i ? mesh.lineTo(q.x, q.y) : mesh.moveTo(q.x, q.y)));
-  const areas = ([['saturated', '#fb718522', null], ['locked', '#36d39934', '#36d399'], ['dead', '#fbbf243e', '#fbbf24']] as const)
+  const areas = ([['saturated', '#fb718522', '#fb7185'], ['locked', '#36d39934', '#36d399'], ['dead', '#fbbf243e', '#fbbf24']] as const)
     .filter(([z]) => m.has[z])
     .map(([z, fill, edge]) => {
       const p = new Path2D();

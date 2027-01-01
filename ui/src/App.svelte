@@ -41,6 +41,10 @@
     void api.answerClose(quit);
   };
 
+  let title = $derived(nav.find((n) => n.id === app.page)?.label ?? '');
+  $effect(() => {
+    document.title = `${title}, VECTOR`;
+  });
   let main = $state<HTMLElement>();
   /** Le contrôle actif vient de disparaître avec sa page ou sa barre : la tabulation repart du contenu. */
   $effect(() => {
@@ -124,7 +128,8 @@
       {:else}<button class="btn out" onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>Sortie inactive</button>{/if}
     </div>
 
-    <main tabindex="-1" bind:this={main}>{#key app.page}<Current />{/key}</main>
+    <p class="sr" aria-live="polite">{title}</p>
+    <main tabindex="-1" aria-label={title} bind:this={main}>{#key app.page}<Current />{/key}</main>
   </div>
 {/if}
 
@@ -140,7 +145,8 @@
   <div class="row" style="justify-content:flex-end"><button class="btn danger" onclick={() => close(true)}>Quitter sans enregistrer</button><button class="btn primary" onclick={() => close(false)}>Rester dans VECTOR</button></div>
 </Modal>{/if}
 
-<div class="toasts" aria-live="polite">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="toasts" aria-live="polite" onpointerenter={() => app.holdToasts(true)} onpointerleave={() => app.holdToasts(false)} onfocusin={() => app.holdToasts(true)} onfocusout={() => app.holdToasts(false)}>
   {#each app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" onclick={() => app.dismiss(t.id)}><Icon name="error" size={14} /></button></div>{/each}
 </div>
 
@@ -156,6 +162,7 @@
   nav button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 38px; padding: 0 10px; border: 0; border-radius: var(--r); background: none; color: var(--text2); cursor: pointer; text-align: left; transition: background var(--t1), color var(--t1); }
   nav button:hover { background: var(--surface); color: var(--text); }
   nav button[aria-current] { background: var(--raised); color: var(--text); }
+  nav button[aria-current]::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--accent); }
   nav button[aria-current] :global(svg) { color: var(--accent); }
   nav button :global(svg) { flex: none; }
   .small nav span, .small .brand b { display: none; }

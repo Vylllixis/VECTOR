@@ -531,6 +531,9 @@ try {
     await shot('compacte');
     // Les gâchettes du signal de test montent puis descendent.
     await a.until('gâchette', "return [...document.querySelectorAll('.mini .bars .mono')].some(x=>parseInt(x.innerText)>0)", 15000);
+    // Le signal de test appuie sur un bouton après l'autre.
+    await a.ev('window.held=new Set()');
+    await a.until('boutons', "const s=document.querySelector('.mini .held');s.querySelectorAll('span').forEach(x=>window.held.add(x.innerText));return window.held.size>=3&&s.clientHeight===22", 15000);
     assert.equal(await a.ev('return document.documentElement.scrollWidth<=innerWidth'), true);
     await a.click('Voir le stick droit');
     await a.until('autre stick', "return document.querySelector('.mini .btn').innerText==='Stick droit'");

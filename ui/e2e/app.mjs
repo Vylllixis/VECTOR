@@ -7,6 +7,8 @@ import { join } from 'node:path';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function launch(exe, { port = 9333, data, extra = '' } = {}) {
+  // Port imposé quand il est fixé hors de ce programme (voir tools/installateur/essai.ps1).
+  port = Number(process.env.VECTOR_PORT ?? port);
   const dir = data ?? mkdtempSync(join(tmpdir(), 'vector-e2e-'));
   const child = spawn(exe, [], { env: { ...process.env, VECTOR_DATA: dir, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} ${extra}` }, stdio: 'ignore' });
   const start = Date.now();

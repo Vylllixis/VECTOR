@@ -65,6 +65,8 @@ export interface SystemInfo { slots: { slot: number; wireless: boolean; vibratio
 export type Signal = 'rotation' | 'diagonals' | 'ramp' | 'release' | 'noise' | 'drift' | 'extremes' | 'tour';
 export type CalibStep = 'rest' | 'rotation' | 'cardinals' | 'diagonals' | 'release';
 export interface CalibReport { center: Vec2; rest: Summary; sectors: number[]; dips: number[]; coverage: number; circularityError: number; cardinals: number[]; diagonals: number[]; releaseError: number; proposal: StickConfig; notes: string[] }
+/** Calibration gardée pour le suivi. */
+export interface CalibEntry { at: number; side: Side; pad: string; center: Vec2; noise: number; release: number }
 export interface Measures {
   samples: number; durationS: number;
   rest: { mean: Vec2; noise: Vec2; distance: Summary; wander: number } | null;

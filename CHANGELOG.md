@@ -4,6 +4,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.14.0] - 2027-01-01
+
+Voir si un stick se décale avec le temps, et garder tous ses profils en lieu sûr.
+Vérifié en simulation et sur machine virtuelle. Le suivi n'a pas encore été essayé avec une vraie manette.
+
+### Ajouté
+- Page Calibration, **Suivi de ce stick** : chaque calibration d'une vraie manette est gardée sur ce PC, pour voir si l'écart du centre augmente avec le temps. Effaçable à tout moment.
+- Page Profils, **Tout sauvegarder** : tous vos profils et programmes associés dans un seul fichier, à reprendre avec **Importer un profil**. Rien n'est remplacé.
+
 ## [0.13.0] - 2027-01-01
 
 Prendre le meilleur d'un autre profil sans tout changer, et envoyer un diagnostic en un clic.
@@ -250,7 +259,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.13.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.14.0...develop
+[0.14.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.14.0
 [0.13.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.13.0
 [0.12.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.12.0
 [0.11.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.11.0

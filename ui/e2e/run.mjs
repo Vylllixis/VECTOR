@@ -508,6 +508,28 @@ try {
     const p = await a.inv('import_profile', { text: readFileSync(join(a.dir, rel), 'utf8') });
     assert.equal(p.id, 'mon-r-glage-2');
   });
+  await test('tout sauvegarder, puis retrouver un profil supprimé', async () => {
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
+    const lost = await a.inv('create_profile', { from: 'mon-r-glage', name: 'Perdu' });
+    await a.click('Tout sauvegarder');
+    await a.until('sauvegardé', "return document.querySelector('.toasts').innerText.includes('sauvegarde.json')");
+    await a.inv('delete_profile', { id: lost.id });
+    const before = (await a.inv('profiles')).length;
+    const saved = readFileSync(join(a.dir, 'exports', 'sauvegarde.json'), 'utf8');
+    const give = async (said) => {
+      await a.click('Importer un profil');
+      await a.until('import', "return !!document.querySelector('dialog input[type=file]')");
+      await a.ev(`const d=new DataTransfer();d.items.add(new File([${JSON.stringify(saved)}],'sauvegarde.json'));const f=document.querySelector('input[type=file]');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
+      await a.until('repris', `return !document.querySelector('dialog')&&document.querySelector('.toasts').innerText.includes(${JSON.stringify(said)})`);
+    };
+    await give('1 profil ajouté');
+    assert.equal((await a.inv('profiles')).length, before + 1);
+    await shot('profils-sauvegarde');
+    await give('sont déjà là');
+    assert.equal((await a.inv('profiles')).length, before + 1);
+    await a.inv('delete_profile', { id: (await a.inv('profiles')).find((x) => x.name === 'Perdu').id });
+  });
   await test('partage : note, centre d’une autre manette, export incomplet signalé', async () => {
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
@@ -797,6 +819,34 @@ try {
     await a.until('annulé', "return !document.querySelector('.dirty')");
     await select('.prof select', 'mon-r-glage');
     await active('mon-r-glage');
+  });
+  await test('suivi des calibrations : jamais une simulation, relu puis effacé', async () => {
+    const f = join(a.dir, 'calibrations.json');
+    assert.equal(existsSync(f), false, 'la calibration simulée a été gardée');
+    assert.match(await a.ev("return window.__TAURI_INTERNALS__.invoke('keep_calibration',{side:'left',pad:'x'}).then(()=>'gardée',String)"), /simulation/);
+    const open = async () => {
+      await a.click('Stick Lab');
+      await a.until('ailleurs', "return document.querySelector('h1')?.innerText!=='Calibration'");
+      await a.click('Calibration');
+      await a.until('page', "return document.querySelector('h1')?.innerText==='Calibration'");
+    };
+    // Sans manette branchée, le suivi montre le dernier modèle mesuré.
+    const e = (at, x, side = 'left') => ({ at, side, pad: 'Manette d’essai', center: { x, y: 0 }, noise: 0.004, release: 0.006 });
+    writeFileSync(f, JSON.stringify([e(1790000000000, 0.01), e(1795000000000, 0.9, 'right'), e(1798000000000, 0.04)]));
+    await open();
+    await a.until('suivi', "return document.querySelectorAll('.past tbody tr').length===2");
+    assert.match(await text('.page'), /3,0 points plus loin du centre/);
+    await shot('calibration-suivi');
+    // Illisible : annoncé, et laissé tel quel.
+    writeFileSync(f, '{');
+    await open();
+    await a.until('illisible', "return document.querySelector('.page').innerText.includes('Suivi des calibrations illisible')");
+    assert.equal(readFileSync(f, 'utf8'), '{');
+    await a.click('Effacer le suivi');
+    await a.until('focus sur le choix prudent', "return document.activeElement?.innerText==='Garder'");
+    await a.click('Effacer');
+    await a.until('effacé', "return !document.querySelector('.page').innerText.includes('Effacer')");
+    assert.equal(existsSync(f), false);
   });
   await test('dialogue de sortie : prérequis affichés, activation bloquée', async () => {
     await a.click('Sortie inactive');

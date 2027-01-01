@@ -86,6 +86,13 @@ class AppState {
     const d = this.system?.devices.filter((x) => x.xinput) ?? [];
     return d.length === 1 && d[0] ? d[0].name : 'Manette XInput';
   });
+  /** Modèle de la manette lue, ou `null` si plusieurs sont branchées. Pendant la sortie, celle de VECTOR (045e:028e) ne compte pas. */
+  padModel = $derived.by((): string | null => {
+    const d = this.system?.devices.filter((x) => x.xinput) ?? [];
+    const own = this.mode === 'output' ? d.findIndex((x) => x.vid === 0x045e && x.pid === 0x028e) : -1;
+    const real = d.filter((_, i) => i !== own);
+    return real.length === 1 && real[0] ? real[0].name : null;
+  });
   /** Pourquoi aucune manette n'est lue, avec l'action qui débloque la situation. */
   absent = $derived.by((): { title: string; text: string; act?: { label: string; slot: number } } | null => {
     if (!this.view || this.view.connected) return null;

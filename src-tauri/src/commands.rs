@@ -15,7 +15,9 @@ use vector_engine::engine::{Activation, Cut, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
 use vector_engine::maj::{self, Release};
 use vector_engine::masquage::HideState;
+use vector_engine::sauvegarde::Restored;
 use vector_engine::store::{now_ms, Health, Revision, Settings, Store};
+use vector_engine::suivi;
 use vector_engine::win::{
     game_devices, open_in_windows, service_state, windows_version, GameDevice, ReportStats,
     ServiceState,
@@ -309,6 +311,14 @@ fn import_profile(app: A, text: String) -> R<Profile> {
 #[tauri::command]
 fn export_profile(app: A, id: String) -> R<String> {
     app.store().export(&id).map(|p| short(&p))
+}
+#[tauri::command(async)]
+fn backup(app: A) -> R<(String, usize)> {
+    app.store().backup().map(|b| (short(&b.path), b.missing))
+}
+#[tauri::command(async)]
+fn restore_backup(app: A, text: String) -> R<Restored> {
+    app.store().restore_backup(&text)
 }
 
 /// Chemin relatif au dossier de données : aucun nom d'utilisateur dans l'interface ou les captures.
@@ -615,6 +625,23 @@ fn stop_recording(app: A) {
 fn calib_report(app: A, base: StickConfig) -> R<Report> {
     app.engine.calib_report(&base)
 }
+#[tauri::command(async)]
+fn calibrations(app: A) -> R<Vec<suivi::Entry>> {
+    suivi::list(app.store().folder())
+}
+/// Garde la calibration qui vient de finir. Les valeurs viennent du moteur, et une simulation est refusée.
+#[tauri::command(async)]
+fn keep_calibration(app: A, side: Side, pad: String) -> R<Vec<suivi::Entry>> {
+    if app.engine.mode() == Mode::Simulation {
+        return Err("Une simulation n’entre pas dans le suivi.".into());
+    }
+    let r = app.engine.calib_report(&StickConfig::default())?;
+    suivi::add(app.store().folder(), suivi::Entry::new(side, &pad, &r))
+}
+#[tauri::command(async)]
+fn clear_calibrations(app: A) -> R<()> {
+    suivi::clear(app.store().folder())
+}
 #[tauri::command]
 fn measure_begin(app: A, side: Side) {
     app.engine.measure_begin(side);
@@ -662,6 +689,8 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         reset_builtin,
         import_profile,
         export_profile,
+        backup,
+        restore_backup,
         save_settings,
         system_info,
         export_diagnostic,
@@ -674,6 +703,9 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         calib_step,
         stop_recording,
         calib_report,
+        calibrations,
+        keep_calibration,
+        clear_calibrations,
         measure_begin,
         measure_end,
         vibrate

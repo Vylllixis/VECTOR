@@ -42,6 +42,9 @@ remplace votre mode actuel.
 Vous jouez sans la sortie de VECTOR ? **Calibration** donne aussi une zone morte à essayer dans les réglages du jeu. C'est un point
 de départ calculé sur votre manette, pas une valeur vérifiée dans chaque jeu.
 
+Chaque calibration d'une vraie manette est gardée sur votre PC. **Suivi de ce stick**, sur la même page, montre si l'écart du centre
+augmente avec le temps. Gardez les mêmes réglages dans Synapse pour que la comparaison ait un sens. **Effacer le suivi** supprime tout.
+
 Le fond du graphique montre l'effet réel du réglage : il est calculé par le même moteur que la sortie.
 
 ## 4. Régler les gâchettes

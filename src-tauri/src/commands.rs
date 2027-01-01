@@ -238,6 +238,11 @@ fn delete_profile(app: A, id: String) -> R<()> {
 fn profile_history(app: A, id: String) -> R<Vec<Revision>> {
     app.store().history(&id)
 }
+/// Lecture seule : montrer ce qu'une version changerait avant de la restaurer.
+#[tauri::command]
+fn profile_revision(app: A, id: String, rev: String) -> R<Profile> {
+    app.store().revision(&id, &rev)
+}
 #[tauri::command]
 fn restore_profile(app: A, id: String, rev: String) -> R<Profile> {
     let mut s = app.store();
@@ -420,6 +425,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         create_profile,
         delete_profile,
         profile_history,
+        profile_revision,
         restore_profile,
         reset_builtin,
         import_profile,

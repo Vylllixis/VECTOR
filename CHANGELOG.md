@@ -4,6 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- **Avant / après** dans le Stick Lab : dès qu'un réglage change, un bouton fait réécouter la version enregistrée, et son contour
+  reste visible en pointillés.
+- Historique d'un profil : « Différences » montre ce qu'une version changerait avant de la restaurer.
+
+### Modifié
+- La manette 3D ne se recharge plus à chaque changement de page. Sa mémoire est rendue après une minute, ou dès qu'elle est
+  désactivée.
+
+### Corrigé
+- Comparaison de profils : les boutons changés et les points de courbe sont écrits en clair, au lieu de « 14 valeurs ».
+
 ### Modifié
 - Utilisation au clavier seul : forme libre réglable point par point, contenu qui défile dès l'arrivée sur une page, `Échap`
   pour fermer le dernier message ou le panneau de réglages en fenêtre étroite.

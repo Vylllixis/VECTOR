@@ -186,6 +186,36 @@ try {
     await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
     await shot('profils-comparaison');
     await closeDialog();
+    // Une version de l'historique montre ce qu'elle changerait, sans rien restaurer.
+    const mine = "[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Mon réglage'))";
+    await a.ev(`[...${mine}.querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Historique').click()`);
+    await a.until('versions', "return !!document.querySelector('.revs')");
+    await a.click(await a.ev("return document.querySelector('.revs [aria-expanded]').getAttribute('aria-label')"));
+    await a.until('différences', "return document.querySelectorAll('.revs tbody tr').length>0");
+    await shot('profils-historique');
+    await closeDialog();
+    assert.equal(await a.ev("return !!document.querySelector('.dirty')"), false);
+  });
+  await test('avant, après : la version enregistrée se réécoute sans perdre les réglages', async () => {
+    await a.click('Stick Lab');
+    await a.until('champ', "return !!document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]')");
+    const before = await a.ev("return document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]').value");
+    assert.equal(await a.ev("return document.body.innerText.includes('vos réglages')"), false);
+    await type('Intérieure, valeur exacte', '30');
+    const ab = "[...document.querySelectorAll('.lab .btn[aria-pressed]')].find(b=>/^(Avant|Après)/.test(b.innerText))";
+    await a.until('bouton', `return ${ab}?.innerText.startsWith('Après')`);
+    await a.ev(`${ab}.click()`);
+    await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
+    await shot('lab-avant');
+    // Un nouveau réglage pendant l'écoute de l'ancienne version reprend la main.
+    await type('Intérieure, valeur exacte', '31');
+    await a.until('après', `return ${ab}.innerText.startsWith('Après')`);
+    await a.ev(`${ab}.click()`);
+    await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
+    await a.click('Abandonner les modifications');
+    await a.until('bouton retiré', `return !${ab}&&document.querySelector('[aria-label="Intérieure, valeur exacte"]').value==='${before}'`);
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
   });
   await test('écoute du profil B, puis retour au brouillon', async () => {
     await a.inv('boot');

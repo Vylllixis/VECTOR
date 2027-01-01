@@ -12,11 +12,20 @@
   let dialog = $state<{ kind: 'new' | 'rename' | 'delete' | 'history' | 'compare'; p: Profile } | null>(null);
   let name = $state('');
   let revs = $state.raw<{ rev: string; savedAt: number }[]>([]);
+  /** Version de l'historique dont les différences sont affichées. */
+  let seen = $state.raw<{ rev: string; p: Profile } | null>(null);
+  const see = async (p: Profile, rev: string): Promise<void> => {
+    const v = seen?.rev === rev ? null : await app.run(() => api.revision(p.id, rev));
+    seen = v ? { rev, p: v } : null;
+  };
+  /** Le profil actif se compare avec ses modifications en cours. */
+  const now = (p: Profile): Profile => (p.id === app.settings.activeProfile ? app.draft : p);
   let exe = $state('');
   let target = $state('native');
   let file: HTMLInputElement;
   const open = async (kind: NonNullable<typeof dialog>['kind'], p: Profile): Promise<void> => {
     name = kind === 'new' ? `${p.name} (copie)`.slice(0, 60) : p.name;
+    seen = null;
     if (kind === 'history') revs = (await app.run(() => api.history(p.id))) ?? [];
     dialog = { kind, p };
   };
@@ -126,18 +135,23 @@
   </section>
 </div>
 
+{#snippet table(a: Profile, b: Profile, title: string)}
+  {@const rows = diff(a, b)}
+  {#if rows.length}<table><thead><tr><th>Réglage</th><th>Actuel</th><th>{title}</th></tr></thead><tbody>{#each rows as r (r.path)}<tr><td>{r.path}</td><td class="mono">{r.a}</td><td class="mono">{r.b}</td></tr>{/each}</tbody></table>
+  {:else}<p class="dim">Les réglages sont identiques.</p>{/if}
+{/snippet}
+
 {#if dialog}
   {@const d = dialog}
   {#key d.kind}
   <Modal title={{ new: 'Dupliquer le profil', rename: 'Renommer le profil', delete: 'Supprimer le profil ?', history: `Historique de « ${d.p.name} »`, compare: `« ${app.draft.name} » et « ${d.p.name} »` }[d.kind]} onclose={() => (dialog = null)}>
     {#if d.kind === 'history'}
-      {#if revs.length}<ul class="revs">{#each revs as r (r.rev)}<li class="row"><span class="grow">{date(r.savedAt)}</span><button class="btn" onclick={() => restore(d.p, r.rev)}>Restaurer</button></li>{/each}</ul>
+      {#if revs.length}<ul class="revs">{#each revs as r (r.rev)}<li class="row"><span class="grow">{date(r.savedAt)}</span><button class="btn ghost" aria-expanded={seen?.rev === r.rev} aria-label="Voir les différences avec la version du {date(r.savedAt)}" onclick={() => see(d.p, r.rev)}>Différences</button><button class="btn" onclick={() => restore(d.p, r.rev)}>Restaurer</button></li>
+        {#if seen?.rev === r.rev}<li>{@render table(now(d.p), seen.p, 'Cette version')}</li>{/if}{/each}</ul>
       {:else}<p class="dim">Aucune version antérieure. L’historique garde les 20 derniers enregistrements.</p>{/if}
       {#if d.p.builtin}<button class="btn" onclick={() => restore(d.p, null)}><Icon name="reset" />Revenir à la version fournie</button>{/if}
     {:else if d.kind === 'compare'}
-      {@const rows = diff(app.draft, d.p)}
-      {#if rows.length}<table><thead><tr><th>Réglage</th><th>Actif</th><th>{d.p.name}</th></tr></thead><tbody>{#each rows as r (r.path)}<tr><td>{r.path}</td><td class="mono">{r.a}</td><td class="mono">{r.b}</td></tr>{/each}</tbody></table>
-      {:else}<p class="dim">Les réglages sont identiques.</p>{/if}
+      {@render table(app.draft, d.p, d.p.name)}
     {:else}
       <form class="stack" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
         {#if d.kind === 'delete'}<p>« {d.p.name} » sera retiré de la liste. Sa dernière version restera dans le dossier historique.</p>

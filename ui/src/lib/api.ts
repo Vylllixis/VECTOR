@@ -25,6 +25,7 @@ export const api = {
   saveProfile: (profile: T.Profile) => invoke<T.Profile>('save_profile', { profile }),
   createProfile: (from: string, name: string) => invoke<T.Profile>('create_profile', { from, name }),
   deleteProfile: (id: string) => invoke<void>('delete_profile', { id }),
+  revision: (id: string, rev: string) => invoke<T.Profile>('profile_revision', { id, rev }),
   history: (id: string) => invoke<{ rev: string; savedAt: number }[]>('profile_history', { id }),
   restore: (id: string, rev: string) => invoke<T.Profile>('restore_profile', { id, rev }),
   resetBuiltin: (id: string) => invoke<T.Profile>('reset_builtin', { id }),

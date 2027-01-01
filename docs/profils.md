@@ -16,7 +16,8 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 
 ## Revenir en arrière
 
-**Historique** garde les vingt dernières versions enregistrées de chaque profil. Restaurer une version n'efface pas la plus récente.
+**Historique** garde les vingt dernières versions enregistrées de chaque profil. **Différences** montre ce que
+chacune changerait. Restaurer une version n'efface pas la plus récente.
 Un profil fourni peut toujours revenir à son état d'origine.
 
 Un réglage non enregistré n'est pas perdu si VECTOR ou Windows s'arrête brutalement : VECTOR le propose au lancement suivant.

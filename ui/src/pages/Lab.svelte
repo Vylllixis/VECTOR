@@ -74,7 +74,9 @@
     <Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={chooseSide} />
     <Segmented label="Affichage" value={view} options={views} onchange={(x) => (view = x)} />
     <span class="grow"></span>
-    {#if app.compare}
+    {#if app.compare && !app.chosenB}
+      <Act pressed={app.listeningB} why={analysis && 'Passez en Prévisualisation pour comparer en direct.'} hint={`Revoir la version enregistrée sans perdre vos réglages. Son contour est en pointillés blancs.${app.mode === 'output' ? ' Le jeu reçoit la version choisie.' : ''}`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'Avant' : 'Après'}<span class="dim">{app.listeningB ? 'version enregistrée' : 'vos réglages'}</span></Act>
+    {:else if app.compare}
       <Act pressed={app.listeningB} why={analysis && 'Passez en Prévisualisation pour comparer les deux profils en direct.'} hint={`A : profil actif. B : ${app.compare.name}. Le contour B est en pointillés blancs.`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'B' : 'A'}<span class="dim">{app.listeningB ? app.compare.name : app.draft.name}</span></Act>
     {/if}
     <button class="btn icon" aria-pressed={polar} aria-label="Grille polaire" use:tip={'Grille polaire'} onclick={() => (polar = !polar)}><Icon name="lab" /></button>
@@ -105,7 +107,7 @@
       {#if view !== 'history'}
         <li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--accent)" stroke-dasharray="4 3" stroke-width="1.5" /></svg>Limite d’entrée</li>
         <li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--out)" stroke-width="2" /></svg>Contour cible</li>
-        {#if app.compare}<li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--text)" stroke-dasharray="2 4" stroke-width="1.5" /></svg>Contour B</li>{/if}
+        {#if app.compare}<li><svg width="16" height="16"><path d="M0 8h16" stroke="var(--text)" stroke-dasharray="2 4" stroke-width="1.5" /></svg>{app.chosenB ? 'Contour B' : 'Avant'}</li>{/if}
         {#if app.map?.has.dead}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#fbbf2440" stroke="var(--warn)" /></svg>Zone morte : sortie nulle</li>{/if}
         {#if app.map?.has.locked}<li><svg width="16" height="16"><path d="M6 1h4v5h5v4h-5v5H6v-5H1V6h5z" fill="#36d39933" stroke="var(--ok)" /></svg>Direction calée sur un axe</li>{/if}
         {#if app.map?.has.saturated}<li><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#fb718533" stroke="var(--err)" /></svg>Valeur plafonnée</li>{/if}

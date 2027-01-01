@@ -114,8 +114,16 @@ pub fn dips(sectors: &[f64]) -> Vec<usize> {
         for w in 1..=4 {
             let run = || (i..i + w).map(at);
             let top = run().fold(0.0, f64::max);
-            let sides =
-                f64::max(at(i + n - 1), at(i + n - 2)).min(f64::max(at(i + w), at(i + w + 1)));
+            // Le voisin peut être un bord en pente : le suivant compte alors aussi. Resté au fond, il
+            // fait partie d'un creux plus large, jugé dans une autre fenêtre.
+            let side = |near: f64, far: f64| {
+                if near > 1.02 * top {
+                    near.max(far)
+                } else {
+                    near
+                }
+            };
+            let sides = side(at(i + n - 1), at(i + n - 2)).min(side(at(i + w), at(i + w + 1)));
             // Une butée carrée courte creuse déjà ses faces de 15 % sur 30°.
             let share = if w <= 2 { 0.85 } else { 0.8 };
             if run().all(|r| r > 0.0) && top < 0.9 && top < share * sides {

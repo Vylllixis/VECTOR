@@ -159,7 +159,7 @@ pub fn parse_ids(path: &str) -> Option<(u16, u16, bool)> {
 pub fn game_devices() -> Vec<GameDevice> {
     let size = std::mem::size_of::<RAWINPUTDEVICELIST>() as u32;
     let mut out = Vec::new();
-    // SAFETY: appels en deux temps documentés, tampons dimensionnés par l'API.
+    // SAFETY: appels en deux temps documentés ; tampons dimensionnés par l'API, ou fixe avec sa capacité pour le nom.
     unsafe {
         let mut n = 0;
         if GetRawInputDeviceList(std::ptr::null_mut(), &mut n, size) == u32::MAX || n == 0 {
@@ -378,7 +378,8 @@ fn message_loop(
     let class = wide("STATIC");
     // Tampon aligné : RAWINPUT exige un alignement de 8 octets.
     let mut buf = vec![0u64; 512];
-    // SAFETY: fenêtre de messages créée, utilisée et détruite dans ce seul fil.
+    // SAFETY: fenêtre de messages créée, utilisée et détruite dans ce seul fil. `buf`, aligné sur 8 octets et plus
+    // grand que RAWINPUT, n'est relu qu'après contrôle de la taille reçue.
     unsafe {
         let hwnd = CreateWindowExW(
             0,
@@ -509,7 +510,7 @@ impl SingleInstance {
         } else {
             "Local\\VECTOR-Advanced-Controller-Studio"
         });
-        // SAFETY: chaînes terminées par zéro, handle fermé sur tous les chemins.
+        // SAFETY: chaînes terminées par zéro ; handle fermé ici si une instance existe, sinon par `Drop`.
         unsafe {
             let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
             if !h.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {

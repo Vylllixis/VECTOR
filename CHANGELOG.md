@@ -12,9 +12,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ### Modifié
 - Profils, historique et réglages vont toujours dans `%LOCALAPPDATA%\VECTOR`. Un ancien dossier `data`, placé à côté
   de l'exécutable, est copié au premier lancement ; l'original n'est pas touché.
+- Sortie vers les jeux : VECTOR cherche plus longtemps l'emplacement de la manette virtuelle et le reconnaît de trois façons. Le
+  diagnostic exporté détaille l'essai. Vérifié en simulation, pas encore sur le PC où le problème a été vu.
 - La manette 3D porte des marquages propres à VECTOR, sans logo de fabricant.
 
 ### Corrigé
+- Un fichier de réglages ou de profil tenu un instant par un antivirus était cru absent, puis pouvait être remplacé par les
+  valeurs par défaut. VECTOR le relit, et ne démarre pas plutôt que d'écraser des réglages bloqués.
+- Stick Lab : les zones colorées ont des bords nets au lieu de marches d'escalier.
 - La comparaison de profils affichait des identifiants internes en anglais.
 - Relancer VECTOR pouvait afficher un dossier de l'Explorateur nommé « VECTOR » au lieu de l'application.
 

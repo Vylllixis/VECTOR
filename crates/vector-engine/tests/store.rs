@@ -110,3 +110,69 @@ fn identifiants_jamais_herites_ni_reserves() {
     assert_eq!(n.id, "profil-nul");
     s.save(n).unwrap();
 }
+
+fn hold(path: &std::path::Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    // Aucun partage, comme un antivirus ou un outil de synchronisation pendant sa lecture.
+    fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(path)
+        .unwrap()
+}
+
+#[test]
+fn fichier_tenu_un_instant_relu_sans_perte() {
+    let d = Dir::new("tenu");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Précieux").unwrap();
+    let mut set = s.settings.clone();
+    set.rate_hz = 500;
+    s.save_settings(set).unwrap();
+    let files = [
+        hold(&d.0.join("parametres.json")),
+        hold(&d.0.join("profils").join(format!("{}.json", p.id))),
+    ];
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(350));
+        drop(files);
+    });
+    let s = Store::open(&d.0).unwrap();
+    t.join().unwrap();
+    assert_eq!(s.settings.rate_hz, 500);
+    assert!(s.get(&p.id).is_some() && s.warnings.is_empty());
+}
+
+#[test]
+fn reglages_bloques_jamais_ecrases() {
+    let d = Dir::new("bloque");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Précieux").unwrap();
+    let mut set = s.settings.clone();
+    set.rate_hz = 500;
+    s.save_settings(set).unwrap();
+    let path = d.0.join("parametres.json");
+    let lock = hold(&path);
+    assert!(Store::open(&d.0).is_err_and(|e| e.contains("n’ont pas été modifiés")));
+    drop(lock);
+    // Un profil bloqué n'est ni perdu, ni remplacé par un nouveau du même nom.
+    let file = d.0.join("profils").join(format!("{}.json", p.id));
+    let before = fs::read(&file).unwrap();
+    let lock = hold(&file);
+    let mut s = Store::open(&d.0).unwrap();
+    assert!(s.get(&p.id).is_none() && s.warnings[0].contains("laissé tel quel"));
+    assert_ne!(s.create("native", "Précieux").unwrap().id, p.id);
+    drop(lock);
+    assert_eq!(fs::read(&file).unwrap(), before);
+    let s = Store::open(&d.0).unwrap();
+    assert!(s.get(&p.id).is_some() && s.settings.rate_hz == 500);
+}
+
+#[test]
+fn reglages_non_textuels_conserves_a_part() {
+    let d = Dir::new("binaire");
+    drop(Store::open(&d.0).unwrap());
+    fs::write(d.0.join("parametres.json"), [0xff, 0xfe, 0x00]).unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert!(s.warnings.len() == 1 && s.warnings[0].contains("illisible-"));
+}

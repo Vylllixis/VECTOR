@@ -1,7 +1,7 @@
 //! Stockage local versionné : profils, historique et paramètres. Écritures atomiques.
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use vector_core::profile::{builtin_profiles, valid_id, NATIVE_ID};
@@ -125,6 +125,24 @@ pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     })
 }
 
+/// Lit un texte. Un fichier tenu un instant par un autre programme (antivirus, synchronisation) est relu :
+/// le croire absent ou abîmé ferait perdre son contenu au prochain enregistrement.
+fn read_text(path: &Path) -> std::io::Result<String> {
+    let mut tries = 0;
+    loop {
+        match fs::read_to_string(path) {
+            Err(e)
+                if tries < 10
+                    && !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::InvalidData) =>
+            {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            r => return r,
+        }
+    }
+}
+
 impl Store {
     pub fn open(root: &Path) -> Result<Self, String> {
         for d in ["profils", "historique", "exports"] {
@@ -138,13 +156,24 @@ impl Store {
             warnings: Vec::new(),
         };
         let path = root.join("parametres.json");
-        if let Ok(text) = fs::read_to_string(&path) {
-            match serde_json::from_str::<Settings>(&text)
+        match read_text(&path) {
+            Ok(text) => match serde_json::from_str::<Settings>(&text)
                 .map_err(|e| e.to_string())
                 .and_then(|v| v.validate().map(|()| v))
             {
                 Ok(v) => s.settings = v,
                 Err(_) => s.quarantine(&path, "Les paramètres étaient illisibles"),
+            },
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) if e.kind() == ErrorKind::InvalidData => {
+                s.quarantine(&path, "Les paramètres étaient illisibles")
+            }
+            // Démarrer quand même remplacerait les réglages par les valeurs par défaut.
+            Err(e) => {
+                return Err(format!(
+                    "Vos réglages sont bloqués par un autre programme ou inaccessibles ({e}). Ils n’ont pas été modifiés. Fichier : {}",
+                    path.display()
+                ))
             }
         }
         s.load_profiles();
@@ -169,7 +198,9 @@ impl Store {
         self.warnings.push(if kept {
             format!("{what} : fichier conservé sous « {name} », valeurs par défaut appliquées.")
         } else {
-            format!("{what} : valeurs par défaut appliquées.")
+            format!(
+                "{what} : fichier bloqué ou protégé, laissé tel quel et ignoré pour cette session."
+            )
         });
     }
 
@@ -187,7 +218,7 @@ impl Store {
             let parsed = fs::metadata(&f)
                 .ok()
                 .filter(|m| m.len() <= vector_core::profile::MAX_JSON as u64)
-                .and_then(|_| fs::read_to_string(&f).ok())
+                .and_then(|_| read_text(&f).ok())
                 .and_then(|t| Profile::from_json(&t).ok());
             match parsed {
                 Some(p) if !p.is_locked() && f.file_stem().is_some_and(|s| s == p.id.as_str()) => {
@@ -360,7 +391,16 @@ impl Store {
                 }
             })
             // Un historique orphelin appartient à un profil supprimé : ne pas en hériter.
-            .find(|id| self.get(id).is_none() && !self.root.join("historique").join(id).exists())
+            // Un fichier présent mais non chargé ne doit pas être écrasé.
+            .find(|id| {
+                self.get(id).is_none()
+                    && !self.root.join("historique").join(id).exists()
+                    && !self
+                        .root
+                        .join("profils")
+                        .join(format!("{id}.json"))
+                        .exists()
+            })
             .unwrap_or(base)
     }
 

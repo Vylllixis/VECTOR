@@ -4,13 +4,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Page Gâchettes, **Régler sur ma gâchette** : mesure la course réelle et règle les zones mortes, pour atteindre 100 % même avec des butées.
+
 ## [0.11.0] - 2027-01-01
 
 Partager un profil par un simple code, repérer un bouton usé, et voir la charge de sa manette.
 Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
-
-### Ajouté
-- Page Gâchettes, **Régler sur ma gâchette** : mesure la course réelle et règle les zones mortes, pour atteindre 100 % même avec des butées.
 
 ### Ajouté
 - Partager un profil par un code à coller dans une conversation : page Profils, **Partager**. **Importer un profil** accepte ce code, même au milieu d'un message,

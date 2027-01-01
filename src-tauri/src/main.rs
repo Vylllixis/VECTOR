@@ -7,8 +7,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
-use vector_engine::win::{running_executables, MessageThread, SingleInstance};
+use vector_engine::win::{error_box, running_executables, MessageThread, SingleInstance};
 use vector_engine::{vigem::Vigem, xinput::XInput, Engine};
 
 pub struct App {
@@ -26,21 +27,23 @@ impl App {
     }
 }
 
-/// Dossier `data` à côté de l'exécutable (mode portable) ; à défaut, %LOCALAPPDATA%\VECTOR.
+/// %LOCALAPPDATA%\VECTOR, ou le dossier d'essai imposé par `VECTOR_DATA`. Jamais à côté de l'exécutable :
+/// une mise à jour ou une désinstallation ne doit pas pouvoir toucher aux données.
 fn open_store() -> Result<(Store, PathBuf), String> {
-    let mut last = String::from("Aucun dossier de données disponible.");
-    let portable = std::env::current_exe()
-        .ok()
-        .and_then(|p| Some(p.parent()?.join("data")));
-    let local = std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("VECTOR"));
     let forced = std::env::var_os("VECTOR_DATA").map(PathBuf::from);
-    for dir in [forced, portable, local].into_iter().flatten() {
-        match Store::open(&dir) {
-            Ok(s) => return Ok((s, dir)),
-            Err(e) => last = e,
-        }
-    }
-    Err(last)
+    let trial = forced.is_some();
+    let dir = forced
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("VECTOR")))
+        .ok_or("Aucun dossier de données disponible.")?;
+    // Avant la 0.3.0, un dossier `data` voisin de l'exécutable contenait les données.
+    let old = std::env::current_exe()
+        .ok()
+        .filter(|_| !trial)
+        .and_then(|p| Some(p.parent()?.join("data")));
+    let taken = old.map_or_else(Vec::new, |o| take_over(&o, &dir));
+    let mut store = Store::open(&dir)?;
+    store.warnings.extend(taken);
+    Ok((store, dir))
 }
 
 /// WebView2 contacte Microsoft de lui-même. VECTOR n'a besoin d'aucun réseau : ces services sont coupés
@@ -106,6 +109,10 @@ fn main() {
     let (store, dir) = match open_store() {
         Ok(v) => v,
         Err(e) => {
+            // Sans interface ni console, seule une boîte Windows peut expliquer l'échec.
+            if !trial {
+                error_box(TITLE, &format!("VECTOR ne peut pas démarrer.\n\n{e}"));
+            }
             eprintln!("{e}");
             std::process::exit(1);
         }
@@ -184,6 +191,9 @@ fn main() {
         Err(e) => {
             // WebView2 absent : aucune interface possible, le moteur est arrêté proprement.
             shared.engine.shutdown();
+            if !trial {
+                error_box(TITLE, &format!("VECTOR ne peut pas afficher sa fenêtre.\n\nVérifiez que « Microsoft Edge WebView2 Runtime » est présent dans les applications installées, puis relancez VECTOR.\n\nDétail : {e}"));
+            }
             eprintln!("Interface indisponible : {e}");
             std::process::exit(2);
         }

@@ -60,6 +60,7 @@
 
 <svelte:window onresize={() => { if (innerWidth < 1000 && wide) panel = false; wide = innerWidth >= 1000; }} />
 <div class="lab" class:panel>
+  <h1 class="sr">Stick Lab</h1>
   <div class="bar row wrap">
     <Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={chooseSide} />
     <Segmented label="Affichage" value={view} options={views} onchange={(x) => (view = x)} />
@@ -86,7 +87,9 @@
     </div>
     {#if view !== 'pad3d'}<ul class="legend" class:line={view === 'history'} aria-label="Légende">
       {#if view !== 'history' && view !== 'density'}<li class="now {status?.kind ?? ''}">{status?.text ?? '—'}</li>{:else if frozen}<li class="now">Affichage figé</li>{/if}
-      {#if view !== 'density'}<li><svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="none" stroke="var(--accent)" stroke-width="2" /></svg>Entrée</li>
+      {#if view === 'history'}<li><svg width="20" height="16"><path d="M0 8h20" stroke="var(--accent)" stroke-dasharray="5 3" stroke-width="1.5" /></svg>Entrée</li>
+      {#if !analysis}<li><svg width="20" height="16"><path d="M0 8h20" stroke="var(--out)" stroke-width="2.500" /></svg>Sortie calculée</li>{/if}
+      {:else if view !== 'density'}<li><svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="none" stroke="var(--accent)" stroke-width="2" /></svg>Entrée</li>
       {#if !analysis}<li><svg width="16" height="16"><path d="M8 2l6 6-6 6-6-6z" fill="var(--out)" /></svg>Sortie calculée</li>{/if}
       {#if v?.observed}<li><svg width="16" height="16"><path d="M8 1v14M1 8h14" stroke="var(--ok)" stroke-width="2" /></svg>Sortie observée (XInput)</li>{/if}
       {:else}<li>Plus la teinte est vive, plus le stick est passé par là.</li>{/if}
@@ -130,6 +133,8 @@
 <style>
   .lab { height: 100%; display: grid; overflow: auto; grid-template: auto minmax(220px, 1fr) auto / minmax(0, 1fr); animation: page var(--t4) var(--ease); }
   .lab.panel { grid-template-columns: minmax(0, 1fr) 348px; }
+  /* Fenêtre basse ou zoom fort : la page défile plutôt que de rétrécir le graphique. */
+  @media (max-height: 560px) { .lab { grid-template-rows: auto minmax(340px, 1fr) auto; } }
   .bar { grid-column: 1 / -1; padding: 10px 16px; border-bottom: 1px solid var(--line); gap: 8px; }
   .plot { container-type: size; position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
   .stage { position: relative; flex: 1; min-height: 0; }

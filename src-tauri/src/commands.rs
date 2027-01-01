@@ -356,8 +356,13 @@ fn save_settings(app: A, window: tauri::WebviewWindow, mut settings: Settings) -
 
 /// Vue compacte, gardée devant les autres fenêtres, ou retour à la fenêtre complète.
 #[tauri::command(async)]
-fn set_mini(window: tauri::WebviewWindow, on: bool) -> R<()> {
-    crate::mini::set(&window, on)
+fn set_mini(app: A, window: tauri::WebviewWindow, on: bool) -> R<()> {
+    let place = app.store().mini_place();
+    if let Some(left) = crate::mini::set(&window, on, place.as_deref())? {
+        // Un simple confort : un échec ici ne mérite pas de message.
+        let _ = app.store().keep_mini_place(&left);
+    }
+    Ok(())
 }
 
 #[derive(Serialize)]

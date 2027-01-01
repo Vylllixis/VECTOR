@@ -6,6 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Ajouté
 - Vue compacte : les deux gâchettes s'affichent sous le stick.
+- Vue compacte : elle revient à l'endroit et à la taille que vous lui aviez donnés.
 
 ## [0.15.0] - 2027-01-01
 

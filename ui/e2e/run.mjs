@@ -537,10 +537,21 @@ try {
     await a.click('Voir le stick gauche');
     // Un changement de page invisible surprendrait au retour.
     await a.key('3', 'Digit3', CTRL);
-    await a.click('Fenêtre complète');
-    await a.until('complète', "return !document.querySelector('.mini')&&!!document.querySelector('nav')");
-    await a.size(1360, 860);
-    assert.deepEqual(real(), before);
+    // Déplacée et agrandie comme à la souris, elle revient là la fois suivante.
+    execFileSync('powershell', ['-NoProfile', '-Command', "$k=Add-Type -PassThru -Name V -MemberDefinition '[DllImport(\"user32.dll\",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t);[DllImport(\"user32.dll\")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int l,bool r);';[void]$k::MoveWindow($k::FindWindow('VectorFenetre',[NullString]::Value),60,80,380,460,$true)"]);
+    const moved = real();
+    assert.deepEqual([moved.x, moved.y, moved.w, moved.h], [60, 80, 380, 460]);
+    const full = async () => {
+      await a.click('Fenêtre complète');
+      await a.until('complète', "return !document.querySelector('.mini')&&!!document.querySelector('nav')");
+      await a.size(1360, 860);
+      assert.deepEqual(real(), before);
+    };
+    await full();
+    await a.click('Vue compacte');
+    await a.until('compacte', "return !!document.querySelector('.mini canvas')");
+    assert.deepEqual(real(), moved);
+    await full();
     assert.equal(await a.ev("return document.querySelector('[aria-label=\"Grille polaire\"]')?.getAttribute('aria-pressed')"), 'true', 'affichage retrouvé');
     await a.until('focus', 'return document.activeElement!==document.body');
     await a.click('Grille polaire');

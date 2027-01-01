@@ -159,6 +159,27 @@ export function heat(p: Plot, g: number[], rgb: string): void {
   p.ctx.globalAlpha = 1;
 }
 
+/**
+ * Indices à tracer : par tranche de `step` secondes, le premier, le minimum, le maximum et le dernier.
+ * Une tranche fait moins d'un pixel : le tracé est le même et aucun pic ne disparaît.
+ */
+export function thin(t: TrailPoint[], from: number, at: 1 | 2 | 3 | 4, step: number): number[] {
+  const out: number[] = [];
+  for (let i = from; i < t.length; ) {
+    const slice = Math.floor((t[i]?.[0] ?? 0) / step);
+    const first = i;
+    let lo = i;
+    let hi = i;
+    for (; i < t.length && Math.floor((t[i]?.[0] ?? 0) / step) === slice; i++) {
+      const v = t[i]?.[at] ?? 0;
+      if (v < (t[lo]?.[at] ?? 0)) lo = i;
+      if (v > (t[hi]?.[at] ?? 0)) hi = i;
+    }
+    for (const k of [first, Math.min(lo, hi), Math.max(lo, hi), i - 1]) if (k !== out.at(-1)) out.push(k);
+  }
+  return out;
+}
+
 /** Deux bandes (X, Y) sur `seconds` secondes. Entre deux échantillons, la valeur est maintenue. */
 export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: TrailPoint[], now: number, seconds: number, c: { input: string; output: string }, show: { input: boolean; output: boolean }): void {
   const left = 34;
@@ -190,22 +211,23 @@ export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: 
     ctx.beginPath();
     ctx.rect(left, top, w - left - 10, bandH);
     ctx.clip();
-    for (const [on, at, col] of [[show.input, 1, c.input], [show.output, 3, c.output]] as const /* tirets fins, puis trait épais : la couleur n'est pas le seul repère */) {
+    for (const [on, at, stroke] of [[show.input, 1, c.input], [show.output, 3, c.output]] as const /* tirets fins, puis trait épais : la couleur n'est pas le seul repère */) {
       if (!on || !t.length) continue;
       let i = t.length - 1;
       while (i > 0 && (t[i]?.[0] ?? 0) > now - seconds) i--;
       ctx.beginPath();
       let last: number | null = null;
-      for (; i < t.length; i++) {
-        const q = t[i];
+      const col = (at + axis) as 1 | 2 | 3 | 4;
+      for (const k of thin(t, i, col, seconds / Math.max(1, w * devicePixelRatio))) {
+        const q = t[k];
         if (!q) continue;
-        const v = y(q[(at + axis) as 1 | 2 | 3 | 4]);
+        const v = y(q[col]);
         if (last !== null) ctx.lineTo(x(q[0]), last);
         ctx.lineTo(x(q[0]), v);
         last = v;
       }
       if (last !== null) ctx.lineTo(x(now), last);
-      ctx.strokeStyle = col;
+      ctx.strokeStyle = stroke;
       ctx.lineWidth = at === 1 ? 1.5 : 2.5;
       ctx.setLineDash(at === 1 ? [5, 3] : []);
       ctx.stroke();

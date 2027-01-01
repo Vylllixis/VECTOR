@@ -1,7 +1,7 @@
 //! Boucle de traitement, indépendante de l'affichage.
 //!
 //! Un fil dédié lit, transforme et transmet. L'interface consulte le dernier état publié :
-//! elle ne peut ni ralentir ni bloquer une entrée au-delà d'un verrou de quelques dizaines de ns.
+//! le verrou partagé est court, et pris après l'envoi.
 use crate::io::{Input, Output, OutputError, Reading, SlotInfo, SLOTS};
 use crate::win::{raise_thread_priority, Ticker};
 use serde::{Deserialize, Serialize};
@@ -275,6 +275,7 @@ impl Engine {
             next_scan: now,
             retry: None,
             announce: None,
+            slots: None,
             brief_after: now,
             next_observe: now,
             last_packet: None,
@@ -365,12 +366,13 @@ impl Engine {
     }
 
     pub fn frame(&self, side: Side, since: u64, max: usize) -> Frame {
+        let mut trail = Vec::with_capacity(max.min(256)); // avant le verrou, que le fil de lecture attend
         let l = lock(&self.live);
         let total = l.trail.total();
         let since = if since > total { 0 } else { since }; // statistiques remises à zéro
         let n = (total - since).min(l.trail.len() as u64) as usize;
         let step = n.div_ceil(max.clamp(1, 2000)).max(1);
-        let trail: Vec<[f64; 5]> = l
+        let points = l
             .trail
             .since(since)
             .enumerate()
@@ -384,8 +386,8 @@ impl Engine {
                     f64::from(v[2]),
                     f64::from(v[3]),
                 ]
-            })
-            .collect();
+            });
+        trail.extend(points);
         let recorded = match l.recording {
             Some(Recording::Calib(_, s)) => l.recorder.count(s),
             _ => l.capture.len(),
@@ -536,6 +538,8 @@ struct Worker {
     retry: Option<(u32, Instant)>,
     /// Perte pas encore annoncée, et moment de le faire.
     announce: Option<Instant>,
+    /// Dernier inventaire, réutilisé tant que la sortie est active.
+    slots: Option<Vec<SlotInfo>>,
     /// Prochaine coupure brève annoncée.
     brief_after: Instant,
     next_observe: Instant,
@@ -561,6 +565,7 @@ impl Worker {
         let ticker = Ticker::default();
         let mut previous = Instant::now();
         let mut deadline = previous;
+        let mut late = 0u32;
         while !self.stop.load(Ordering::Acquire) {
             if self.emergency.swap(false, Ordering::AcqRel) {
                 self.emergency();
@@ -616,8 +621,15 @@ impl Worker {
             if deadline <= after {
                 deadline = after;
                 lock(&self.live).overruns += 1;
-                std::thread::yield_now();
+                // Trop lent pour la cadence demandée : céder la place, sans tourner à vide.
+                late += 1;
+                if late.is_multiple_of(20) {
+                    ticker.wait(Duration::from_micros(500));
+                } else {
+                    std::thread::yield_now();
+                }
             } else {
+                late = 0;
                 ticker.wait((deadline - after).min(period));
             }
         }
@@ -657,7 +669,7 @@ impl Worker {
 
     fn enter(&mut self, m: Mode) {
         self.mode = m;
-        (self.retry, self.announce) = (None, None);
+        (self.retry, self.announce, self.slots) = (None, None, None);
         self.next_observe = Instant::now();
         self.pipe.reset();
         self.last_seen = None;
@@ -886,7 +898,12 @@ impl Worker {
                 let _ = tx.send(ok);
             }
             Cmd::Slots(tx) => {
-                let v = (0..SLOTS).filter_map(|s| self.input.info(s)).collect();
+                // Sortie active : une seule interrogation. Un emplacement vide peut répondre lentement, sur le fil
+                // même qui lit la manette.
+                let known = self.slots.take().filter(|_| self.mode == Mode::Output);
+                let v = known
+                    .unwrap_or_else(|| (0..SLOTS).filter_map(|s| self.input.info(s)).collect());
+                self.slots = Some(v.clone());
                 let _ = tx.send(v);
             }
         }

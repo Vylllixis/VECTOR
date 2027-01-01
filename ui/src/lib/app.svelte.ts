@@ -380,30 +380,39 @@ const IDLE_PERIOD_MS = 33;
 export function startLoop(): void {
   let active = performance.now();
   let lastSeq = -1;
-  let last = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let image = 0;
+  /** Une seule image en attente, quoi qu'il arrive : jamais deux boucles. */
+  const schedule = (ms: number): void => {
+    clearTimeout(timer);
+    cancelAnimationFrame(image);
+    timer = undefined;
+    if (ms) timer = setTimeout(() => schedule(0), ms);
+    else image = requestAnimationFrame(step);
+  };
   const step = (now: number): void => {
     if (app.minimized) return;
     if (live.frame && live.frame.seq !== lastSeq) {
       lastSeq = live.frame.seq;
       active = now;
     }
-    // Un jeu au premier plan passe avant l'affichage de VECTOR.
-    if ((now - active < IDLE_AFTER_MS && document.hasFocus()) || now - last >= IDLE_PERIOD_MS) {
-      last = now;
-      if (!busy) pull().catch((e: unknown) => console.error(e));
-      for (const p of painters) p(now);
-    }
-    requestAnimationFrame(step);
+    if (!busy) pull().catch((e: unknown) => console.error(e));
+    for (const p of painters) p(now);
+    // Un jeu au premier plan passe avant l'affichage de VECTOR : même l'écran n'est plus suivi entre deux images.
+    schedule(now - active < IDLE_AFTER_MS && document.hasFocus() ? 0 : IDLE_PERIOD_MS - 8);
   };
-  const wake = (): void => void (active = performance.now());
-  for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'resize']) addEventListener(e, wake, { passive: true });
+  const wake = (): void => {
+    active = performance.now();
+    if (timer && !app.minimized && document.hasFocus()) schedule(0);
+  };
+  for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'resize', 'focus']) addEventListener(e, wake, { passive: true });
   void listen<boolean>('minimized', (e) => {
-    if (app.minimized && !e.payload) requestAnimationFrame(step);
     app.minimized = e.payload;
+    if (!e.payload) schedule(0);
   });
   // Sans manette lue, Windows est interrogé régulièrement : un branchement doit se voir.
   setInterval(() => {
     if (app.ready && !app.minimized && (!app.view?.connected || app.mode === 'simulation')) void app.watchSystem();
   }, 3000);
-  requestAnimationFrame(step);
+  schedule(0);
 }

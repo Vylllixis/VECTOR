@@ -72,10 +72,35 @@ impl Drop for Ticker {
     }
 }
 
-/// Priorité légèrement relevée pour le seul fil appelant.
+/// Priorité légèrement relevée pour le seul fil appelant, sans l'économie d'énergie que Windows 11 applique aux
+/// programmes cachés ou réduits : VECTOR l'est justement pendant un jeu. Refusé par un Windows ancien : sans effet.
 pub fn raise_thread_priority() {
-    // SAFETY : pseudo-handle du fil courant.
-    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
+    let fast = THREAD_POWER_THROTTLING_STATE {
+        Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: 0,
+    };
+    let timer = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        StateMask: 0,
+    };
+    // SAFETY: pseudo-handles du fil et du processus courants ; structures locales de la taille annoncée.
+    unsafe {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+        SetThreadInformation(
+            GetCurrentThread(),
+            ThreadPowerThrottling,
+            (&raw const fast).cast(),
+            size_of_val(&fast) as u32,
+        );
+        SetProcessInformation(
+            GetCurrentProcess(),
+            ProcessPowerThrottling,
+            (&raw const timer).cast(),
+            size_of_val(&timer) as u32,
+        );
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -251,6 +276,7 @@ pub struct ReportStats {
     pub interval_us: Option<Summary>,
 }
 
+#[derive(Clone)]
 struct Observed {
     ring: Ring<f64>,
     last: Option<Instant>,
@@ -321,7 +347,8 @@ impl MessageThread {
     }
 
     pub fn stats(&self) -> ReportStats {
-        let d = self.data.lock().unwrap_or_else(|e| e.into_inner());
+        // Copie sous verrou, tri après : le fil des messages daterait les rapports en retard.
+        let d = self.data.lock().unwrap_or_else(|e| e.into_inner()).clone();
         ReportStats {
             active: self.active.load(Ordering::Relaxed),
             messages: d.messages,

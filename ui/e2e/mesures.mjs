@@ -38,6 +38,14 @@ try {
   const gaps = await a.ev('return await new Promise(r=>{const g=[];let p=performance.now();const f=t=>{const n=performance.now();g.push(n-p);p=n;g.length<800?requestAnimationFrame(f):r(g.sort((x,y)=>x-y))};requestAnimationFrame(f)})');
   console.log(`Affichage Stick Lab : ${(1000 / (gaps.reduce((x, y) => x + y) / gaps.length)).toFixed(0)} images/s, P99 ${gaps[Math.floor(gaps.length * 0.99)].toFixed(1)} ms`);
   await run('Simulation, Stick Lab visible', 10);
+  await a.click('Historique');
+  await run('Simulation, Historique', 8);
+  await a.click('Superposition');
+  await a.cmd('Emulation.setFocusEmulationEnabled', { enabled: false });
+  await a.ev('document.activeElement?.blur()');
+  console.log('Focus réel :', await a.ev('return document.hasFocus()'));
+  await run('Simulation, Stick Lab, focus réel', 8);
+  await a.cmd('Emulation.setFocusEmulationEnabled', { enabled: true });
   await a.click('Accueil');
   await a.click('3D');
   await a.until('3D', "return !!document.querySelector('canvas.ready')", 15000);

@@ -13,7 +13,7 @@
 | Canvas pour les tracés rapides, SVG pour l'édition | Le premier tient la cadence, le second donne focus clavier et accessibilité | Deux techniques de dessin |
 | L'interface tire les trames | Aucun rapport par rapport vers JavaScript, pas de file d'attente | L'affichage montre le dernier état |
 | Services en ligne de WebView2 coupés | Une connexion vers Microsoft a été constatée puis supprimée | Options non garanties par Microsoft d'une version à l'autre |
-| Affichage suspendu fenêtre réduite, 30 images/s au repos ou derrière un jeu | WebView2 dessinait encore, plus d'un cœur logique occupé | Premier mouvement affiché avec 33 ms de retard au plus ; le moteur n'est pas concerné |
+| Affichage suspendu fenêtre réduite, 30 images/s au repos ou derrière un jeu, 10 pour la 3D derrière un jeu | WebView2 dessinait encore, plus d'un cœur logique occupé | Premier mouvement affiché avec 33 ms de retard au plus ; le moteur n'est pas concerné |
 | 1 000 Hz par défaut | Bon rapport coût et finesse ; 2 000 possible | Sous les 8 000 Hz annoncés |
 | Chaîne GNU possible pour développer | Fonctionne sans installation système ; les versions publiées utilisent MSVC | `WebView2Loader.dll` à livrer à côté |
 | Trois avertissements Svelte filtrés | Syntaxes dépréciées mais prises en charge par la version verrouillée | À migrer lors d'une montée de version |

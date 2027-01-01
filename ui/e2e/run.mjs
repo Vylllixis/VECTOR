@@ -90,6 +90,30 @@ try {
     await a.click('Abandonner les modifications');
     await a.until('retour', "return !document.querySelector('aside .note.error')&&!document.querySelector('.dirty')");
   });
+  await test('« Je veux… » mène au bon réglage sans rien changer', async () => {
+    const go = (t) => a.ev(`[...document.querySelectorAll('.goals button')].find(b=>b.innerText.includes(${JSON.stringify(t)})).click()`);
+    await a.ev("[...document.querySelectorAll('aside summary')].find(s=>s.innerText.includes('Je veux')).click()");
+    await a.until('buts', "return document.querySelector('.goals button')?.offsetHeight>0");
+    await shot('lab-buts');
+    await a.size(1360, 560); // trop bas pour tout montrer : la section doit vraiment défiler
+    for (const [want, title] of [['diagonale', 'Forme de sortie'], ['parfaitement droit', 'Aimant d’angle'], ['autre axe', 'Zones mortes']]) {
+      await a.ev("document.querySelector('.goals button').scrollIntoView({block:'start'})");
+      await a.ev(`[...document.querySelectorAll('aside details')].find(d=>d.innerText.startsWith(${JSON.stringify(title)})).open=false`);
+      await go(want);
+      assert.deepEqual(await a.ev("const s=document.activeElement,r=s.getBoundingClientRect(),p=s.closest('aside').getBoundingClientRect();return [s.tagName,s.innerText.includes(" + JSON.stringify(title) + "),s.parentElement.open,r.top>=p.top-1&&r.bottom<=p.bottom+1]"), ['SUMMARY', true, true, true]);
+    }
+    await a.size(1360, 860);
+    await go('tremblement');
+    await a.until('calibration', "return document.querySelector('h1')?.innerText==='Calibration'");
+    await a.click('Stick Lab');
+    await a.until('réglages', "return !!document.querySelector('aside summary')");
+    await a.ev("[...document.querySelectorAll('aside summary')].find(s=>s.innerText.includes('Je veux')).click()");
+    await go('centre');
+    await a.until('courbes', "return document.querySelector('h1')?.innerText==='Courbes'");
+    await a.click('Stick Lab');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    assert.equal(await a.ev("return !!document.querySelector('.dirty')"), false);
+  });
   /** Compare chaque échantillon à ce que son entrée impose : un axe de sortie exactement nul, ou non. */
   const locked = async (expected) => {
     await sleep(400);
@@ -182,14 +206,78 @@ try {
     assert.equal(readdirSync(join(a.dir, 'historique', 'mon-r-glage')).length >= 1, true);
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
-    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[1].click()");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Comparer').click()");
     await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
+    // Les deux contours sont tracés, et diffèrent : forme libre à 0,8 en diagonale contre le rond de Precision.
+    await a.until('dessins', "return document.querySelectorAll('dialog figure path.a').length>=2");
+    assert.equal(await a.ev("const f=document.querySelector('dialog figure');return f.querySelector('path.a').getAttribute('d')!==f.querySelector('path.b').getAttribute('d')"), true);
+    assert.match(await text('dialog figure'), /0,57 ; 0,57 actuellement, 0,71 ; 0,71 pour « Precision »/);
     await shot('profils-comparaison');
     await closeDialog();
+    // Une version de l'historique montre ce qu'elle changerait, sans rien restaurer.
+    const mine = "[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Mon réglage'))";
+    await a.ev(`[...${mine}.querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Historique').click()`);
+    await a.until('versions', "return !!document.querySelector('.revs')");
+    await a.click(await a.ev("return document.querySelector('.revs [aria-expanded]').getAttribute('aria-label')"));
+    await a.until('différences', "return document.querySelectorAll('.revs tbody tr').length>0");
+    await a.until('dessins', "return document.querySelectorAll('.revs figure path.a').length>=2");
+    await shot('profils-historique');
+    await closeDialog();
+    assert.equal(await a.ev("return !!document.querySelector('.dirty')"), false);
+  });
+  await test('avant, après : la version enregistrée se réécoute sans perdre les réglages', async () => {
+    await a.click('Stick Lab');
+    await a.until('champ', "return !!document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]')");
+    const before = await a.ev("return document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]').value");
+    assert.equal(await a.ev("return document.body.innerText.includes('vos réglages')"), false);
+    // Le moteur doit vraiment jouer chaque version : forme libre enregistrée (1 au plus), carré en cours (coins à 1,41).
+    await a.inv('set_signal', { signal: 'rotation', seed: 1 });
+    const reach = async () => {
+      await sleep(300);
+      const from = (await a.inv('frame', { side: 'left', since: 0, max: 1 })).t;
+      await sleep(2300);
+      const t = (await a.inv('frame', { side: 'left', since: 0, max: 2000 })).trail.filter((p) => p[0] > from);
+      assert.ok(t.length > 50, `${t.length} échantillons`);
+      return Math.max(...t.map((p) => Math.hypot(p[3], p[4])));
+    };
+    await select('aside select', 'square');
+    const ab = "[...document.querySelectorAll('.lab .btn[aria-pressed]')].find(b=>/^(Avant|Après)/.test(b.innerText))";
+    await a.until('bouton', `return ${ab}?.innerText.startsWith('Après')`);
+    // Le bouton apparaît sans faire bouger le graphique : la barre reste sur une ligne.
+    assert.ok((await a.ev("return document.querySelector('.lab .bar').offsetHeight")) < 70, 'barre sur deux lignes');
+    await a.ev(`${ab}.click()`);
+    await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
+    const old = await reach();
+    assert.ok(old < 1.05, `version enregistrée : ${old}`);
+    await shot('lab-avant');
+    await a.ev(`${ab}.click()`);
+    await a.until('après', `return ${ab}.innerText.startsWith('Après')&&document.querySelector('aside select').value==='square'`);
+    const mine = await reach();
+    assert.ok(mine > 1.2, `réglages en cours : ${mine}`);
+    // Quitter la page pendant l'écoute rend la main aux réglages en cours.
+    await a.ev(`${ab}.click()`);
+    await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
+    await a.click('Courbes');
+    await a.until('légende', "return document.querySelector('.page')?.innerText.includes('version enregistrée')");
+    const away = await reach();
+    assert.ok(away > 1.2, `hors du Stick Lab : ${away}`);
+    await a.click('Stick Lab');
+    await a.until('retour', `return ${ab}?.innerText.startsWith('Après')`);
+    await a.ev(`${ab}.click()`);
+    await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
+    // Un nouveau réglage pendant l'écoute de l'ancienne version reprend la main.
+    await type('Intérieure, valeur exacte', '31');
+    await a.until('après', `return ${ab}.innerText.startsWith('Après')`);
+    await a.ev(`${ab}.click()`);
+    await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
+    await a.click('Abandonner les modifications');
+    await a.until('bouton retiré', `return !${ab}&&document.querySelector('[aria-label="Intérieure, valeur exacte"]').value==='${before}'`);
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
   });
   await test('écoute du profil B, puis retour au brouillon', async () => {
     await a.inv('boot');
-    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[2].click()");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Essayer en B').click()");
     await a.until('profil B', "return document.querySelector('.list').innerText.includes('Profil B')");
     await a.click('Stick Lab');
     const ab = "[...document.querySelectorAll('.lab .btn[aria-pressed]')].find(b=>/^[AB]\\s*(Mon|Precision)/.test(b.innerText))";
@@ -198,7 +286,7 @@ try {
     await a.until('écoute de B', `return ${ab}.innerText.startsWith('B')`);
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
-    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[2].click()");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Essayer en B').click()");
     await a.until('profil B retiré', "return !document.querySelector('.list').innerText.includes('Profil B')");
   });
   await test('restaurer un autre profil garde le brouillon', async () => {
@@ -208,7 +296,7 @@ try {
     await a.until('modifié', "return !!document.querySelector('.dirty')");
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
-    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[4].click()");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Historique').click()");
     await a.until('historique', "return document.querySelector('dialog')?.innerText.includes('Revenir à la version fournie')");
     await a.click('Revenir à la version fournie');
     await a.until('fermé', "return !document.querySelector('dialog')");
@@ -300,6 +388,56 @@ try {
     const p = await a.inv('import_profile', { text: readFileSync(join(a.dir, rel), 'utf8') });
     assert.equal(p.id, 'mon-r-glage-2');
   });
+  await test('partage : note, centre d’une autre manette, export incomplet signalé', async () => {
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
+    const own = (await a.inv('profiles')).find((x) => x.id === 'mon-r-glage-2');
+    const text = JSON.stringify({ ...own, name: 'Ami', description: 'Pour les aériens', left: { ...own.left, center: { x: 0.04, y: 0.03 } } });
+    // Vrai chemin : le fichier passe par le champ de la page.
+    const give = () => a.ev(`const d=new DataTransfer();d.items.add(new File([${JSON.stringify(text)}],'ami.vector.json'));const f=document.querySelector('input[type=file]');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
+    const friends = async () => (await a.inv('profiles')).filter((x) => x.name.startsWith('Ami'));
+    await give();
+    await a.until('question', "return document.querySelector('dialog')?.innerText.includes('5,0')");
+    await shot('profils-centre');
+    await a.click('Non, remettre à zéro');
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    const [first] = await friends();
+    assert.deepEqual(first.left.center, { x: 0, y: 0 });
+    assert.equal(first.left.output.kind, own.left.output.kind);
+    assert.equal(first.description, 'Pour les aériens');
+    await give();
+    await a.until('question', "return !!document.querySelector('dialog')");
+    await a.click('Oui, garder ce centre');
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    assert.equal((await friends()).filter((x) => x.left.center.x === 0.04).length, 1);
+    // Note modifiée, puis relue dans le fichier exporté.
+    const row = (n) => `[...[...document.querySelectorAll('.list li')].find(l=>l.querySelector('b').innerText===${JSON.stringify('Ami')}).querySelectorAll('.acts button')].find(b=>b.innerText.trim()===${JSON.stringify(n)})`;
+    await a.ev(`${row('Nom et note')}.click()`);
+    await a.until('note', "return document.querySelector('dialog textarea')?.value==='Pour les aériens'");
+    await a.ev("const t=document.querySelector('dialog textarea');t.value='Essai 2';t.dispatchEvent(new Event('input',{bubbles:true}))");
+    await a.ev("document.querySelector('dialog form').requestSubmit()");
+    await a.until('liste', "return !document.querySelector('dialog')&&document.querySelector('.list').innerText.includes('Essai 2')");
+    assert.equal(JSON.parse(readFileSync(join(a.dir, await a.inv('export_profile', { id: first.id })), 'utf8')).description, 'Essai 2');
+    // Supprimés par la page : sa liste doit rester juste pour les tests suivants.
+    assert.deepEqual((await friends()).map((x) => x.name).sort(), ['Ami', 'Ami (2)']);
+    for (const n of ['Ami (2)', 'Ami']) {
+      await a.click(`Supprimer ${n}`);
+      await a.until('confirmation', "return !!document.querySelector('dialog form')");
+      await a.ev("document.querySelector('dialog form').requestSubmit()");
+      await a.until('supprimé', `return !document.querySelector('dialog')&&[...document.querySelectorAll('.list li b')].every(b=>b.innerText!==${JSON.stringify(n)})`);
+    }
+  });
+  await test('export pendant un réglage : laissé de côté, et dit', async () => {
+    await a.click('Stick Lab');
+    await a.until('champ', "return !!document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]')");
+    await type('Intérieure, valeur exacte', '33');
+    await a.until('modifié', "return !!document.querySelector('.dirty')");
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
+    await a.ev("[...document.querySelectorAll('.list li.on .acts button')].find(b=>b.innerText.trim()==='Exporter').click()");
+    await a.until('avertissement', "return document.querySelector('.toasts').innerText.includes('sans vos modifications en cours')");
+  });
+  await abandon();
   await test('mesure du stick en simulation', async () => {
     await a.click('Diagnostic');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Diagnostic'");
@@ -307,6 +445,7 @@ try {
     await sleep(2400);
     await a.click('Terminer et analyser');
     await a.until('résultat', "return document.querySelector('.page').innerText.includes('Rayon maximal par secteur')");
+    assert.match(await text('.page'), /En butée, il va (le moins loin|aussi loin)/);
     await shot('diagnostic');
     // Choisir l'autre stick ne renomme pas un résultat déjà obtenu.
     await a.click('Droit');
@@ -326,6 +465,10 @@ try {
       await a.click('Démarrer la capture');
     }
     await a.until('résultats', "return document.querySelector('.page').innerText.includes('Centre au repos')", 12000);
+    // Une valeur à reporter dans un jeu ne sort jamais de données simulées.
+    const said = await text('.page');
+    assert.match(said, /Lâché, le stick s’arrête à/);
+    assert.doesNotMatch(said, /dans le jeu|pour le jeu/);
     await shot('calibration');
     await a.click('Appliquer au brouillon');
     await a.until('brouillon modifié', "return !!document.querySelector('.dirty')");
@@ -401,7 +544,7 @@ try {
     await a.until('liste', "return !!document.querySelector('.list li.on')");
     await a.ev("[...document.querySelectorAll('.list li.on button')].find(b=>b.textContent.trim()==='Historique').click()");
     await a.until('versions', "return !!document.querySelector('dialog .revs button')");
-    await a.ev("document.querySelector('dialog .revs button').click()");
+    await a.ev("[...document.querySelectorAll('dialog .revs button')].find(b=>b.textContent.trim()==='Restaurer').click()");
     await a.until('refus', "return !!document.querySelector('dialog .note.warn')");
     await closeDialog();
     await a.click('Abandonner les modifications');
@@ -447,7 +590,7 @@ try {
     await a.ev("[...document.querySelectorAll('.list button')].filter(b=>b.textContent.trim()==='Dupliquer').at(-1).click()");
     await a.until('dialogue', "return !!document.querySelector('dialog input')");
     await a.ev("const e=document.querySelector('dialog input');e.value='   ';e.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog form').requestSubmit()");
-    await a.until('erreur', "return !!document.querySelector('dialog [role=alert]')?.innerText");
+    await a.until('erreur', "return !!document.querySelector('dialog [role=alert]')?.innerText.includes('entre 1 et 60')");
     await shot('dialogue-erreur');
     await closeDialog();
   });
@@ -559,10 +702,27 @@ try {
     await sleep(300);
     assert.notEqual(await pic(), p, 'la manette ne bouge pas');
     for (const v of ['Face', 'Tranche', 'Dos']) { await a.click(v); await shot(`3d-${v.toLowerCase()}`); }
+    const loads = () => a.requests.filter((u) => u.includes('manette') && u.includes('.glb')).length;
+    assert.equal(loads(), 1);
     await a.click('Stick Lab');
     await a.click('Manette 3D');
     await a.until('3D du Stick Lab', "return !!document.querySelector('canvas.ready')", 15000);
     await shot('3d-lab');
+    // Le modèle est gardé d'une page à l'autre, et se dessine toujours.
+    await a.click('Accueil');
+    await a.until('retour', "return !!document.querySelector('.pad canvas.ready')");
+    await sleep(300);
+    const back = await pic();
+    await sleep(300);
+    assert.ok(back.length > 60000 && (await pic()) !== back, 'manette figée ou vide au retour');
+    assert.equal(loads(), 1, 'modèle rechargé');
+    // Désactivée, la 3D rend sa mémoire tout de suite : la réactiver recharge le modèle.
+    await a.click('2D');
+    await a.until('dessin 2D', "return !document.querySelector('.pad canvas')");
+    await sleep(300);
+    await a.click('3D');
+    await a.until('modèle rechargé', "return !!document.querySelector('.pad canvas.ready')", 15000);
+    assert.equal(loads(), 2, 'modèle gardé malgré la désactivation');
     assert.equal((await a.inv('boot')).settings.pad3d, true);
   });
   await test('aucune erreur JavaScript ni requête externe', () => {

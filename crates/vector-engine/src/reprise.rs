@@ -126,7 +126,7 @@ fn copy_all(
         notes.append(&mut s.warnings);
         for p in apart {
             if !s.profiles.iter().any(|q| content(q) == content(&p)) {
-                s.import(&p.to_json())?;
+                s.recover(p)?;
                 count += 1;
             }
         }

@@ -4,6 +4,30 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.8.0] - 2027-01-01
+
+Comprendre ce qu'un réglage change, et ce que fait vraiment votre stick. Vérifié en simulation et sur machine virtuelle, pas
+encore avec une vraie manette.
+
+### Ajouté
+- **Avant / après** dans le Stick Lab : dès qu'un réglage change, un bouton fait réécouter la version enregistrée, et son contour
+  reste visible en pointillés. Un profil B choisi garde la priorité.
+- Calibration et Diagnostic disent en phrases ce que fait le stick : où il s'arrête, de combien il rebondit, où il va le moins
+  loin. La calibration donne aussi une zone morte à essayer dans le jeu, pour jouer sans la sortie de VECTOR.
+- « Je veux… » en haut du Stick Lab : cinq buts courants, chacun ouvre le réglage qui convient sans rien changer.
+- **Comparer** et **Différences** superposent le contour et la courbe de chaque stick qui diffère.
+- Partage de profils : note modifiable, lien vers le dossier des exports, et avertissement si l'export laisse de côté des
+  réglages en cours. À l'import, le centre corrigé d'une autre manette peut être remis à zéro, et un nom déjà pris devient
+  « Nom (2) ».
+- Historique d'un profil : « Différences » montre ce qu'une version changerait avant de la restaurer.
+
+### Modifié
+- La manette 3D ne se recharge plus à chaque changement de page. Sa mémoire est rendue après une minute, ou dès qu'elle est
+  désactivée.
+
+### Corrigé
+- Comparaison de profils : les boutons changés et les points de courbe sont écrits en clair, au lieu de « 14 valeurs ».
+
 ## [0.7.0] - 2027-01-01
 
 Moins de surprises : rien ne se perd par une touche de trop, un double clic ou un fichier modifié ailleurs. Vérifié en
@@ -124,7 +148,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.7.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.8.0...develop
+[0.8.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.5.0

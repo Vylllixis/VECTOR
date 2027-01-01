@@ -519,9 +519,7 @@ impl Store {
         if self.profiles.len() >= MAX_PROFILES {
             return Err("Nombre maximal de profils atteint.".into());
         }
-        if self.profiles.iter().any(|q| q.name == p.name) {
-            p.name = p.name.chars().take(52).collect::<String>() + " (copie)";
-        }
+        p.name = self.free_name(&p.name);
         p.id = self.fresh_id(&p.name);
         p.builtin = false;
         let path = self.path(&p.id)?;
@@ -760,21 +758,42 @@ impl Store {
             .get(from)
             .cloned()
             .ok_or("Profil source introuvable.")?;
-        self.add(p, Some(name))
+        self.add(p, name)
     }
 
     pub fn import(&mut self, text: &str) -> Result<Profile, String> {
         let p = Profile::from_json(text).map_err(|e| e.join("\n"))?;
-        self.add(p, None)
+        let name = self.free_name(&p.name);
+        self.add(p, &name)
     }
 
-    fn add(&mut self, mut p: Profile, name: Option<&str>) -> Result<Profile, String> {
+    /// Ajoute un profil retrouvé, sous son nom exact : une reprise recommencée doit le reconnaître.
+    pub(crate) fn recover(&mut self, p: Profile) -> Result<Profile, String> {
+        let name = p.name.clone();
+        self.add(p, &name)
+    }
+
+    /// « Nom », puis « Nom (2) » : deux profils de même nom seraient impossibles à distinguer dans la liste.
+    fn free_name(&self, name: &str) -> String {
+        let taken = |n: &str| self.profiles.iter().any(|p| p.name == n);
+        if !taken(name) {
+            return name.into();
+        }
+        (2..)
+            .map(|i| {
+                let end = format!(" ({i})");
+                let keep: String = name.chars().take(60 - end.len()).collect();
+                format!("{}{end}", keep.trim_end())
+            })
+            .find(|n| !taken(n))
+            .unwrap_or_else(|| name.into())
+    }
+
+    fn add(&mut self, mut p: Profile, name: &str) -> Result<Profile, String> {
         if self.profiles.len() >= MAX_PROFILES {
             return Err("Nombre maximal de profils atteint.".into());
         }
-        if let Some(n) = name {
-            p.name = n.trim().into();
-        }
+        p.name = name.trim().into();
         p.id = self.fresh_id(&p.name);
         p.builtin = false;
         self.save(p)

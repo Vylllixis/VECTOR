@@ -21,13 +21,18 @@ Passez en **Prévisualisation** et ouvrez **Stick Lab**. Le cercle bleu est votr
 
 <img src="images/stick-lab.png" width="760" alt="Stick Lab : zone morte en orange au centre, directions calées en vert.">
 
+**Je veux…**, en haut des réglages, ouvre directement le bon endroit :
+
 | Vous voulez | Utilisez |
 |---|---|
-| Supprimer un tremblement au repos | **Zones mortes**, intérieure. La page **Calibration** propose une valeur. |
+| Supprimer un tremblement au repos | La page **Calibration**, qui propose une valeur. À la main : **Zones mortes**, intérieure |
 | Plus de finesse près du centre | **Courbes**, type progressive ou points libres |
 | Des diagonales qui vont plus loin | **Forme de sortie**, cercle-carré ou carré |
-| Aller parfaitement droit | **Aimant d'angle** : près d'un axe, le stick se cale dessus |
-| Garder l'autre axe à zéro, même stick poussé à fond | **Zones mortes**, mode axial |
+| Aller parfaitement droit en visant presque droit | **Aimant d'angle** : près d'un axe, le stick se cale dessus |
+| Ignorer les petits écarts sur l'autre axe, même stick poussé à fond | **Zones mortes**, mode axial, puis intérieure |
+
+Vous jouez sans la sortie de VECTOR ? **Calibration** donne aussi une zone morte à essayer dans les réglages du jeu. C'est un point
+de départ calculé sur votre manette, pas une valeur vérifiée dans chaque jeu.
 
 Le fond du graphique montre l'effet réel du réglage : il est calculé par le même moteur que la sortie.
 

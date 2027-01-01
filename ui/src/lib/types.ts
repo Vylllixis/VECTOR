@@ -50,7 +50,7 @@ export interface Summary { count: number; mean: number; min: number; max: number
 export interface EngineStats { elapsedS: number; reads: number; newPackets: number; missed: number; overruns: number; loopUs: Summary | null; packetUs: Summary | null; computeUs: Summary | null; sendUs: Summary | null }
 export interface ReportStats { active: boolean; messages: number; reports: number; elapsedS: number; intervalUs: Summary | null }
 export type Pt = [number, number];
-export interface StickPreview { contours: { inner: Pt[]; limit: Pt[]; target: Pt[] }; curve: Pt[]; errors: string[]; warnings: string[] }
+export interface StickPreview { contours: { inner: Pt[]; limit: Pt[]; target: Pt[] }; curve: Pt[]; corner: Vec2; errors: string[]; warnings: string[] }
 export type ServiceState = 'absent' | 'stopped' | 'running';
 export interface SystemInfo { slots: { slot: number; wireless: boolean; vibration: boolean }[]; devices: { vid: number; pid: number; name: string; xinput: boolean }[]; vigem: ServiceState; hidhide: ServiceState; hotkey: boolean }
 export type Signal = 'rotation' | 'diagonals' | 'ramp' | 'release' | 'noise' | 'drift' | 'extremes' | 'tour';

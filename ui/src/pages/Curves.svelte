@@ -31,6 +31,7 @@
     <div class="side">
       <CurveTools curve={c} editor={ed} onedit={(k, f) => app.editStick(`curve.${k}`, (s) => f(s.curve))} />
       <p class="dim small">À mi-course, la sortie vaut <span class="mono">{num(mid)}</span>, contre <span class="mono">0,500</span> en linéaire. {CURVES.find((k) => k.id === c.kind)?.hint}.</p>
+      {#if app.comparePreview}<p class="dim small">Courbe en pointillés : {app.chosenB ? `profil B, ${app.chosenB.name}` : 'version enregistrée'}.</p>{/if}
       {#each p?.warnings ?? [] as w (w)}<div class="note warn"><Icon name="warn" /><span>{w}</span></div>{/each}
       {#if app.errors.length}<div class="note error" role="alert"><Icon name="error" /><span>{app.errors.join('\n')}</span></div>{/if}
       <div class="fine">

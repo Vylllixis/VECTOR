@@ -679,6 +679,9 @@ fn carte_de_reponse_montre_la_croix_jusqu_aux_bords() {
     }
     assert!(at(1.0, 0.06).x > 0.9 && at(0.5, 0.5).y > 0.0);
     assert_eq!(at(0.04, 0.04), Vec2::ZERO);
+    // La sortie d'une seule position est celle de la carte, et de la vraie chaîne.
+    let corner = vector_core::pipeline::response_at(&c, Vec2::new(1.0, 1.0));
+    assert_eq!(corner, m[n * n - 1].0);
     let neutral = vector_core::pipeline::response_map(&StickConfig::default(), n);
     assert_eq!(neutral[n * n - 1].0, Vec2::new(1.0, 1.0));
 }

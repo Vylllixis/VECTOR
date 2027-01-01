@@ -9,6 +9,7 @@
   import Segmented from '../lib/Segmented.svelte';
   import StickPlot from '../lib/StickPlot.svelte';
   import type { CalibReport } from '../lib/types';
+  import { calibWords, gameWords } from '../lib/verdict';
 
   /** -1 : pas commencé. 0 à 4 : captures. 5 : résultats. */
   let step = $state(-1);
@@ -159,6 +160,8 @@
         {@const r = report}
         <h2 tabindex="-1">Résultats, {SIDE_LABEL[app.side].toLowerCase()}</h2>
         {#if source === 'simulation'}{@render fake('Données simulées : ces résultats et cette correction ne décrivent pas votre manette.')}{/if}
+        <ul class="says">{#each calibWords(r) as t (t)}<li>{t}</li>{/each}
+          {#if source !== 'simulation'}<li><b>{gameWords(r)}</b></li>{/if}</ul>
         <table><tbody>
           <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>
           <tr><td>Bruit au repos, P99</td><td class="mono">{pct(r.rest.p99, 2)}</td></tr>
@@ -190,6 +193,7 @@
   .big { font-size: 17px; }
   .count { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
   .fill { height: 100%; background: var(--accent); transform-origin: left; }
+  .says { display: flex; flex-direction: column; gap: 6px; }
   .notes { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
   .stack > .btn { align-self: flex-start; }
   @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } .plot { height: 320px; } }

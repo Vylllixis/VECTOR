@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use vector_core::Profile;
 use vector_engine::arret;
+use vector_engine::maj::{self, Release, Source};
 use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
 use vector_engine::win::{
@@ -31,6 +32,16 @@ pub struct Draft {
     failed: u32,
 }
 
+/// Mise à jour trouvée, puis en cours de téléchargement.
+pub struct Update {
+    /// Absent pendant un essai, qui ne se connecte à rien sauf à son propre serveur local.
+    pub source: Option<Source>,
+    pub dir: PathBuf,
+    pub found: Mutex<Option<Release>>,
+    pub running: AtomicBool,
+    pub cancelled: AtomicBool,
+}
+
 pub struct App {
     pub engine: Engine,
     pub store: Mutex<Store>,
@@ -42,6 +53,7 @@ pub struct App {
     pub copy: Mutex<DraftWriter>,
     /// Confirmation de fermeture en attente : une seconde demande ferme sans condition.
     pub closing: AtomicBool,
+    pub update: Update,
     /// Fil d'arrière-plan, réveillé quand la copie de secours ne doit plus exister.
     worker: OnceLock<Thread>,
 }
@@ -121,7 +133,7 @@ fn open_store() -> Result<(Store, PathBuf), String> {
     Ok((store, dir))
 }
 
-/// WebView2 contacte Microsoft de lui-même. VECTOR n'a besoin d'aucun réseau : ces services sont coupés
+/// WebView2 contacte Microsoft de lui-même. L'affichage n'a besoin d'aucun réseau : ces services sont coupés
 /// et toute résolution de nom échoue. Les trois premières fonctions sont celles que wry désactive par
 /// défaut, valeur que cet appel remplace ; les suivantes chargent le compte Microsoft (OneAuth) quelques
 /// secondes après la réduction de la fenêtre et ouvraient une connexion.
@@ -241,6 +253,17 @@ fn main() {
     }
     let messages = MessageThread::start(engine.emergency_handle());
     store.log("démarrage");
+    // VECTOR est relancé par l'installateur, qui occupe encore son fichier un instant.
+    let old = dir.join("maj");
+    std::thread::spawn(move || {
+        for _ in 0..10 {
+            maj::clean(&old);
+            if !old.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
     let app = Arc::new(App {
         engine,
         copy: Mutex::new(Box::new(store.draft_writer())),
@@ -253,6 +276,18 @@ fn main() {
             ..Draft::default()
         }),
         closing: AtomicBool::new(false),
+        update: Update {
+            source: if trial {
+                let port = std::env::var("VECTOR_MAJ").ok();
+                port.and_then(|p| p.parse().ok()).map(Source::local)
+            } else {
+                Some(Source::github())
+            },
+            dir: dir.join("maj"),
+            found: Mutex::default(),
+            running: AtomicBool::new(false),
+            cancelled: AtomicBool::new(false),
+        },
         worker: OnceLock::new(),
     });
     let shared = app.clone();

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, MutexGuard};
 use tauri::ipc::Invoke;
-use tauri::State;
+use tauri::{Emitter, State};
 use vector_core::calib::{Report, Step};
 use vector_core::measure::Measures;
 use vector_core::pipeline::{response_at, response_map, Contours, StickPipeline};
@@ -13,6 +13,7 @@ use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConf
 use vector_engine::arret::{self, Crash};
 use vector_engine::engine::{Activation, Cut, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
+use vector_engine::maj::{self, Release};
 use vector_engine::store::{now_ms, Health, Revision, Settings, Store};
 use vector_engine::win::{
     game_devices, open_in_windows, service_state, windows_version, GameDevice, ReportStats,
@@ -419,6 +420,98 @@ fn export_diagnostic(app: A) -> R<String> {
     Ok(short(&p))
 }
 
+/// Version plus récente, si GitHub en annonce une. Rien ne se télécharge ici.
+#[tauri::command(async)]
+fn check_update(app: A) -> R<Option<Release>> {
+    let Some(from) = &app.update.source else {
+        return Ok(None);
+    };
+    let r = maj::check(from, env!("CARGO_PKG_VERSION"))?;
+    *app.update.found.lock().unwrap_or_else(|e| e.into_inner()) = r.clone();
+    Ok(r)
+}
+
+/// Une mise à jour ferme VECTOR : jamais pendant une partie, ni avec des réglages à perdre.
+fn may_update(app: &App) -> R<()> {
+    update_allowed(app.engine.mode(), app.dirty.load(Ordering::Relaxed))
+}
+fn update_allowed(mode: Mode, dirty: bool) -> R<()> {
+    if mode == Mode::Output {
+        return Err(
+            "Arrêtez d’abord la sortie vers les jeux : la mise à jour ferme VECTOR.".into(),
+        );
+    }
+    if dirty {
+        return Err(
+            "Enregistrez ou annulez d’abord vos réglages en cours : la mise à jour ferme VECTOR."
+                .into(),
+        );
+    }
+    Ok(())
+}
+
+/// L'installateur vise l'installation enregistrée, pas une copie lancée d'ailleurs.
+fn installed() -> bool {
+    std::env::current_exe().is_ok_and(|p| p.with_file_name("uninstall.exe").exists())
+}
+
+/// Télécharge, vérifie, lance l'installateur puis ferme VECTOR. L'installateur le relance.
+/// Vrai si VECTOR se ferme ; faux pendant un essai, qui n'installe rien.
+#[tauri::command(async)]
+fn install_update(app: A, handle: tauri::AppHandle) -> R<bool> {
+    let trial = std::env::var_os("VECTOR_DATA").is_some();
+    let u = &app.update;
+    let found = u.found.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let (Some(from), Some(release)) = (&u.source, found) else {
+        return Err("Aucune mise à jour n’a été trouvée.".into());
+    };
+    may_update(&app)?;
+    if !trial && !installed() {
+        return Err("Cette copie de VECTOR n’est pas celle qui est installée : passez par la page des versions.".into());
+    }
+    if u.running.swap(true, Ordering::AcqRel) {
+        return Err("La mise à jour est déjà en cours.".into());
+    }
+    u.cancelled.store(false, Ordering::Release);
+    let mut shown = None;
+    let r = maj::download(from, &release, &u.dir, &mut |n| {
+        let percent = n * 100 / release.size;
+        if shown.replace(percent) != Some(percent) {
+            let _ = handle.emit("update-progress", percent);
+        }
+        !u.cancelled.load(Ordering::Acquire)
+    })
+    // La situation a pu changer pendant le téléchargement.
+    .and_then(|f| may_update(&app).map(|()| f))
+    .and_then(|f| {
+        if u.cancelled.load(Ordering::Acquire) {
+            return Err("Mise à jour annulée.".into());
+        }
+        if trial {
+            return Ok(false);
+        }
+        // /P : sans question ; /UPDATE : garde raccourcis et données ; /R : relance VECTOR.
+        std::process::Command::new(&f)
+            .args(["/P", "/UPDATE", "/R"])
+            .current_dir(&u.dir)
+            .spawn()
+            .map_err(|e| format!("Windows n’a pas pu lancer l’installateur. {e}"))?;
+        app.store()
+            .log(&format!("mise à jour vers {}", release.version));
+        handle.exit(0);
+        Ok(true)
+    });
+    // VECTOR se ferme : un second clic ne doit rien relancer.
+    if r != Ok(true) {
+        u.running.store(false, Ordering::Release);
+    }
+    r
+}
+#[tauri::command]
+fn cancel_update(app: A) {
+    app.update.cancelled.store(true, Ordering::Release);
+}
+
 /// Seules cibles que l'interface peut faire ouvrir : elle n'envoie jamais d'adresse ni de chemin.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -427,6 +520,7 @@ pub enum Target {
     OutputGuide,
     Troubleshooting,
     Report,
+    Releases,
     Vigem,
     Data,
     Exports,
@@ -444,6 +538,7 @@ fn open(app: A, target: Target) -> R<()> {
             concat!(env!("CARGO_PKG_HOMEPAGE"), "/blob/main/docs/depannage.md").into()
         }
         Target::Report => concat!(env!("CARGO_PKG_HOMEPAGE"), "/issues/new/choose").into(),
+        Target::Releases => concat!(env!("CARGO_PKG_HOMEPAGE"), "/releases/latest").into(),
         Target::Vigem => "https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0".to_string(),
         Target::Data => folder(app.store().folder()),
         Target::Exports => folder(&app.store().exports()),
@@ -513,6 +608,9 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         save_settings,
         system_info,
         export_diagnostic,
+        check_update,
+        install_update,
+        cancel_update,
         open,
         calib_begin,
         calib_step,
@@ -522,4 +620,18 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         measure_end,
         vibrate
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mise_a_jour_jamais_en_partie_ni_avec_des_reglages_en_cours() {
+        for m in [Mode::Analysis, Mode::Preview, Mode::Simulation] {
+            assert!(update_allowed(m, false).is_ok());
+            assert!(update_allowed(m, true).is_err());
+        }
+        assert!(update_allowed(Mode::Output, false).is_err());
+    }
 }

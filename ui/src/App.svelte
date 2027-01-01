@@ -9,6 +9,7 @@
   import Modal from './lib/Modal.svelte';
   import OutputDialog from './lib/OutputDialog.svelte';
   import Segmented from './lib/Segmented.svelte';
+  import UpdateDialog from './lib/UpdateDialog.svelte';
   import { picker } from './lib/picker';
   import { tip } from './lib/tip';
   import type { Mode } from './lib/types';
@@ -74,6 +75,7 @@
     });
   });
   let toasts: HTMLElement;
+  let updating = $state(false);
   /** Fermé au clavier, un message passe la main au suivant, sinon au contenu. */
   const closeToast = (id: number, keyboard: boolean): void => {
     app.dismiss(id);
@@ -152,6 +154,7 @@
     <nav aria-label="Navigation principale">
       <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 1v6M13 19v6M1 13h6M19 13h6" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 13l5-5" stroke="var(--out)" stroke-width="2" /><circle cx="18" cy="8" r="2.500" fill="var(--text)" /></svg><b>VECTOR</b></div>
       <ul>{#each nav as n (n.id)}<li><button aria-current={app.page === n.id ? 'page' : undefined} aria-label={n.label} use:tip={small ? n.label : ''} onclick={(e) => (e.detail === 0 ? go(n.id) : (app.page = n.id))}><Icon name={n.icon} size={20} /><span>{n.label}</span></button></li>{/each}</ul>
+      {#if app.update}<button class="new" aria-label="Mettre à jour" use:tip={small ? `Mettre à jour vers VECTOR ${app.update.version}` : ''} onclick={() => (updating = true)}><Icon name="update" size={20} /><span>Mettre à jour</span></button>{/if}
       {#if !narrow}<button class="fold" aria-label={small ? 'Déplier la barre' : 'Replier la barre'} onclick={() => void app.saveSettings({ sidebarCollapsed: !app.settings.sidebarCollapsed })}><Icon name="menu" size={20} /><span>Replier</span></button>{/if}
     </nav>
 
@@ -179,6 +182,7 @@
   </div>
 {/if}
 
+{#if updating}<UpdateDialog onclose={() => (updating = false)} />{/if}
 {#if output}<OutputDialog onclose={() => (output = false)} />{/if}
 {#if naming}<Modal title="Enregistrer sous un nouveau nom" onclose={() => (naming = false)}>
   <p class="dim">Native est verrouillé pour rester une référence. Vos réglages iront dans un nouveau profil.</p>
@@ -211,6 +215,7 @@
   nav button[aria-current]::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--accent); }
   nav button[aria-current] :global(svg) { color: var(--accent); }
   nav button :global(svg) { flex: none; }
+  nav .new { flex: none; color: var(--accent); background: var(--surface); border: 1px solid var(--line2); margin-bottom: 4px; }
   .small nav span, .small .brand b { display: none; }
   .top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 9px 16px; background: var(--bg2); border-bottom: 1px solid var(--line); min-height: 58px; }
   .refused { flex: 1 0 100%; max-height: 30vh; overflow-y: auto; }

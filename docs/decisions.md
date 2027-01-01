@@ -29,4 +29,5 @@
 | Sortie refusée si son emplacement est inconnu | VECTOR pourrait relire sa propre sortie et bloquer un bouton | La sortie ne démarre pas sur certains PC |
 | Sortie coupée après une veille | Windows peut réattribuer les emplacements | Un clic de plus au réveil |
 | M1 à M6 dessinés mais immobiles en 3D | XInput ne les distingue pas | Aucun faux mouvement |
+| Mise à jour dans l'application, sans module externe | WinHTTP et l'empreinte de Windows suffisent ; une signature maison garderait sa clé sur le même compte GitHub | Ne protège pas d'un compte GitHub piraté |
 | Exécutable non signé | Aucun certificat disponible | Avertissement SmartScreen |

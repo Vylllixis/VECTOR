@@ -7,6 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
 
 ### Ajouté
+- Mise à jour dans l'application : **Mettre à jour** apparaît quand une nouvelle version existe. VECTOR la télécharge, vérifie son empreinte, l'installe et se relance. La recherche au démarrage interroge GitHub et se coupe dans Paramètres.
 - Le diagnostic exporté garde la cause d'une panne : dernière coupure de la sortie, dernière erreur interne, versions de Windows et de WebView2. Il ne contient aucun nom d'utilisateur, de profil ou de programme.
 - Une erreur interne est notée sur ce PC et signalée au lancement suivant. Si la fenêtre reste vide, un message dit quoi faire.
 - Guide de dépannage : chaque message important de l'écran y a sa ligne.

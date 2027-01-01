@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import Act from '../lib/Act.svelte';
   import { app, clearTrail } from '../lib/app.svelte';
   import { api } from '../lib/api';
@@ -13,6 +14,11 @@
   import { describe } from '../lib/response';
   import type { Side, Vec2 } from '../lib/types';
   import StickSettings from './StickSettings.svelte';
+
+  /** Ailleurs, rien ne dirait que le moteur joue l'autre version. */
+  onDestroy(() => void app.leaveB());
+  /** Un brouillon refusé par le moteur ne pourrait pas reprendre la main après l'écoute. */
+  let invalid = $derived(!app.listeningB && app.errors.length > 0 && 'Corrigez d’abord le réglage signalé en rouge.');
 
   let view = $state<View>('overlay');
   let shown = $state<'input' | 'output'>('input');
@@ -75,9 +81,9 @@
     <Segmented label="Affichage" value={view} options={views} onchange={(x) => (view = x)} />
     <span class="grow"></span>
     {#if app.compare && !app.chosenB}
-      <Act pressed={app.listeningB} why={analysis && 'Passez en Prévisualisation pour comparer en direct.'} hint={`Revoir la version enregistrée sans perdre vos réglages. Son contour est en pointillés blancs.${app.mode === 'output' ? ' Le jeu reçoit la version choisie.' : ''}`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'Avant' : 'Après'}<span class="dim">{app.listeningB ? 'version enregistrée' : 'vos réglages'}</span></Act>
+      <Act pressed={app.listeningB} why={(analysis && 'Passez en Prévisualisation pour comparer en direct.') || invalid} hint={`Revoir la version enregistrée sans perdre vos réglages. Son contour est en pointillés blancs.${app.mode === 'output' ? ' Le jeu reçoit la version choisie.' : ''}`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'Avant' : 'Après'}<span class="dim">{app.listeningB ? 'version enregistrée' : 'vos réglages'}</span></Act>
     {:else if app.compare}
-      <Act pressed={app.listeningB} why={analysis && 'Passez en Prévisualisation pour comparer les deux profils en direct.'} hint={`A : profil actif. B : ${app.compare.name}. Le contour B est en pointillés blancs.`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'B' : 'A'}<span class="dim">{app.listeningB ? app.compare.name : app.draft.name}</span></Act>
+      <Act pressed={app.listeningB} why={(analysis && 'Passez en Prévisualisation pour comparer les deux profils en direct.') || invalid} hint={`A : profil actif. B : ${app.compare.name}. Le contour B est en pointillés blancs.`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'B' : 'A'}<span class="dim">{app.listeningB ? app.compare.name : app.draft.name}</span></Act>
     {/if}
     <button class="btn icon" aria-pressed={polar} aria-label="Grille polaire" use:tip={'Grille polaire'} onclick={() => (polar = !polar)}><Icon name="lab" /></button>
     <button class="btn icon" aria-pressed={trails} aria-label="Trajectoire récente" use:tip={'Trajectoire de la dernière seconde'} onclick={() => (trails = !trails)}><Icon name="curves" /></button>

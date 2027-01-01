@@ -201,12 +201,39 @@ try {
     await a.until('champ', "return !!document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]')");
     const before = await a.ev("return document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]').value");
     assert.equal(await a.ev("return document.body.innerText.includes('vos réglages')"), false);
-    await type('Intérieure, valeur exacte', '30');
+    // Le moteur doit vraiment jouer chaque version : carré enregistré (coins à 1,41), rond en cours (1 au plus).
+    await a.inv('set_signal', { signal: 'rotation', seed: 1 });
+    const reach = async () => {
+      await sleep(300);
+      const from = (await a.inv('frame', { side: 'left', since: 0, max: 1 })).t;
+      await sleep(2300);
+      const t = (await a.inv('frame', { side: 'left', since: 0, max: 2000 })).trail.filter((p) => p[0] > from);
+      assert.ok(t.length > 50, `${t.length} échantillons`);
+      return Math.max(...t.map((p) => Math.hypot(p[3], p[4])));
+    };
+    await select('aside select', 'native');
     const ab = "[...document.querySelectorAll('.lab .btn[aria-pressed]')].find(b=>/^(Avant|Après)/.test(b.innerText))";
     await a.until('bouton', `return ${ab}?.innerText.startsWith('Après')`);
     await a.ev(`${ab}.click()`);
     await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
+    const old = await reach();
+    assert.ok(old > 1.2, `version enregistrée : ${old}`);
     await shot('lab-avant');
+    await a.ev(`${ab}.click()`);
+    await a.until('après', `return ${ab}.innerText.startsWith('Après')&&document.querySelector('aside select').value==='native'`);
+    const mine = await reach();
+    assert.ok(mine < 1.05, `réglages en cours : ${mine}`);
+    // Quitter la page pendant l'écoute rend la main aux réglages en cours.
+    await a.ev(`${ab}.click()`);
+    await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
+    await a.click('Courbes');
+    await a.until('légende', "return document.querySelector('.page')?.innerText.includes('version enregistrée')");
+    const away = await reach();
+    assert.ok(away < 1.05, `hors du Stick Lab : ${away}`);
+    await a.click('Stick Lab');
+    await a.until('retour', `return ${ab}?.innerText.startsWith('Après')`);
+    await a.ev(`${ab}.click()`);
+    await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
     // Un nouveau réglage pendant l'écoute de l'ancienne version reprend la main.
     await type('Intérieure, valeur exacte', '31');
     await a.until('après', `return ${ab}.innerText.startsWith('Après')`);

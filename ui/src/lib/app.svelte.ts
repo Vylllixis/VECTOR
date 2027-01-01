@@ -65,8 +65,8 @@ class AppState {
 
   active = $derived(this.profiles.find((p) => p.id === this.settings.activeProfile));
   dirty = $derived(!!this.draft && !!this.active && JSON.stringify(this.draft) !== JSON.stringify(this.active));
-  /** Profil B choisi par la personne. */
-  chosenB = $derived(this.profiles.find((p) => p.id === this.settings.compareProfile) ?? null);
+  /** Profil B choisi par la personne. Le profil actif ne se compare pas à lui-même : « Avant » s'en charge. */
+  chosenB = $derived(this.profiles.find((p) => p.id === this.settings.compareProfile && p.id !== this.settings.activeProfile) ?? null);
   /** À comparer au brouillon : le profil B, sinon la version enregistrée tant qu'elle diffère. */
   compare = $derived(this.chosenB ?? (this.dirty ? (this.active ?? null) : null));
   /** Manette branchée que XInput ne voit pas : elle n'est pas lisible, mais elle n'est pas absente. */

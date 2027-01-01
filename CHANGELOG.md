@@ -6,7 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Ajouté
 - **Avant / après** dans le Stick Lab : dès qu'un réglage change, un bouton fait réécouter la version enregistrée, et son contour
-  reste visible en pointillés.
+  reste visible en pointillés. Un profil B choisi garde la priorité.
 - Historique d'un profil : « Différences » montre ce qu'une version changerait avant de la restaurer.
 
 ### Modifié

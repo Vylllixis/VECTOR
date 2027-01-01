@@ -4,6 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
+
+### Corrigé
+- Un réglage refusé bloque tout le profil : VECTOR le dit maintenant sur toutes les pages, et `Ctrl+S` explique pourquoi il n'enregistre pas.
+- Gâchettes : les curseurs ne mènent plus à un réglage refusé. Ceux que le mode numérique ignore sont grisés.
+- Zones mortes différentes en horizontal et en vertical : les deux restent visibles, et un curseur n'en écrase plus une.
+- Copier un stick vers l'autre garde le centre de chacun, qui corrige un défaut propre à chaque stick.
+- Calibration : elle ne se dit plus appliquée quand un autre réglage la bloque.
+- Stick Lab : pendant un refus, le fond montre ce qui agit vraiment.
+- Deux profils ne peuvent plus porter le même nom.
+- Messages d'erreur qui disent quoi changer, et limites « gauche » et « droite » bien nommées dans les comparaisons.
+
 ## [0.8.1] - 2027-01-01
 
 Une mise à jour plus sûre, et la sortie mieux arrêtée. Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie

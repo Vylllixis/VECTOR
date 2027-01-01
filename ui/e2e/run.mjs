@@ -95,6 +95,8 @@ try {
     await a.until('dialogue', "return !!document.querySelector('dialog form')");
     await a.click('Enregistrer');
     await a.until('profil actif', "return document.querySelector('.prof select').value==='mon-r-glage'");
+    // Le dialogue se ferme juste après : d'ici là, rien ne peut être tapé derrière lui.
+    await a.until('dialogue fermé', "return !document.querySelector('dialog')");
     const p = JSON.parse(readFileSync(join(a.dir, 'profils', 'mon-r-glage.json'), 'utf8'));
     assert.equal(p.left.output.kind, 'square');
     assert.equal(p.right.output.kind, 'native');

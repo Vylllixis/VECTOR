@@ -263,6 +263,7 @@ fn main() {
             }
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 let app = w.state::<Arc<App>>();
+                app.store().log("fermeture demandée");
                 if app.dirty.load(Ordering::Relaxed) && !app.closing.swap(true, Ordering::Relaxed) {
                     api.prevent_close();
                     let _ = w.unminimize();

@@ -11,7 +11,7 @@
   import { describe } from './response';
   import type { Frame, Pt, StickPreview, TrailPoint, Vec2 } from './types';
 
-  let { view, polar = false, trails = true, frozen = false, seconds = 1 }: { view: View; polar?: boolean; trails?: boolean; frozen?: boolean; seconds?: number } = $props();
+  let { view, polar = false, trails = true, frozen = false, seconds = 1, plain = false }: { view: View; polar?: boolean; trails?: boolean; frozen?: boolean; seconds?: number; /** Entrée seule, sans la réponse du profil. */ plain?: boolean } = $props();
 
   let canvas: HTMLCanvasElement;
   let dens: [number[], number[]] | null = null;
@@ -111,7 +111,7 @@
     const other = app.comparePreview;
     const background = (kind: 'both' | 'input' | 'output', p: Plot): void => {
       grid(p, polar);
-      if (art && shape && view !== 'density') {
+      if (art && shape && !plain && view !== 'density') {
         if (kind !== 'output') zones(p, art, shape.limit, kind === 'input');
         else mesh(p, art, cOut);
       }

@@ -4,6 +4,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Vue compacte : les deux gâchettes s'affichent sous le stick.
+
 ## [0.15.0] - 2027-01-01
 
 Voir son stick bouger pendant une partie, sans cacher le jeu.

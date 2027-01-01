@@ -48,7 +48,7 @@ augmente avec le temps. Gardez les mêmes réglages dans Synapse pour que la com
 <img src="images/suivi.png" width="760" alt="Page Calibration : suivi d'un stick, avec deux mesures d'exemple et l'écart entre elles.">
 
 Pour voir votre stick bouger pendant un essai en jeu, mettez le jeu en **mode fenêtré**, puis cliquez l'épingle **Vue compacte** du Stick Lab.
-VECTOR devient une petite fenêtre, en haut à droite de l'écran et devant les autres, avec le seul graphique du stick. Déplacez-la ou
+VECTOR devient une petite fenêtre, en haut à droite de l'écran et devant les autres, avec le graphique du stick et les deux gâchettes. Déplacez-la ou
 redimensionnez-la comme toute fenêtre. Le bouton en haut à droite ramène la fenêtre complète. D'ici là, les
 raccourcis d'enregistrement, d'annulation et de page sont sans effet. Rien n'est ajouté dans le jeu, et un jeu en
 plein écran exclusif la cachera.

@@ -1,14 +1,25 @@
 //! Stockage local versionné : profils, historique et paramètres. Écritures atomiques.
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use vector_core::profile::{builtin_profiles, valid_id, NATIVE_ID};
 use vector_core::Profile;
 
 pub const HISTORY: usize = 20;
 pub const MAX_PROFILES: usize = 200;
+
+// Fichiers de profil en cause au démarrage, par ce qu'il y a à en faire.
+const LATER: &str = "Bloqués, à retrouver en relançant VECTOR";
+const NEWER: &str = "Trop récents, à retrouver en mettant VECTOR à jour";
+const ADDED: &str = "Copies ajoutées à vos profils ou déjà présentes";
+const BACK: &str = "Abîmés, revenus à leur version précédente";
+const BAD: &str = "Abîmés, mis de côté";
+const STUCK: &str = "Laissés tels quels";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -103,6 +114,14 @@ pub struct Store {
     pub warnings: Vec<String>,
     /// Profils présents sur le disque mais non chargés : leur fichier ne doit jamais être remplacé.
     unread: Vec<String>,
+    /// Dernier contenu lu ou écrit de chaque fichier : un autre contenu vient d'ailleurs et se garde.
+    known: HashMap<PathBuf, String>,
+    /// Profil actif choisi, mais non chargé cette fois : Native le remplace sans faire oublier ce choix.
+    wanted: Option<String>,
+    /// Profils repris de l'historique : plus anciens que leur brouillon, qui reste le plus sûr.
+    rescued: Vec<String>,
+    /// Une copie de secours n'a pas pu être lue : la mettre de côté avant d'en écrire une autre.
+    draft_held: Arc<AtomicBool>,
 }
 
 pub fn now_ms() -> u64 {
@@ -110,6 +129,9 @@ pub fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
 }
+
+/// ERROR_SHARING_VIOLATION : fichier ouvert par un autre programme.
+const SHARED: i32 = 32;
 
 /// Écrit à côté puis renomme : une coupure laisse l'ancien ou le nouveau fichier, jamais un mélange.
 pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
@@ -119,25 +141,117 @@ pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
         f.write_all(text.as_bytes())?;
         f.sync_all()?;
         drop(f);
-        fs::rename(&tmp, path)
+        // Un antivirus tient parfois un instant le fichier à remplacer.
+        let mut tries = 0;
+        loop {
+            match fs::rename(&tmp, path) {
+                Err(e)
+                    if tries < 4
+                        && (e.kind() == ErrorKind::PermissionDenied
+                            || e.raw_os_error() == Some(SHARED)) =>
+                {
+                    tries += 1;
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                r => return r,
+            }
+        }
     };
     run().map_err(|e| {
         let _ = fs::remove_file(&tmp);
-        format!("Enregistrement impossible : {e}")
+        format!(
+            "Enregistrement impossible de « {} ». Le disque est peut-être plein, ou un autre programme bloque ce fichier. Détail : {e}",
+            path.file_name().unwrap_or_default().to_string_lossy()
+        )
     })
+}
+
+fn stem(f: &Path) -> String {
+    f.file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Renomme un fichier pour le garder sans le charger. Renvoie son nouveau nom, ou rien s'il est bloqué.
+fn set_apart(path: &Path, why: &str) -> Option<String> {
+    let name = format!(
+        "{}.{why}-{}",
+        path.file_name().unwrap_or_default().to_string_lossy(),
+        now_ms()
+    );
+    fs::rename(path, path.with_file_name(&name))
+        .ok()
+        .map(|()| name)
+}
+
+/// Paramètres lus champ par champ : une valeur fautive ne fait pas perdre les autres.
+/// Renvoie aussi le nom des champs revenus à leur valeur par défaut.
+fn read_settings(text: &str) -> Option<(Settings, Vec<&'static str>)> {
+    let check = |v: serde_json::Value| {
+        serde_json::from_value::<Settings>(v)
+            .ok()
+            .filter(|s| s.validate().is_ok())
+    };
+    let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    if let Some(s) = check(v.clone()) {
+        return Some((s, Vec::new()));
+    }
+    let mut good = serde_json::to_value(Settings::default()).ok()?;
+    let mut bad = Vec::new();
+    for (key, val) in v.as_object()? {
+        if good.get(key).is_none() {
+            continue;
+        }
+        let before = good[key].take();
+        // Les règles se trient une à une.
+        let list = val.as_array().filter(|_| key == "rules");
+        if let Some(list) = list {
+            let mut kept = Vec::new();
+            for r in list {
+                kept.push(r.clone());
+                good[key] = kept.clone().into();
+                if check(good.clone()).is_none() {
+                    kept.pop();
+                }
+            }
+            if kept.len() < list.len() {
+                bad.push("des règles d’activation, les autres sont gardées");
+            }
+            good[key] = kept.into();
+            continue;
+        }
+        good[key] = val.clone();
+        if check(good.clone()).is_none() {
+            good[key] = before;
+            bad.push(match key.as_str() {
+                "activeProfile" => "profil actif",
+                "compareProfile" => "profil B",
+                "rateHz" => "fréquence de lecture",
+                "accent" => "couleur",
+                "motion" => "animations",
+                "rules" => "règles d’activation",
+                _ => "option d’affichage",
+            });
+        }
+    }
+    Some((check(good)?, bad))
 }
 
 /// Lit un texte. Un fichier tenu un instant par un autre programme (antivirus, synchronisation) est relu :
 /// le croire absent ou abîmé ferait perdre son contenu au prochain enregistrement.
 pub(crate) fn read_text(path: &Path) -> std::io::Result<String> {
-    let mut tries = 0;
+    read_tries(path, &mut 10)
+}
+/// Même lecture, avec une réserve d'attentes de 100 ms à partager entre plusieurs fichiers.
+fn read_tries(path: &Path, left: &mut u32) -> std::io::Result<String> {
     loop {
         match fs::read_to_string(path) {
             Err(e)
-                if tries < 10
+                if *left > 0
                     && !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::InvalidData) =>
             {
-                tries += 1;
+                *left -= 1;
                 std::thread::sleep(std::time::Duration::from_millis(100));
             }
             r => return r,
@@ -149,7 +263,7 @@ impl Store {
     pub fn open(root: &Path) -> Result<Self, String> {
         for d in ["profils", "historique", "exports"] {
             fs::create_dir_all(root.join(d))
-                .map_err(|e| format!("Dossier de données inaccessible : {e}"))?;
+                .map_err(|e| format!("Le dossier de données est inaccessible. Vérifiez que « {} » est un dossier où vous pouvez écrire. Détail : {e}", root.join(d).display()))?;
         }
         let mut s = Self {
             root: root.into(),
@@ -157,21 +271,27 @@ impl Store {
             profiles: Vec::new(),
             warnings: Vec::new(),
             unread: Vec::new(),
+            known: HashMap::new(),
+            wanted: None,
+            rescued: Vec::new(),
+            draft_held: Arc::default(),
         };
         let path = root.join("parametres.json");
         match read_text(&path) {
-            Ok(text) => match serde_json::from_str::<Settings>(&text)
-                .map_err(|e| e.to_string())
-                .and_then(|v| v.validate().map(|()| v))
-            {
-                Ok(v) => s.settings = v,
-                Err(_) => {
-                    s.quarantine(&path, "Les paramètres étaient illisibles");
+            Ok(text) => match read_settings(&text) {
+                Some((v, bad)) => {
+                    s.settings = v;
+                    if bad.is_empty() {
+                        s.known.insert(path, text);
+                    } else {
+                        s.repair(&path, text, &bad);
+                    }
                 }
+                None => s.quarantine(&path),
             },
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) if e.kind() == ErrorKind::InvalidData => {
-                s.quarantine(&path, "Les paramètres étaient illisibles");
+                s.quarantine(&path);
             }
             // Démarrer quand même remplacerait les réglages par les valeurs par défaut.
             Err(e) => {
@@ -183,7 +303,19 @@ impl Store {
         }
         s.load_profiles()?;
         if s.get(&s.settings.active_profile).is_none() {
-            s.settings.active_profile = NATIVE_ID.into();
+            let id = std::mem::replace(&mut s.settings.active_profile, NATIVE_ID.into());
+            if s.unread.contains(&id) {
+                // Son fichier est là : le choix de la personne n'est pas oublié.
+                s.warnings.push(format!(
+                    "Votre profil actif « {id} » n’a pas pu être chargé : Native est utilisé en attendant. Il redeviendra actif au prochain lancement s’il est lisible."
+                ));
+                s.wanted = Some(id);
+            } else {
+                s.warnings.push(format!(
+                    "Votre profil actif « {id} » n’existe plus : Native est maintenant actif."
+                ));
+                let _ = s.save_settings(s.settings.clone()); // sinon ce message reviendrait à chaque lancement
+            }
         }
         if s.session_flag().exists() {
             s.warnings.push("VECTOR s’est fermé alors que la sortie était active. La manette virtuelle a été retirée par Windows et l’application redémarre en lecture seule. Si un masquage HidHide était configuré, consultez la restauration dans Diagnostic.".into());
@@ -192,26 +324,76 @@ impl Store {
         Ok(s)
     }
 
-    /// Met de côté un fichier illisible au lieu de le supprimer.
-    fn quarantine(&mut self, path: &Path, what: &str) -> bool {
-        let name = format!(
-            "{}.illisible-{}",
-            path.file_name().unwrap_or_default().to_string_lossy(),
-            now_ms()
-        );
-        let kept = fs::rename(path, path.with_file_name(&name)).is_ok();
-        self.warnings.push(if kept {
-            format!("{what} : fichier conservé sous « {name} », valeurs par défaut appliquées.")
-        } else {
-            format!(
-                "{what} : fichier bloqué ou protégé, laissé tel quel et ignoré pour cette session."
-            )
+    /// Met de côté des paramètres illisibles au lieu de les supprimer.
+    fn quarantine(&mut self, path: &Path) {
+        let what = "Les paramètres étaient illisibles : valeurs par défaut appliquées";
+        self.warnings.push(match set_apart(path, "illisible") {
+            Some(name) => format!("{what}, fichier conservé sous « {name} »."),
+            None => format!("{what}, fichier bloqué laissé tel quel."),
         });
-        kept
+    }
+
+    /// Écrit les paramètres réparés, après une copie de l'original.
+    fn repair(&mut self, path: &Path, text: String, bad: &[&str]) {
+        let name = format!("parametres.json.illisible-{}", now_ms());
+        let what = format!(
+            "Certains paramètres étaient invalides et ont été retirés ou remis à leur valeur par défaut : {}.",
+            bad.join(", ")
+        );
+        // Sans copie, le fichier reste inconnu : il sera mis de côté avant la première écriture.
+        if fs::copy(path, path.with_file_name(&name)).is_ok() {
+            self.known.insert(path.into(), text);
+            if let Ok(t) = serde_json::to_string_pretty(&self.settings) {
+                let _ = self.put(path, &t);
+            }
+            self.warnings
+                .push(format!("{what} L’original est conservé sous « {name} »."));
+        } else {
+            self.warnings.push(what);
+        }
+    }
+
+    /// Range à part un fichier présent dont le contenu n'est pas celui que VECTOR connaît : non chargé au
+    /// démarrage, ou modifié depuis par un autre programme.
+    fn set_aside(&self, path: &Path) -> Result<Option<PathBuf>, String> {
+        let blocked = |e| {
+            format!("Ce fichier a changé en dehors de VECTOR, ou n’a pas pu être lu, et sa version reste bloquée par un autre programme. Rien n’a été changé, pour ne pas la perdre. Détail : {e}")
+        };
+        match read_tries(path, &mut 3) {
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) if e.kind() != ErrorKind::InvalidData => return Err(blocked(e)),
+            Ok(t) if self.known.get(path) == Some(&t) => return Ok(None),
+            _ => {}
+        }
+        let to = path.with_file_name(format!("{}.json.ecarte-{}", stem(path), now_ms()));
+        fs::rename(path, &to).map_err(blocked)?;
+        Ok(Some(to))
+    }
+    fn say_aside(&mut self, what: &str, aside: Option<PathBuf>) {
+        if let Some(a) = aside {
+            self.warnings.push(format!(
+                "{what} avait changé en dehors de VECTOR, ou n’avait pas été chargé. Cette autre version est conservée sous « {} ».",
+                a.file_name().unwrap_or_default().to_string_lossy()
+            ));
+        }
+    }
+
+    /// Seule écriture des profils et des paramètres : jamais par-dessus un contenu venu d'ailleurs.
+    /// Renvoie le fichier mis de côté, s'il y en a un.
+    fn put(&mut self, path: &Path, text: &str) -> Result<Option<PathBuf>, String> {
+        let aside = self.set_aside(path)?;
+        if let Err(e) = write_atomic(path, text) {
+            if let Some(a) = aside {
+                let _ = fs::rename(a, path); // rien n'a été enregistré : le fichier reprend sa place
+            }
+            return Err(e);
+        }
+        self.known.insert(path.into(), text.into());
+        Ok(aside)
     }
 
     fn load_profiles(&mut self) -> Result<(), String> {
-        let mut all = builtin_profiles();
+        self.profiles = builtin_profiles();
         // Sans cette liste, un profil modifié passerait pour absent et finirait remplacé.
         let mut files: Vec<PathBuf> = fs::read_dir(self.root.join("profils"))
             .map_err(|e| format!("Dossier des profils inaccessible : {e}"))?
@@ -220,43 +402,171 @@ impl Store {
             .filter(|p| p.extension().is_some_and(|e| e == "json"))
             .collect();
         files.sort();
-        let id = |f: &Path| {
-            f.file_stem()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned()
-        };
-        self.unread = files.iter().skip(MAX_PROFILES).map(|f| id(f)).collect();
-        for f in files.into_iter().take(MAX_PROFILES) {
-            let text = fs::metadata(&f)
-                .ok()
-                .filter(|m| m.len() <= vector_core::profile::MAX_JSON as u64)
-                .and_then(|_| read_text(&f).ok());
-            if text.as_deref().is_some_and(Profile::is_newer) {
+        let extra = files.split_off(files.len().min(MAX_PROFILES));
+        self.unread = extra.iter().map(|f| stem(f)).collect();
+        // Attente partagée : cent fichiers bloqués ne doivent pas retarder la fenêtre de cent secondes.
+        let mut tries = 20;
+        let (mut notes, mut misplaced, mut broken) = (Vec::new(), Vec::new(), Vec::new());
+        for f in files {
+            let id = stem(&f);
+            let small = fs::metadata(&f).map_or(true, |m| {
+                m.is_file() && m.len() <= vector_core::profile::MAX_JSON as u64
+            });
+            let read = if small {
+                read_tries(&f, &mut tries)
+            } else {
+                Ok(String::new())
+            };
+            let text = match read {
+                Ok(t) => t,
+                Err(e) if e.kind() == ErrorKind::InvalidData => String::new(),
+                // Inaccessible n'est pas abîmé : il reviendra au prochain lancement.
+                Err(_) => {
+                    notes.push((LATER, id.clone(), format!("Profil « {id} » bloqué par un autre programme ou inaccessible : fichier laissé tel quel. Relancez VECTOR pour le retrouver.")));
+                    self.unread.push(id);
+                    continue;
+                }
+            };
+            if Profile::is_newer(&text) {
                 // Rien à réparer : il reviendra avec une version à jour.
-                self.warnings.push(format!(
-                    "Profil « {} » ignoré : il vient d’une version plus récente de VECTOR. Son fichier est conservé.",
-                    id(&f)
-                ));
-                self.unread.push(id(&f));
+                notes.push((NEWER, id.clone(), format!("Profil « {id} » ignoré : il vient d’une version plus récente de VECTOR. Son fichier est conservé, mettez VECTOR à jour pour le retrouver.")));
+                self.unread.push(id);
                 continue;
             }
-            match text.and_then(|t| Profile::from_json(&t).ok()) {
-                Some(p) if !p.is_locked() && f.file_stem().is_some_and(|s| s == p.id.as_str()) => {
-                    match all.iter_mut().find(|q| q.id == p.id) {
-                        Some(q) => *q = p,
-                        None => all.push(p),
-                    }
+            match Profile::from_json(&text) {
+                Ok(p) if !p.is_locked() && p.id.eq_ignore_ascii_case(&id) => {
+                    let path = self.path(&p.id)?;
+                    self.known.insert(path, text);
+                    self.put_in_list(p);
                 }
-                _ => {
-                    if !self.quarantine(&f, &format!("Profil « {} » illisible", id(&f))) {
-                        self.unread.push(id(&f));
-                    }
-                }
+                Ok(p) => misplaced.push((f, p)),
+                Err(_) => broken.push(f),
             }
         }
-        self.profiles = all;
+        for (f, p) in misplaced {
+            let id = stem(&f);
+            let (kind, text) = self.adopt(&f, p).map_or_else(
+                |e| {
+                    self.unread.push(id.clone());
+                    (STUCK, format!("Le fichier « {id} » n’a pas pu être ajouté à vos profils, et reste tel quel. {e}"))
+                },
+                |t| (ADDED, t),
+            );
+            notes.push((kind, id, text));
+        }
+        for f in broken {
+            let id = stem(&f);
+            let (kind, text) = self.rescue(&f, &id);
+            notes.push((kind, id, text));
+        }
+        if notes.len() > 2 {
+            // Un message par fichier chasserait les autres : regroupés par ce qu'il y a à faire.
+            let mut text = format!(
+                "{} fichiers de profil demandent votre attention. Aucun n’est effacé.",
+                notes.len()
+            );
+            for kind in [LATER, NEWER, ADDED, BACK, BAD, STUCK] {
+                let all: Vec<_> = notes
+                    .iter()
+                    .filter(|n| n.0 == kind)
+                    .map(|n| n.1.as_str())
+                    .collect();
+                if !all.is_empty() {
+                    let more = if all.len() > 6 { "…" } else { "" };
+                    text += &format!(" {kind} : {}{more}.", all[..all.len().min(6)].join(", "));
+                }
+            }
+            self.warnings.push(text);
+        } else {
+            self.warnings.extend(notes.into_iter().map(|n| n.2));
+        }
+        if !extra.is_empty() {
+            self.warnings.push(format!(
+                "{} profils ne sont pas chargés : VECTOR en accepte {MAX_PROFILES}. Leurs fichiers sont conservés.",
+                extra.len()
+            ));
+        }
         Ok(())
+    }
+
+    fn put_in_list(&mut self, p: Profile) {
+        match self.profiles.iter_mut().find(|q| q.id == p.id) {
+            Some(q) => *q = p,
+            None => self.profiles.push(p),
+        }
+    }
+
+    /// Profil valide rangé sous un autre nom que le sien : copie faite à la main, ou conflit de synchronisation.
+    /// Il rejoint la liste sous un nom libre, et l'original est conservé.
+    fn adopt(&mut self, f: &Path, mut p: Profile) -> Result<String, String> {
+        let same = |q: &Profile| {
+            q.left == p.left
+                && q.right == p.right
+                && q.lt == p.lt
+                && q.rt == p.rt
+                && q.name == p.name
+                && q.buttons == p.buttons
+        };
+        let from = stem(f);
+        let away = f.with_file_name(format!("{from}.json.ecarte-{}", now_ms()));
+        let moved = || fs::rename(f, &away).map_err(|e| e.to_string());
+        let kept = away.file_name().unwrap_or_default().to_string_lossy();
+        if let Some(q) = self.get(&p.id).filter(|q| same(q)) {
+            let name = q.name.clone();
+            moved()?;
+            return Ok(format!("Le fichier « {from} » répète le profil « {name} » : il est conservé sous « {kept} »."));
+        }
+        if self.profiles.len() >= MAX_PROFILES {
+            return Err("Nombre maximal de profils atteint.".into());
+        }
+        if self.profiles.iter().any(|q| q.name == p.name) {
+            p.name = p.name.chars().take(52).collect::<String>() + " (copie)";
+        }
+        p.id = self.fresh_id(&p.name);
+        p.builtin = false;
+        let path = self.path(&p.id)?;
+        self.put(&path, &p.to_json())?;
+        if let Err(e) = moved() {
+            // Gardé aux deux endroits, il reviendrait en double à chaque lancement.
+            let _ = fs::remove_file(&path);
+            self.known.remove(&path);
+            return Err(e);
+        }
+        let text = format!("Le fichier « {from} » a été ajouté à vos profils sous le nom « {} ». L’original est conservé sous « {kept} ».", p.name);
+        self.put_in_list(p);
+        Ok(text)
+    }
+
+    /// Profil abîmé : mis de côté, puis remplacé par sa dernière version saine de l'historique.
+    fn rescue(&mut self, f: &Path, id: &str) -> (&'static str, String) {
+        let Some(name) = set_apart(f, "illisible") else {
+            self.unread.push(id.into());
+            return (STUCK, format!("Profil « {id} » illisible : fichier bloqué ou protégé, laissé tel quel et ignoré pour cette session."));
+        };
+        let old = self.history(id).ok().and_then(|revs| {
+            revs.iter()
+                .find_map(|r| self.revision(id, &r.rev).ok())
+                .filter(|p| p.id == id && !p.is_locked())
+        });
+        let Some(p) = old else {
+            return (BAD, format!("Profil « {id} » illisible, aucune version précédente à reprendre : fichier conservé sous « {name} »."));
+        };
+        let what = format!(
+            "Profil « {} » illisible : sa version précédente a été reprise de l’historique.",
+            p.name
+        );
+        let done = self.path(id).and_then(|path| self.put(&path, &p.to_json()));
+        self.rescued.push(id.into());
+        self.put_in_list(p);
+        if done.is_ok() {
+            return (
+                BACK,
+                format!("{what} Le fichier abîmé est conservé sous « {name} »."),
+            );
+        }
+        // Le fichier abîmé reprend sa place : sans lui, le prochain lancement ne retenterait rien.
+        let _ = fs::rename(f.with_file_name(&name), f);
+        (BACK, format!("{what} Elle n’a pas pu être écrite sur le disque : VECTOR réessaiera au prochain lancement."))
     }
 
     /// Dossier des données, et celui des fichiers exportés.
@@ -291,12 +601,26 @@ impl Store {
 
     pub fn save_settings(&mut self, s: Settings) -> Result<(), String> {
         s.validate()?;
-        write_atomic(
-            &self.root.join("parametres.json"),
-            &serde_json::to_string_pretty(&s).map_err(|e| e.to_string())?,
-        )?;
+        let mut disk = s.clone();
+        if let Some(id) = self
+            .wanted
+            .as_ref()
+            .filter(|_| s.active_profile == NATIVE_ID)
+        {
+            disk.active_profile.clone_from(id);
+        }
+        let text = serde_json::to_string_pretty(&disk).map_err(|e| e.to_string())?;
+        let aside = self.put(&self.root.join("parametres.json"), &text)?;
+        self.say_aside("Le fichier des paramètres", aside);
         self.settings = s;
         Ok(())
+    }
+    /// Choix explicite d'un profil : il remplace aussi celui qui n'avait pas pu être chargé.
+    pub fn choose(&mut self, id: &str) -> Result<(), String> {
+        let before = self.wanted.take();
+        let mut s = self.settings.clone();
+        s.active_profile = id.into();
+        self.save_settings(s).inspect_err(|_| self.wanted = before)
     }
 
     pub fn save(&mut self, mut p: Profile) -> Result<Profile, String> {
@@ -312,39 +636,11 @@ impl Store {
         }
         p.updated_at = now_ms();
         let path = self.path(&p.id)?;
-        let aside = self.set_aside(&p.id, &path)?;
-        if let Err(e) = write_atomic(&path, &p.to_json()) {
-            if let Some(a) = aside {
-                let _ = fs::rename(a, &path); // rien n'a été enregistré : le fichier reprend sa place
-            }
-            return Err(e);
-        }
+        let aside = self.put(&path, &p.to_json())?;
         self.unread.retain(|u| !u.eq_ignore_ascii_case(&p.id));
-        if let Some(a) = aside {
-            self.warnings.push(format!(
-                "Une autre version de « {} », non chargée au démarrage, est conservée sous « {} ».",
-                p.name,
-                a.file_name().unwrap_or_default().to_string_lossy()
-            ));
-        }
-        match self.profiles.iter_mut().find(|q| q.id == p.id) {
-            Some(q) => *q = p.clone(),
-            None => self.profiles.push(p.clone()),
-        }
+        self.say_aside(&format!("Le profil « {} »", p.name), aside);
+        self.put_in_list(p.clone());
         Ok(p)
-    }
-
-    /// Range à part un fichier présent mais non chargé, avant d'écrire sous le même nom.
-    fn set_aside(&self, id: &str, from: &Path) -> Result<Option<PathBuf>, String> {
-        // Windows ne distingue pas les majuscules dans un nom de fichier.
-        if !self.unread.iter().any(|u| u.eq_ignore_ascii_case(id)) || !from.exists() {
-            return Ok(None);
-        }
-        let to = from.with_file_name(format!("{id}.json.ecarte-{}", now_ms()));
-        fs::rename(from, &to).map_err(|e| {
-            format!("Une version de ce profil n’a pas pu être lue au démarrage et reste bloquée. Rien n’a été enregistré, pour ne pas la remplacer : {e}")
-        })?;
-        Ok(Some(to))
     }
 
     fn archive(&self, p: &Profile) -> Result<(), String> {
@@ -503,18 +799,40 @@ impl Store {
         let file = self.path(id)?;
         let before = self.settings.clone();
         self.save_settings(s)?;
-        if let Err(e) = fs::remove_file(file) {
-            let _ = self.save_settings(before);
-            return Err(format!("Suppression impossible : {e}"));
+        let gone = self.set_aside(&file).and_then(|aside| match aside {
+            None => match fs::remove_file(&file) {
+                Err(e) if e.kind() != ErrorKind::NotFound => {
+                    Err(format!("Suppression impossible : {e}"))
+                }
+                _ => Ok(None),
+            },
+            a => Ok(a),
+        });
+        match gone {
+            Ok(aside) => self.say_aside(&format!("Le profil « {} »", p.name), aside),
+            Err(e) => {
+                let _ = self.save_settings(before);
+                return Err(e);
+            }
         }
+        self.known.remove(&file);
         self.profiles.retain(|q| q.id != id);
         Ok(())
     }
 
     pub fn export(&self, id: &str) -> Result<PathBuf, String> {
         let p = self.get(id).ok_or("Profil introuvable.")?;
-        let f = self.root.join("exports").join(format!("{id}.vector.json"));
-        write_atomic(&f, &p.to_json())?;
+        let text = p.to_json();
+        // Un export sert parfois de sauvegarde : le suivant ne le remplace pas.
+        let f = (1..)
+            .map(|i| match i {
+                1 => format!("{id}.vector.json"),
+                i => format!("{id}-export{i}.vector.json"),
+            })
+            .map(|n| self.root.join("exports").join(n))
+            .find(|f| !f.exists() || fs::read_to_string(f).is_ok_and(|t| t == text))
+            .ok_or("Export impossible.")?;
+        write_atomic(&f, &text)?;
         Ok(f)
     }
 
@@ -531,12 +849,23 @@ impl Store {
     /// l'arrêt de Windows. Fournie sous forme de fonction : l'écriture ne bloque pas le reste des données.
     pub fn draft_writer(&self) -> impl Fn(Option<&Profile>) -> Result<(), String> + Send + 'static {
         let path = self.draft_path();
-        move |p| match p {
-            Some(p) => write_atomic(&path, &p.to_json()),
-            None => match fs::remove_file(&path) {
-                Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
-                _ => Ok(()),
-            },
+        let held = self.draft_held.clone();
+        move |p| {
+            if held.load(Ordering::Relaxed) {
+                if path.exists() && set_apart(&path, "ecarte").is_none() {
+                    return Err(
+                        "Une ancienne copie de secours est bloquée par un autre programme.".into(),
+                    );
+                }
+                held.store(false, Ordering::Relaxed);
+            }
+            match p {
+                Some(p) => write_atomic(&path, &p.to_json()),
+                None => match fs::remove_file(&path) {
+                    Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
+                    _ => Ok(()),
+                },
+            }
         }
     }
     /// Vrai si `p` porte d'autres réglages que le profil actif enregistré. La date ne compte pas.
@@ -552,6 +881,14 @@ impl Store {
             Err(e) if e.kind() == ErrorKind::NotFound => return None,
             r => r.ok().and_then(|t| Profile::from_json(&t).ok()),
         };
+        if found
+            .as_ref()
+            .is_some_and(|p| self.wanted.as_ref() == Some(&p.id))
+        {
+            // Son profil reviendra peut-être au prochain lancement : il l'attend, sauf nouveau brouillon d'ici là.
+            self.draft_held.store(true, Ordering::Relaxed);
+            return None;
+        }
         if let Some(mut p) = found.filter(|p| p.id == self.active().id) {
             if !self.differs(&p) {
                 let _ = fs::remove_file(&path); // déjà enregistré
@@ -559,17 +896,20 @@ impl Store {
             }
             // Une autre date : le profil a été enregistré depuis, par une version qui ignorait cette copie.
             // Si le profil lui-même n'a pas pu être chargé, cette copie est au contraire le plus sûr.
-            if p.updated_at == self.active().updated_at || self.unread.contains(&p.id) {
+            if p.updated_at == self.active().updated_at
+                || self.unread.contains(&p.id)
+                || self.rescued.contains(&p.id)
+            {
                 p.updated_at = self.active().updated_at;
                 return Some(p);
             }
         }
-        let name = format!("brouillon.json.ecarte-{}", now_ms());
-        if fs::rename(&path, path.with_file_name(&name)).is_ok() {
-            self.warnings.push(format!(
-                "Des réglages non enregistrés n’ont pas pu être repris. Ils sont conservés sous « {name} »."
-            ));
-        }
+        self.warnings.push(if let Some(name) = set_apart(&path, "ecarte") {
+            format!("Des réglages non enregistrés n’ont pas pu être repris. Ils sont conservés sous « {name} ».")
+        } else {
+            self.draft_held.store(true, Ordering::Relaxed);
+            "Des réglages non enregistrés n’ont pas pu être repris : leur fichier « brouillon.json » est bloqué par un autre programme. Il sera conservé à part.".into()
+        });
         None
     }
 

@@ -25,7 +25,8 @@
     if (app.dirty) app.toast('warn', 'Enregistrez ou annulez d’abord les modifications en cours.');
     return !app.dirty;
   };
-  async function submit(): Promise<void> {
+  const submit = (): Promise<void> => app.once(apply);
+  async function apply(): Promise<void> {
     const d = dialog;
     if (!d) return;
     await app.leaveB();
@@ -41,7 +42,7 @@
     if (d.kind === 'delete') {
       // La suppression retire aussi les règles et le profil B associés.
       const wasActive = d.p.id === app.settings.activeProfile;
-      app.settings = (await api.boot()).settings;
+      await app.syncSettings();
       if (wasActive) return void (await app.reload());
     }
     await refresh(d.p.id);
@@ -55,7 +56,8 @@
     }
   }
   /** Restaure une version de l'historique, ou la version fournie. */
-  async function restore(p: Profile, rev: string | null): Promise<void> {
+  const restore = (p: Profile, rev: string | null): Promise<void> => app.once(() => bringBack(p, rev));
+  async function bringBack(p: Profile, rev: string | null): Promise<void> {
     if (p.id === app.settings.activeProfile && !guard()) return;
     await app.leaveB();
     if (!(await app.run(() => (rev ? api.restore(p.id, rev) : api.resetBuiltin(p.id))))) return;
@@ -74,7 +76,13 @@
       app.toast('ok', `Profil « ${p.name} » importé.`);
     }
   }
-  const rules = async (r: Rule[]): Promise<boolean> => app.saveSettings({ rules: r });
+  let removed = 0;
+  /** La règle suivante remonte sous le curseur : un double clic ne doit pas la supprimer aussi. */
+  const removeRule = (r: Rule): void => {
+    if (performance.now() - removed < 600) return;
+    removed = performance.now();
+    void app.saveSettings((s) => ({ rules: s.rules.filter((x) => x.exe !== r.exe) }));
+  };
   const LOCKED = 'Native est verrouillé pour rester une référence. Dupliquez-le pour obtenir un profil modifiable.';
 </script>
 
@@ -109,8 +117,8 @@
     <p>Active un profil au lancement d’un programme. VECTOR lit seulement la liste des noms d’exécutables, toutes les deux secondes, sans ouvrir ces programmes. La sortie n’est jamais activée automatiquement.</p>
     <div style="max-width:560px">
       <Toggle label="Suivre les programmes lancés" checked={app.settings.autoProfiles} onchange={(v) => void app.saveSettings({ autoProfiles: v })} />
-      {#each app.settings.rules as r, i (r.exe)}<div class="row rule"><span class="mono grow">{r.exe}</span><Icon name="right" size={14} /><span class="grow">{app.profiles.find((p) => p.id === r.profile)?.name ?? r.profile}</span><button class="btn ghost icon" aria-label="Supprimer la règle {r.exe}" onclick={() => rules(app.settings.rules.filter((_, k) => k !== i))}><Icon name="trash" size={16} /></button></div>{/each}
-      <form class="row wrap" onsubmit={async (e) => { e.preventDefault(); const x = exe.trim(); if (app.settings.rules.some((r) => r.exe.toLowerCase() === x.toLowerCase())) return app.toast('warn', 'Une règle existe déjà pour ce programme.'); if (await rules([...app.settings.rules, { exe: x, profile: target }])) exe = ''; }}>
+      {#each app.settings.rules as r}<div class="row rule"><span class="mono grow">{r.exe}</span><Icon name="right" size={14} /><span class="grow">{app.profiles.find((p) => p.id === r.profile)?.name ?? r.profile}</span><button class="btn ghost icon" aria-label="Supprimer la règle {r.exe}" onclick={() => removeRule(r)}><Icon name="trash" size={16} /></button></div>{/each}
+      <form class="row wrap" onsubmit={async (e) => { e.preventDefault(); const x = exe.trim(); if (app.settings.rules.some((r) => r.exe.toLowerCase() === x.toLowerCase())) return app.toast('warn', 'Une règle existe déjà pour ce programme.'); if (await app.saveSettings((s) => (s.rules.some((r) => r.exe.toLowerCase() === x.toLowerCase()) ? {} : { rules: [...s.rules, { exe: x, profile: target }] }))) exe = ''; }}>
         <input class="input grow" placeholder="RocketLeague.exe" aria-label="Nom de l’exécutable" bind:value={exe} required />
         <select class="select" aria-label="Profil associé" bind:value={target}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select>
         <button class="btn"><Icon name="plus" />Ajouter</button></form>

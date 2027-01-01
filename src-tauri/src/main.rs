@@ -5,7 +5,8 @@ mod commands;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::thread::Thread;
 use std::time::Duration;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use vector_core::Profile;
@@ -39,6 +40,8 @@ pub struct App {
     pub copy: Mutex<DraftWriter>,
     /// Confirmation de fermeture en attente : une seconde demande ferme sans condition.
     pub closing: AtomicBool,
+    /// Fil d'arrière-plan, réveillé quand la copie de secours ne doit plus exister.
+    worker: OnceLock<Thread>,
 }
 impl App {
     pub fn store(&self) -> MutexGuard<'_, Store> {
@@ -53,8 +56,13 @@ impl App {
     pub fn set_draft(&self, p: Option<Profile>) {
         let mut d = self.draft();
         if d.profile != p {
+            // Un brouillon abandonné reviendrait après un arrêt brutal : sa copie n'attend pas deux secondes.
+            let gone = p.is_none();
             d.profile = p;
             d.pending = true;
+            if let Some(t) = self.worker.get().filter(|_| gone) {
+                t.unpark();
+            }
         }
     }
     /// Plus rien à enregistrer.
@@ -123,11 +131,12 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 
 /// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
 fn background(handle: tauri::AppHandle) {
+    let app = handle.state::<Arc<App>>();
+    let _ = app.worker.set(std::thread::current());
     let mut last: Option<(String, String)> = None;
     let mut seen = 0;
     loop {
-        std::thread::sleep(Duration::from_secs(2));
-        let app = handle.state::<Arc<App>>();
+        std::thread::park_timeout(Duration::from_secs(2));
         app.flush_draft();
         for w in std::mem::take(&mut app.store().warnings) {
             app.engine.notify("warn", w);
@@ -157,14 +166,14 @@ fn background(handle: tauri::AppHandle) {
             continue;
         }
         if let Some((exe, id)) = &hit {
-            if app.dirty.load(Ordering::Relaxed) || app.current_draft().is_some() {
+            let done = commands::activate_if_clean(&app, id);
+            if let Ok(false) = done {
                 // Pas de changement différé : il surprendrait en pleine partie, juste après un enregistrement.
                 app.engine.notify("warn", format!("{exe} détecté : profil inchangé, car des réglages ne sont pas enregistrés. Choisissez son profil en haut de la fenêtre si besoin."));
-                last = hit;
-                continue;
             }
-            match commands::activate_profile(&app, id) {
-                Ok(_) => {
+            match done {
+                Ok(false) => {}
+                Ok(true) => {
                     app.engine
                         .notify("info", format!("{exe} détecté : profil associé activé."));
                     let _ = handle.emit("profile-changed", id);
@@ -236,6 +245,7 @@ fn main() {
             ..Draft::default()
         }),
         closing: AtomicBool::new(false),
+        worker: OnceLock::new(),
     });
     let shared = app.clone();
     let (owner, late) = (app.clone(), app.clone());

@@ -1,7 +1,7 @@
 // Test d'intégration : parcours complet dans la vraie application. Usage : node e2e/run.mjs <vector.exe> [dossier de captures]
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { launch, sleep } from './app.mjs';
 
 const [exe, shots] = process.argv.slice(2);
@@ -35,7 +35,7 @@ const closeDialog = async () => {
 const CTRL = 2;
 
 try {
-  await a.until('démarrage', "return !!document.querySelector('.shell')");
+  await a.ready();
   await test('la fenêtre tient dans l’écran', async () => {
     const w = await a.ev('return [screenX,screenY,outerWidth,outerHeight,screen.availWidth,screen.availHeight]');
     console.log('     fenêtre et écran :', w.join(' '));
@@ -145,6 +145,9 @@ try {
     await a.until('rayon', "return document.querySelectorAll('aside circle.h')[2].getAttribute('aria-valuenow')==='0.8'");
     const v = await a.ev("return [...document.querySelectorAll('aside circle.h')].map(c=>c.getAttribute('aria-valuenow'))");
     for (const i of [2, 6, 10, 14]) assert.equal(v[i], '0.8');
+    // Un seul arrêt de tabulation ; gauche passe au point suivant, que règle le champ exact.
+    await a.key('ArrowLeft', 'ArrowLeft');
+    await a.until('point suivant', "const h=[...document.querySelectorAll('aside circle.h')];return h.indexOf(document.activeElement)===3&&h.filter(c=>c.getAttribute('tabindex')==='0').length===1&&!!document.querySelector('[aria-label=\"Rayon à 67,5°, valeur exacte\"]')");
     await shot('lab-libre');
   });
   await test('éditeur de courbe : points, clavier, suppression', async () => {
@@ -215,10 +218,80 @@ try {
   await test('fermeture avec brouillon : confirmation, puis rester', async () => {
     a.askClose();
     await a.until('confirmation', "return document.querySelector('dialog')?.innerText.includes('Quitter sans enregistrer')");
-    await a.click('Rester dans VECTOR');
+    // Alt+F4 puis Entrée par réflexe : le choix sans perte a le focus.
+    assert.equal(await a.ev('return document.activeElement.textContent.trim()'), 'Rester dans VECTOR');
+    await a.key('Enter', 'Enter');
     await a.until('fermé', "return !document.querySelector('dialog')");
     await a.click('Abandonner les modifications');
     await a.until('propre', "return !document.querySelector('.dirty')");
+  });
+  await test('valeur tapée sans être validée : fermer la signale', async () => {
+    await a.click('Stick Lab');
+    const inner = '[aria-label="Intérieure, valeur exacte"]';
+    await a.until('champ', `return !!document.querySelector('${inner}')`);
+    const before = await a.ev(`return document.querySelector('${inner}').value`);
+    await a.ev(`const e=document.querySelector('${inner}');e.focus();e.select()`);
+    await a.cmd('Input.insertText', { text: '21' });
+    await sleep(300);
+    a.askClose();
+    await a.until('confirmation', "return document.querySelector('dialog')?.innerText.includes('Quitter sans enregistrer')");
+    await a.click('Rester dans VECTOR');
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    if (await a.ev("return !!document.querySelector('.dirty')")) await a.click('Abandonner les modifications');
+    await a.until('valeur rendue', `return document.querySelector('${inner}').value==='${before}'&&!document.querySelector('.dirty')`);
+  });
+  await test('programme associé : l’interface suit le moteur, une frappe en cours l’en empêche', async () => {
+    const s = (await a.inv('boot')).settings;
+    const mine = s.activeProfile;
+    const rules = (on) => a.inv('save_settings', { settings: { ...s, autoProfiles: on, rules: on ? [{ exe: basename(exe), profile: 'native' }] : [] } });
+    await rules(true);
+    await a.until('profil suivi', "return document.querySelector('.prof select').value==='native'", 15000);
+    assert.equal((await a.inv('boot')).settings.activeProfile, 'native');
+    await rules(false);
+    await sleep(3000); // le fil d'arrière-plan oublie le programme
+    await select('.prof select', mine);
+    await a.until('retour', `return (await window.__TAURI_INTERNALS__.invoke('boot')).settings.activeProfile==='${mine}'`);
+    await sleep(300);
+    const inner = '[aria-label="Intérieure, valeur exacte"]';
+    await a.ev(`const e=document.querySelector('${inner}');e.focus();e.select()`);
+    await a.cmd('Input.insertText', { text: '21' });
+    await sleep(300);
+    await rules(true);
+    await a.until('refus expliqué', "return document.querySelector('.toasts').innerText.includes('profil inchangé')", 15000);
+    assert.equal((await a.inv('boot')).settings.activeProfile, mine);
+    await rules(false);
+    await a.key('Escape', 'Escape');
+    await a.until('frappe annulée', `return document.querySelector('${inner}').value!=='21'&&!document.querySelector('.dirty')`);
+  });
+  await test('double validation : un seul profil créé, une seule règle supprimée', async () => {
+    await a.click('Profils');
+    await a.until('liste', "return !!document.querySelector('.list li')");
+    const count = async () => (await a.inv('boot')).profiles.length;
+    const before = await count();
+    await a.ev("[...document.querySelectorAll('.list li:first-child .acts button')].find(b=>b.innerText.trim()==='Dupliquer').click()");
+    await a.until('dialogue', "return !!document.querySelector('dialog form')");
+    await a.ev("const f=document.querySelector('dialog form');f.requestSubmit();f.requestSubmit()");
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    await sleep(400);
+    const list = (await a.inv('boot')).profiles;
+    assert.equal(list.length, before + 1);
+    for (const x of ['un.exe', 'deux.exe']) {
+      await a.ev(`const e=document.querySelector('[aria-label="Nom de l’exécutable"]');e.value='${x}';e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit();e.form.requestSubmit()`);
+      await a.until(x, `return !!document.querySelector('[aria-label="Supprimer la règle ${x}"]')`);
+    }
+    await a.ev("const b=()=>document.querySelector('.rule button');b().click();await new Promise(r=>setTimeout(r,250));b().click()");
+    await sleep(400);
+    assert.deepEqual((await a.inv('boot')).settings.rules.map((r) => r.exe), ['deux.exe']);
+    await sleep(400);
+    await a.ev("document.querySelector('.rule button').click()");
+    await a.until('règles vides', "return !document.querySelector('.rule')");
+    // Le double créé pour l'essai est retiré par le même chemin que la personne.
+    await a.ev(`document.querySelector('.list [aria-label="Supprimer Native (copie)"]').click()`);
+    await a.until('dialogue', "return !!document.querySelector('dialog form')");
+    await a.ev("document.querySelector('dialog form').requestSubmit()");
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    await sleep(300);
+    assert.equal(await count(), before);
   });
   await test('import refusé si invalide, export relisible', async () => {
     await assert.rejects(a.inv('import_profile', { text: '{"schema":1,"id":"x"}' }), /Profil invalide/);
@@ -391,12 +464,51 @@ try {
     await a.key('Escape', 'Escape');
     await a.until('effacé', `return ${spoken}===''`);
   });
+  await test('clavier seul : rien ne change ni ne se perd par surprise', async () => {
+    // Une touche simulée ne recharge pas forcément la page : c'est le refus lui-même qui est vérifié.
+    for (const key of ['F3', 'F5', 'F7']) assert.equal(await a.ev(`return dispatchEvent(new KeyboardEvent('keydown',{key:'${key}',cancelable:true}))`), false, key);
+    // Une flèche sur la liste fermée l'ouvre, sans activer le profil voisin.
+    await a.ev("document.querySelector('.prof select').focus()");
+    assert.ok(await a.ev("return document.querySelector('.prof select').selectedIndex") > 0);
+    await a.key('ArrowUp', 'ArrowUp');
+    await a.until('liste ouverte', "return document.querySelector('.prof select').matches(':open')");
+    await sleep(200);
+    await a.ev('document.activeElement.blur()');
+    assert.equal((await a.inv('boot')).settings.activeProfile, 'mon-r-glage');
+    const inner = '[aria-label="Intérieure, valeur exacte"]';
+    await a.ev(`const e=document.querySelector('${inner}');e.focus();e.select()`);
+    // Échap rend la valeur, et n'agit que sur la frappe.
+    await a.cmd('Input.insertText', { text: '33' });
+    const toasts = await a.ev("return document.querySelectorAll('.toast').length");
+    await a.key('Escape', 'Escape');
+    await a.until('frappe annulée', `return document.querySelector('${inner}').value==='7,5'`);
+    assert.equal(await a.ev("return document.querySelectorAll('.toast').length"), toasts);
+    await a.ev(`document.querySelector('${inner}').select()`);
+    await a.cmd('Input.insertText', { text: '20' });
+    await a.key('ArrowUp', 'ArrowUp');
+    await a.until('ajustée depuis la valeur tapée', `return document.querySelector('${inner}').value==='20,1'`);
+    await a.key('z', 'KeyZ', CTRL);
+    await a.until('annulé sans quitter le champ', `return document.querySelector('${inner}').value==='7,5'&&!document.querySelector('.dirty')`);
+    // Fenêtre étroite : Échap referme le panneau et rend le focus à son bouton.
+    await a.size(780, 560);
+    await sleep(300);
+    if (!(await a.ev("return !!document.querySelector('aside select')"))) await a.click('Panneau de réglages');
+    await a.until('panneau', "return !!document.querySelector('aside select')");
+    await a.ev("document.querySelector('aside select').focus()");
+    await a.key('Escape', 'Escape');
+    await a.until('panneau fermé', "return !document.querySelector('aside')&&document.activeElement.getAttribute('aria-label')==='Panneau de réglages'");
+    await a.size(1360, 860);
+    await a.key('7', 'Digit7', CTRL);
+    await a.until('contenu prêt à défiler', "return document.querySelector('h1')?.innerText==='Diagnostic'&&document.activeElement.classList.contains('page')");
+  });
   await test('débutant : indisponibilités expliquées, sortie de la simulation proposée', async () => {
     const acts = ".list li:first-child .acts button";
     await a.click('Profils');
     await a.until('liste', `return !!document.querySelector('${acts}')`);
     await a.ev(`document.querySelector('${acts}[aria-label^=Supprimer]').click()`);
     await a.until('raison', "return document.querySelector('.toasts').innerText.includes('ne peut pas être supprimé')");
+    await a.key('Escape', 'Escape');
+    await a.until('message fermé', "return !document.querySelector('.toasts').innerText.includes('ne peut pas être supprimé')");
     assert.equal(await a.ev("return !!document.querySelector('dialog')"), false);
     await a.inv('set_signal', { signal: 'rotation', seed: 1 });
     await a.click('Calibration');
@@ -424,8 +536,12 @@ try {
     await a.until('page', "return document.querySelector('h1')?.innerText==='Paramètres'");
     await a.click('Réduites');
     await a.until('réduites', "return document.documentElement.dataset.motion==='reduced'");
-    await a.click('Orange');
-    await a.until('accent', "return document.documentElement.style.getPropertyValue('--accent')==='#FFA86B'");
+    // Deux paramètres changés dans le même instant : aucun ne doit effacer l'autre.
+    await a.ev("const b=(l)=>[...document.querySelectorAll('.page button')].find(x=>(x.getAttribute('aria-label')??x.textContent.trim())===l);b('Complètes').click();b('Orange').click();b('Réduites').click()");
+    await a.until('accent', "return document.documentElement.style.getPropertyValue('--accent')==='#FFA86B'&&document.documentElement.dataset.motion==='reduced'");
+    await sleep(300);
+    const kept = (await a.inv('boot')).settings;
+    assert.deepEqual([kept.accent, kept.motion], ['#FFA86B', 'reduced']);
     await shot('parametres');
     await assert.rejects(a.inv('save_settings', { settings: { ...s, accent: 'red' } }), /accent/);
   });
@@ -458,7 +574,7 @@ try {
     writeFileSync(join(a.dir, 'profils', 'casse.json'), '{');
     writeFileSync(join(a.dir, 'sortie-active'), '1');
     a = await launch(exe, { data: a.dir, port: 9334 });
-    await a.until('démarrage', "return !!document.querySelector('.shell')");
+    await a.ready();
     const b = await a.inv('boot');
     assert.equal(b.settings.activeProfile, 'mon-r-glage');
     assert.equal(b.settings.accent, '#FFA86B');

@@ -28,7 +28,8 @@ pub fn take_over(old: &Path, root: &Path) -> Vec<String> {
     if list.lines().any(|l| l == id) {
         return Vec::new();
     }
-    match copy_all(old, root) {
+    let mut notes = Vec::new();
+    let mut told = match copy_all(old, root, &mut notes) {
         Ok((n, bad)) => {
             // Un marqueur non écrit ne fait que retenter une copie sans effet.
             let _ = write_atomic(&root.join(DONE), &format!("{list}{id}\n"));
@@ -40,14 +41,20 @@ pub fn take_over(old: &Path, root: &Path) -> Vec<String> {
             v
         }
         Err(e) => vec![format!("L’ancien dossier « data » n’a pas pu être copié en entier : {e}. Il est intact, VECTOR réessaiera au prochain lancement.")],
-    }
+    };
+    told.append(&mut notes);
+    told
 }
 
 fn same(a: &Path, b: &Path) -> bool {
     matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
-fn copy_all(old: &Path, root: &Path) -> Result<(usize, Vec<String>), String> {
+fn copy_all(
+    old: &Path,
+    root: &Path,
+    notes: &mut Vec<String>,
+) -> Result<(usize, Vec<String>), String> {
     for d in ["profils", "historique", "exports"] {
         fs::create_dir_all(root.join(d)).map_err(|e| e.to_string())?;
     }
@@ -61,6 +68,19 @@ fn copy_all(old: &Path, root: &Path) -> Result<(usize, Vec<String>), String> {
         if !to.exists() {
             // Un historique sans profil : repris une première fois, puis supprimé par l'utilisateur.
             if root.join("historique").join(id).is_dir() {
+                continue;
+            }
+            // Rangé sous un autre nom que le sien : ajouté à part, sinon une reprise retentée le doublerait.
+            let other = f
+                .extension()
+                .is_some_and(|e| e == "json")
+                .then(|| read_text(&f).ok())
+                .flatten();
+            if let Some(p) = other
+                .and_then(|t| Profile::from_json(&t).ok())
+                .filter(|p| !id.eq_ignore_ascii_case(&p.id))
+            {
+                apart.push(p);
                 continue;
             }
             if let Err(e) = copy(&f, &to) {
@@ -102,6 +122,8 @@ fn copy_all(old: &Path, root: &Path) -> Result<(usize, Vec<String>), String> {
     }
     if !apart.is_empty() {
         let mut s = Store::open(root)?;
+        // Ce que cette ouverture met de côté ne sera plus annoncé par la suivante.
+        notes.append(&mut s.warnings);
         for p in apart {
             if !s.profiles.iter().any(|q| content(q) == content(&p)) {
                 s.import(&p.to_json())?;

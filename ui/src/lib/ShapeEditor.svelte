@@ -11,6 +11,19 @@
   let sel = $state(0);
   let info = $derived(SHAPES.find((s) => s.id === shape.kind));
   let n = $derived(shape.radii.length);
+  /** Point choisi, toujours dans le contour actuel : annuler peut en retirer. */
+  let at = $derived(sel % n);
+  let svg = $state<SVGSVGElement>();
+  /** Un seul arrêt de tabulation : gauche et droite changent de point, haut et bas son rayon. */
+  const keys = (e: KeyboardEvent, i: number, r: number): void => {
+    const turn = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0;
+    const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (!turn && !d) return;
+    e.preventDefault();
+    if (d) return setR(i, r + d * (e.shiftKey ? 0.05 : 0.005));
+    sel = (i + turn + n) % n;
+    svg?.querySelectorAll<SVGElement>('.h')[sel]?.focus();
+  };
   const S = 100;
   const pos = (i: number, r: number): [number, number] => [S * r * Math.cos((i / n) * 2 * Math.PI), -S * r * Math.sin((i / n) * 2 * Math.PI)];
 
@@ -85,17 +98,17 @@
 {:else if shape.kind === 'superellipse'}
   <Field label="Exposant" value={shape.n} def={def.n} min={0.5} max={20} step={0.1} unit="raw" hint="1 : losange. 2 : cercle. Au-delà : vers le carré." tech="Contour |x|ⁿ + |y|ⁿ = 1. Sous 1, les côtés se creusent." onchange={(v) => onedit('n', (s) => (s.n = v))} />
 {:else if shape.kind === 'free'}
-  <svg viewBox="-150 -150 300 300" role="group" aria-label="Rayon maximal par angle">
+  <svg viewBox="-150 -150 300 300" role="group" aria-label="Rayon maximal par angle. Gauche et droite changent de point, haut et bas son rayon." bind:this={svg}>
     <circle r={S} class="g" /><path class="g" d="M-145 0H145M0 -145V145M-100 -100H100V100H-100Z" />
     <path class="shape" d={outline} />
     {#each shape.radii as r, i (i)}
       {@const p = pos(i, r)}
-      <circle class="h" class:sel={twins(sel).includes(i)} cx={p[0]} cy={p[1]} r="6" tabindex="0" role="slider" aria-label="Rayon à {num((i / n) * 360, 1)}°" aria-valuemin={0.05} aria-valuemax={1.414} aria-valuenow={r} aria-valuetext={num(r, 3)}
+      <circle class="h" class:sel={twins(at).includes(i)} cx={p[0]} cy={p[1]} r="6" tabindex={i === at ? 0 : -1} role="slider" aria-label="Rayon à {num((i / n) * 360, 1)}°" aria-valuemin={0.05} aria-valuemax={1.414} aria-valuenow={r} aria-valuetext={num(r, 3)}
         onpointerdown={(e) => drag(e, i)} onfocus={() => (sel = i)}
-        onkeydown={(e) => { const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0; if (d) { e.preventDefault(); setR(i, r + d * (e.shiftKey ? 0.05 : 0.005)); } }} />
+        onkeydown={(e) => keys(e, i, r)} />
     {/each}
   </svg>
-  <Field label="Rayon à {num((sel / n) * 360, 1)}°" value={shape.radii[sel] ?? 1} def={1} min={0.05} max={1.414} step={0.005} tech="Rayon maximal dans cette direction. Entre deux points, l’interpolation reste entre leurs deux valeurs et se referme sans saut à 0°/360°. Chaque axe reste limité à 1." onchange={(v) => setR(sel, v)} />
+  <Field label="Rayon à {num((at / n) * 360, 1)}°" value={shape.radii[at] ?? 1} def={1} min={0.05} max={1.414} step={0.005} tech="Rayon maximal dans cette direction. Entre deux points, l’interpolation reste entre leurs deux valeurs et se referme sans saut à 0°/360°. Chaque axe reste limité à 1." onchange={(v) => setR(at, v)} />
   <div class="row wrap">
     <label class="pick grow">Symétrie<select class="select" bind:value={sym}><option value="none">Aucune</option><option value="axes">2 axes</option><option value="full">4 axes</option></select></label>
     <label class="pick">Points<select class="select" value={n} onchange={(e) => resample(Number(e.currentTarget.value))}>{#each [...new Set([8, 16, 24, 32, n])].sort((a, b) => a - b) as k (k)}<option value={k}>{k}</option>{/each}</select></label>

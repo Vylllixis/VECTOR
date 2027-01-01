@@ -159,3 +159,32 @@ fn reprise_bloquee_ne_ramene_pas_un_profil_supprime() {
     let s = Store::open(&new).unwrap();
     assert!(s.get("zone").is_none() && s.get("duel-2").is_some());
 }
+
+#[test]
+fn copie_manuelle_reprise_une_seule_fois() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = Dir::new("copie-manuelle");
+    let (old, new) = (d.0.join("data"), d.0.join("VECTOR"));
+    old_data(&old);
+    let mut p = Store::open(&old).unwrap().active().clone();
+    p.left.saturation = 0.7;
+    fs::write(old.join("profils/duel - Copie.json"), p.to_json()).unwrap();
+    // Un autre fichier bloqué rend la reprise incomplète : elle est retentée à chaque lancement.
+    fs::write(old.join("profils/tenu.json"), "{}").unwrap();
+    let lock = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(old.join("profils/tenu.json"))
+        .unwrap();
+    for _ in 0..3 {
+        take_over(&old, &new);
+        let s = Store::open(&new).unwrap();
+        let n = s
+            .profiles
+            .iter()
+            .filter(|q| q.left.saturation == 0.7)
+            .count();
+        assert_eq!(n, 1);
+    }
+    drop(lock);
+}

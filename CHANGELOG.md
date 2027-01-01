@@ -12,6 +12,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Manette 3D interrompue par la carte graphique : elle reste choisie, au lieu d'être désactivée pour de bon.
 - L'activation automatique ne réagit plus aux jeux lancés dans la session Windows d'une autre personne.
 
+## [0.8.0] - 2027-01-01
+
+Comprendre ce qu'un réglage change, et ce que fait vraiment votre stick. Vérifié en simulation et sur machine virtuelle, pas
+encore avec une vraie manette.
+
 ### Ajouté
 - **Avant / après** dans le Stick Lab : dès qu'un réglage change, un bouton fait réécouter la version enregistrée, et son contour
   reste visible en pointillés. Un profil B choisi garde la priorité.
@@ -151,7 +156,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.7.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.8.0...develop
+[0.8.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.7.0
 [0.6.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.5.0

@@ -270,6 +270,12 @@ fn main() {
                     let _ = w.emit("confirm-close", ());
                 }
             }
+            // Avant la destruction de l'affichage, qui peut traîner : aucune sortie sans fenêtre pour l'arrêter.
+            tauri::WindowEvent::Destroyed => {
+                let app = w.state::<Arc<App>>();
+                app.engine.shutdown();
+                app.store().log("fenêtre fermée, moteur arrêté");
+            }
             _ => {}
         })
         .setup(move |t| {

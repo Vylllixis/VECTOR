@@ -87,7 +87,8 @@ export async function launch(exe, { port = 9333, data, extra = '' } = {}) {
     askClose: () => spawn('taskkill', ['/PID', String(child.pid)], { stdio: 'ignore' }),
     close: async () => {
       const done = new Promise((r) => child.once('exit', r));
-      spawn('taskkill', ['/PID', String(child.pid)], { stdio: 'ignore' }); // sans /F : demande de fermeture normale
+      let asked = 'pas finie';
+      spawn('taskkill', ['/PID', String(child.pid)], { stdio: 'ignore' }).once('exit', (c) => (asked = `code ${c} à ${Date.now()}`)); // sans /F : demande de fermeture normale
       const start = Date.now();
       const within = (ms) => Promise.race([done.then(() => true), sleep(ms).then(() => false)]);
       let ok = await within(3000);
@@ -97,8 +98,8 @@ export async function launch(exe, { port = 9333, data, extra = '' } = {}) {
         ok = await within(6000 - (Date.now() - start));
         const late = ok || (await within(20000));
         let log = '';
-        try { log = readFileSync(join(dir, 'vector.log'), 'utf8').trim().split('\n').slice(-4).join(' ; '); } catch { /* journal inactif */ }
-        console.log(`info fermeture ${late ? 'finie' : 'toujours pas finie'} après ${Date.now() - start} ms, demandée à ${start} ; ${page} ; journal : ${log}`);
+        try { log = readFileSync(join(dir, 'vector.log'), 'utf8').trim().split('\n').slice(-5).join(' ; '); } catch { /* journal inactif */ }
+        console.log(`info fermeture ${late ? 'finie' : 'toujours pas finie'} après ${Date.now() - start} ms, demandée à ${start} (taskkill ${asked}) ; ${page} ; journal : ${log}`);
         if (!late) { child.kill(); await within(5000); }
       }
       ws.close();

@@ -318,7 +318,7 @@ impl Store {
             }
         }
         if s.session_flag().exists() {
-            s.warnings.push("VECTOR s’est fermé alors que la sortie était active. La manette virtuelle a été retirée par Windows et l’application redémarre en lecture seule. Si un masquage HidHide était configuré, consultez la restauration dans Diagnostic.".into());
+            s.warnings.push("VECTOR s’est fermé alors que la sortie était active. Windows retire normalement la manette virtuelle, et l’application redémarre en lecture seule. Si votre manette reste invisible avec HidHide : Diagnostic, « Prérequis et activation de la sortie », « Guide de la sortie », partie Restaurer.".into());
             let _ = fs::remove_file(s.session_flag());
         }
         Ok(s)

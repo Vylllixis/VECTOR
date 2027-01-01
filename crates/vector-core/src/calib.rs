@@ -197,6 +197,9 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
         }
         notes.push(format!("Zone morte extérieure proposée : {:.1} %, pour atteindre 100 % même dans la direction la plus faible.", o.min(0.3) * 100.0));
     }
+    if base.deadzone.mode != DeadzoneMode::None && proposal.deadzone.mode != base.deadzone.mode {
+        notes.push("Le type de votre zone morte actuelle serait remplacé par « Radiale » : il serait à refaire.".into());
+    }
     if center.norm() >= 0.001 {
         notes.push(format!(
             "Centre corrigé de {:+.3} en X et {:+.3} en Y.",

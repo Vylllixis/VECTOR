@@ -149,6 +149,38 @@ fn recording(center: Vec2, reach: f64) -> Recorder {
 }
 
 #[test]
+fn calibration_annonce_la_zone_morte_remplacee() {
+    // Stick sans aucun bruit dont la butée est courte : seule la zone extérieure change.
+    let mut quiet = Recorder::default();
+    for i in 0..1000u32 {
+        let k = f64::from(i);
+        let quarter = f64::from(i % 4) * std::f64::consts::FRAC_PI_2;
+        quiet.push(Step::Rest, Vec2::ZERO);
+        quiet.push(Step::Release, Vec2::ZERO);
+        for (s, a) in [
+            (Step::Rotation, k * 0.02),
+            (Step::Cardinals, quarter),
+            (Step::Diagonals, std::f64::consts::FRAC_PI_4 + quarter),
+        ] {
+            quiet.push(s, Vec2::new(0.9 * a.cos(), 0.9 * a.sin()));
+        }
+    }
+    for rec in [&recording(Vec2::ZERO, 1.0), &quiet] {
+        for (mode, told) in [
+            (DeadzoneMode::None, false),
+            (DeadzoneMode::Radial, false),
+            (DeadzoneMode::Axial, true),
+        ] {
+            let mut base = StickConfig::default();
+            base.deadzone.mode = mode;
+            let r = analyze(rec, &base).unwrap();
+            assert!(r.proposal.deadzone.mode != DeadzoneMode::Axial);
+            assert_eq!(r.notes.iter().any(|n| n.contains("serait remplacé")), told);
+        }
+    }
+}
+
+#[test]
 fn calibration_retrouve_le_defaut() {
     let r = analyze(
         &recording(Vec2::new(0.03, -0.02), 0.95),

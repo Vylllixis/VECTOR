@@ -3,6 +3,15 @@
 Outil console en lecture seule qui contrôle de l'extérieur ce que VECTOR produit. Il ne partage
 aucun code avec l'application : il lit XInput et Raw Input, comme le ferait un jeu.
 
+## Utiliser
+
+Installé avec VECTOR : ouvrez **Terminal**, puis
+
+```powershell
+cd $env:LOCALAPPDATA\Programs\VECTOR
+.\vector-verify --aide
+```
+
 ## Construire
 
 ```
@@ -24,9 +33,9 @@ emplacement, permettent de les reconnaître.
 ### 1. État initial, sortie VECTOR arrêtée
 
 ```
-vector-verify liste
-vector-verify lire --slot 0
-vector-verify cadence --slot 0
+.\vector-verify liste
+.\vector-verify lire --slot 0
+.\vector-verify cadence --slot 0
 ```
 
 Attendu : un seul emplacement occupé et pas de `VID_045E&PID_028E`, sauf si une vraie manette
@@ -38,9 +47,9 @@ Pousser le stick gauche en diagonale haut-droite et le tenir. Contrôler d'abord
 sortie sans relâcher (ou dans deux consoles) :
 
 ```
-vector-verify attendu --slot 0 --lx 0.707 --ly 0.707 --tol 0.05
-vector-verify attendu --slot 1 --lx 1 --ly 1 --tol 0.05
-vector-verify comparer --entree 0 --sortie 1 --duree 20 --csv mesure.csv
+.\vector-verify attendu --slot 0 --lx 0.707 --ly 0.707 --tol 0.05
+.\vector-verify attendu --slot 1 --lx 1 --ly 1 --tol 0.05
+.\vector-verify comparer --entree 0 --sortie 1 --duree 20 --csv mesure.csv
 ```
 
 Sortie attendue pour une entrée (0,707 ; 0,707), avec le profil Rocket League :
@@ -59,7 +68,7 @@ avec un retard non mesuré, et le bilan ne retient que les positions tenues 50 m
 ### 3. Double entrée
 
 ```
-vector-verify double --duree 10
+.\vector-verify double --duree 10
 ```
 
 Faire tourner les sticks de la seule manette physique. Le code 2 signale deux emplacements qui
@@ -71,9 +80,9 @@ qu'un. L'outil ne sait pas ce que le jeu lit.
 Arrêter la sortie dans VECTOR, puis :
 
 ```
-vector-verify liste
-vector-verify attendu --slot 0 --lx 0 --ly 0 --tol 0.1
-vector-verify attendu --slot 1 --lx 0 --ly 0
+.\vector-verify liste
+.\vector-verify attendu --slot 0 --lx 0 --ly 0 --tol 0.1
+.\vector-verify attendu --slot 1 --lx 0 --ly 0
 ```
 
 Attendu : même `liste` qu'à l'étape 1, manette physique toujours lisible (sticks relâchés), et

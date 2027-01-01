@@ -29,7 +29,7 @@ pub fn take_over(old: &Path, root: &Path) -> Vec<String> {
         return Vec::new();
     }
     match copy_all(old, root) {
-        Ok((n, bad)) => {
+        Ok((n, bad, notes)) => {
             // Un marqueur non écrit ne fait que retenter une copie sans effet.
             let _ = write_atomic(&root.join(DONE), &format!("{list}{id}\n"));
             let s = if n > 1 { "s" } else { "" };
@@ -37,6 +37,7 @@ pub fn take_over(old: &Path, root: &Path) -> Vec<String> {
             if !bad.is_empty() {
                 v.push(format!("Illisibles, et restés seulement dans l’ancien dossier : {}.", bad.join(", ")));
             }
+            v.extend(notes);
             v
         }
         Err(e) => vec![format!("L’ancien dossier « data » n’a pas pu être copié en entier : {e}. Il est intact, VECTOR réessaiera au prochain lancement.")],
@@ -47,13 +48,15 @@ fn same(a: &Path, b: &Path) -> bool {
     matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
-fn copy_all(old: &Path, root: &Path) -> Result<(usize, Vec<String>), String> {
+fn copy_all(old: &Path, root: &Path) -> Result<(usize, Vec<String>, Vec<String>), String> {
     for d in ["profils", "historique", "exports"] {
         fs::create_dir_all(root.join(d)).map_err(|e| e.to_string())?;
     }
     let mut count = 0;
     let mut apart = Vec::new();
     let mut bad = Vec::new();
+    // Ce que l'ouverture ci-dessous met de côté ne sera plus annoncé par la suivante.
+    let mut notes = Vec::new();
     let mut blocked = None;
     for f in files(&old.join("profils"))? {
         let to = root.join("profils").join(f.file_name().unwrap_or_default());
@@ -108,8 +111,9 @@ fn copy_all(old: &Path, root: &Path) -> Result<(usize, Vec<String>), String> {
                 count += 1;
             }
         }
+        notes = s.warnings;
     }
-    blocked.map_or(Ok((count, bad)), Err)
+    blocked.map_or(Ok((count, bad, notes)), Err)
 }
 
 /// Profil sans ce qui change d'une copie à l'autre.

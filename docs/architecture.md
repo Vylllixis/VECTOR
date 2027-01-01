@@ -68,6 +68,8 @@ tout dans des tampons bornés ; seul l'affichage est allégé.
 
 JSON versionné, 256 Kio au plus pour un profil, dont les champs inconnus sont refusés. Chaque écriture passe par un fichier temporaire puis un remplacement :
 une coupure laisse l'ancien ou le nouveau, jamais un mélange. Un fichier illisible est mis de côté, jamais supprimé.
+Profils et paramètres s'écrivent par `Store::put` seulement : si le contenu sur le disque n'est pas celui que VECTOR connaît, il est
+d'abord mis de côté.
 
 ## Vie privée
 

@@ -54,7 +54,22 @@ Assert ($LASTEXITCODE -eq 0) 'vector-verify démarre'
 
 Write-Host '--- Parcours complet dans le programme installé'
 & node (Join-Path $PSScriptRoot '..\..\ui\e2e\run.mjs') $exe $Captures
-Assert ($LASTEXITCODE -eq 0) 'parcours complet'
+if ($LASTEXITCODE -ne 0) {
+    # De quoi comprendre sans relancer : processus, fenêtres et écran.
+    Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'VECTOR.exe', 'msedgewebview2.exe' } | Format-List ProcessId, ParentProcessId, Name, CommandLine | Out-String -Width 400 | Write-Host
+    Get-Process | Where-Object MainWindowTitle | Format-Table Id, ProcessName, MainWindowTitle | Out-String | Write-Host
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue | Select-Object -First 5 | Format-List ProviderName, Message | Out-String | Write-Host
+    if ($Captures) {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $image = [System.Drawing.Bitmap]::new($b.Width, $b.Height)
+        [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+        New-Item -ItemType Directory -Force $Captures | Out-Null
+        $image.Save((Join-Path $Captures 'echec-ecran.png'))
+    }
+    throw 'ÉCHEC : parcours complet'
+}
+Write-Host 'ok   parcours complet'
 
 Write-Host '--- Mise à jour, VECTOR ouvert'
 $p = Start-Process $exe -PassThru

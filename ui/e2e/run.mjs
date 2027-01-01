@@ -915,6 +915,21 @@ try {
     }
     await closeDialog();
   });
+  await test('sortie active, jouée à la place du moteur : contrôle de la manette virtuelle', async () => {
+    await a.ev("const real=window.fetch;window.realFetch=real;window.echo=true;window.fetch=async(u,...r)=>{const got=await real.call(window,u,...r);if(!String(u).endsWith('/frame')||!got.ok)return got;const f=await got.json();f.mode='output';f.virtualSlot=1;f.trace.output={left:{x:0.8,y:0},right:{x:0,y:0},lt:0,rt:0,buttons:0};f.observed=window.echo?f.trace.output:null;return new Response(JSON.stringify(f),{status:got.status,headers:got.headers})}");
+    try {
+      await a.click('Diagnostic');
+      await a.until('sortie affichée', "return [...document.querySelectorAll('.page button')].some(b=>b.innerText.includes('Gérer la sortie'))");
+      await a.click('Gérer la sortie');
+      await a.until('contrôle réussi', "return document.querySelector('dialog [role=status]')?.innerText.includes('Contrôle réussi')");
+      await shot('sortie-controle');
+      await a.ev('window.echo=false');
+      await a.until('absence signalée', "return document.querySelector('dialog [role=status]')?.innerText.includes('ne montre pas la manette')");
+    } finally {
+      await a.ev('window.fetch=window.realFetch;delete window.realFetch;delete window.echo');
+    }
+    await closeDialog();
+  });
   await test('liens : pilote officiel proposé, cible inconnue refusée', async () => {
     await a.click('Sortie inactive');
     await a.until('dialogue', "return !!document.querySelector('dialog')");

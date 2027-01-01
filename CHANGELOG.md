@@ -4,6 +4,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Sortie vers les jeux : après l'activation, sa fenêtre reste ouverte, vérifie que la manette virtuelle montre bien ce que VECTOR envoie, et dit quoi faire sinon.
+
 ## [0.17.0] - 2027-01-01
 
 Les vibrations du jeu sont renvoyées à votre manette quand la sortie est active.

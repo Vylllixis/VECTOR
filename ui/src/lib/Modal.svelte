@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { onDestroy, untrack, type Snippet } from 'svelte';
   import { app, type Toast } from './app.svelte';
   import Icon from './Icon.svelte';
   let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
@@ -10,17 +10,22 @@
     return {
       destroy: () =>
         queueMicrotask(() => {
-          if (document.querySelector('dialog')) return; // un autre dialogue a pris la suite
+          const other = document.querySelector('dialog');
+          if (other && !other.contains(back)) return; // un autre dialogue a pris la suite
           (back?.isConnected && back !== document.body ? back : document.querySelector('main'))?.focus({ preventScroll: true });
         }),
     };
   };
   // Un dialogue rend les notifications inertes : un refus ou une erreur survenus pendant qu'il est ouvert s'affichent dedans.
   const opened = untrack(() => app.toasts.at(-1)?.id ?? 0);
-  let problem = $state<Toast>();
+  let problem = $derived<Toast | undefined>(app.toasts.findLast((x) => x.id > opened && (x.level === 'error' || x.level === 'warn')));
+  // Lu ici, puis le dialogue se ferme : inutile de le garder derrière. À l'instant, il n'a pas pu être lu.
+  let read: { id: number; at: number } | undefined;
   $effect(() => {
-    const t = app.toasts.findLast((x) => x.id > opened && (x.level === 'error' || x.level === 'warn'));
-    if (t) problem = t;
+    if (problem && problem.id !== read?.id) read = { id: problem.id, at: Date.now() };
+  });
+  onDestroy(() => {
+    if (read && Date.now() - read.at > 1500) app.dismiss(read.id);
   });
 </script>
 

@@ -107,33 +107,15 @@ class AppState {
     const id = ++this.toastId;
     // Un message répété remplace le précédent au lieu de s'empiler.
     this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-3), { id, level, text }];
-    // Une erreur reste jusqu'à sa fermeture. Les autres durent selon leur longueur.
-    if (level !== 'error') this.toastTime.set(id, Math.max(level === 'warn' ? 9000 : 5000, text.length * 75));
-    this.timeToasts();
+    setTimeout(() => this.expire(id), Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, text.length * 75));
   }
-  private toastTime = new Map<number, number>();
-  private toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
-  private toastsHeld = false;
-  /** Survolés ou parcourus au clavier, les messages attendent ; leur durée repart ensuite du début. */
-  holdToasts(held: boolean): void {
-    this.toastsHeld = held;
-    for (const t of this.toastTimers.values()) clearTimeout(t);
-    this.toastTimers.clear();
-    this.timeToasts();
-  }
-  private timeToasts(): void {
-    if (this.toastsHeld) return;
-    for (const [id, ms] of this.toastTime)
-      if (!this.toastTimers.has(id)) this.toastTimers.set(id, setTimeout(() => this.dismiss(id), ms));
+  /** Un message survolé, ou parcouru au clavier, attend la fin de sa lecture. */
+  private expire(id: number): void {
+    if (document.querySelector('.toasts')?.matches(':hover, :focus-within')) setTimeout(() => this.expire(id), 2000);
+    else this.dismiss(id);
   }
   dismiss(id: number): void {
-    clearTimeout(this.toastTimers.get(id));
-    this.toastTimers.delete(id);
-    this.toastTime.delete(id);
     this.toasts = this.toasts.filter((t) => t.id !== id);
-    // Un message fermé ne signale pas toujours la sortie du pointeur ou du focus : les autres repartent.
-    this.toastsHeld = false;
-    this.timeToasts();
   }
   /** Exécute une action et montre l'erreur éventuelle. Renvoie undefined en cas d'échec. */
   async run<T>(f: () => Promise<T>): Promise<T | undefined> {

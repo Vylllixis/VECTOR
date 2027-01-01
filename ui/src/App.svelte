@@ -52,10 +52,20 @@
     void app.dirty;
     void app.mode;
     void app.slot;
+    void app.profiles;
     void tick().then(() => {
       if (document.activeElement === document.body) main?.focus({ preventScroll: true });
     });
   });
+  let toasts: HTMLElement;
+  /** Fermé au clavier, un message passe la main au suivant, sinon au contenu. */
+  const closeToast = (e: MouseEvent, id: number): void => {
+    const keyboard = e.detail === 0;
+    app.dismiss(id);
+    void tick().then(() => {
+      if (document.activeElement === document.body) ((keyboard && toasts.querySelector('button')) || main)?.focus({ preventScroll: true });
+    });
+  };
   onMount(() => void app.boot().then(startLoop));
   const save = (): void => {
     if (!app.dirty || app.errors.length) return;
@@ -78,7 +88,7 @@
       const field = typing ? (e.target as HTMLInputElement) : null;
       field?.blur();
       save();
-      if (!naming) field?.focus();
+      field?.focus(); // avant un éventuel dialogue, qui le lui rendra
     }
     else if (k === 'z' && !typing) e.shiftKey ? app.redo() : app.undo();
     else if (k === 'y' && !typing) app.redo();
@@ -129,7 +139,7 @@
     </div>
 
     <p class="sr" aria-live="polite">{title}</p>
-    <main tabindex="-1" aria-label={title} bind:this={main}>{#key app.page}<Current />{/key}</main>
+    <main tabindex="-1" bind:this={main}>{#key app.page}<Current />{/key}</main>
   </div>
 {/if}
 
@@ -145,9 +155,8 @@
   <div class="row" style="justify-content:flex-end"><button class="btn danger" onclick={() => close(true)}>Quitter sans enregistrer</button><button class="btn primary" onclick={() => close(false)}>Rester dans VECTOR</button></div>
 </Modal>{/if}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="toasts" aria-live="polite" onpointerenter={() => app.holdToasts(true)} onpointerleave={() => app.holdToasts(false)} onfocusin={() => app.holdToasts(true)} onfocusout={() => app.holdToasts(false)}>
-  {#each app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" onclick={() => app.dismiss(t.id)}><Icon name="error" size={14} /></button></div>{/each}
+<div class="toasts" aria-live="polite" bind:this={toasts}>
+  {#each app.toasts as t (t.id)}<div class="toast {t.level}" role={t.level === 'error' ? 'alert' : 'status'}><Icon name={t.level} size={16} /><span>{t.text}</span><button aria-label="Fermer" onclick={(e) => closeToast(e, t.id)}><Icon name="error" size={14} /></button></div>{/each}
 </div>
 
 <style>
@@ -183,6 +192,7 @@
   @keyframes d { from { opacity: 0; transform: translateX(8px); } }
   main { min-height: 0; overflow: hidden; outline: none; }
   .toasts { position: fixed; left: 50%; translate: -50% 0; bottom: 92px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
+  @media (max-height: 560px) { .toasts { bottom: 12px; max-height: calc(100vh - 24px); overflow: auto; } }
   .toast { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 8px 24px #0008; font-size: 13.5px; white-space: pre-line; animation: tin var(--t3) var(--ease); }
   .toast span { flex: 1; }
   .toast button { display: grid; padding: 2px; border: 0; background: none; color: var(--text2); cursor: pointer; }

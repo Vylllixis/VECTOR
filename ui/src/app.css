@@ -91,6 +91,9 @@ code { font-family: var(--mono); font-size: 12.5px; background: var(--bg); borde
   [role='switch'][aria-checked='true'] { forced-color-adjust: none; background: Highlight !important; }
   [role='switch'][aria-checked='true'] span { background: HighlightText !important; }
   /* Couleurs porteuses de sens : graphiques, barres, pastilles et voyants gardent les leurs, fond compris. */
+  .plot, .ed { background: #090c11 !important; }
+  .btn[aria-pressed='true'] .dim { color: HighlightText !important; }
   canvas, .plot, .track, .fill, .ed, .top .led, .sw[style] { forced-color-adjust: none; }
   .sw[aria-pressed='true'] { outline: 3px solid Highlight; outline-offset: 3px; }
+  .sw[aria-pressed='true']:focus-visible { outline: 7px double CanvasText; }
 }

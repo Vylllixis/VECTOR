@@ -177,7 +177,6 @@ try {
     await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[1].click()");
     await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
     await shot('profils-comparaison');
-    await a.click('Fermer').catch(() => {});
     await closeDialog();
   });
   await test('écoute du profil B, puis retour au brouillon', async () => {
@@ -253,7 +252,7 @@ try {
   await test('dialogue de sortie : prérequis affichés, activation bloquée', async () => {
     await a.click('Sortie inactive');
     await a.until('dialogue', "return document.querySelector('dialog')?.innerText.includes('Quittez la simulation')");
-    assert.equal(await a.ev("return [...document.querySelectorAll('dialog button')].at(-1).disabled"), true);
+    assert.equal(await a.ev("return document.querySelector('dialog .btn.primary').disabled"), true);
     await shot('sortie');
     await closeDialog();
   });
@@ -274,6 +273,8 @@ try {
       assert.equal(await a.ev("const l=document.querySelector('.lab');return document.documentElement.scrollWidth<=innerWidth&&l.scrollWidth<=l.clientWidth"), true, `débordement à ${w}`);
       await shot(`lab-${w}`);
     }
+    const g = await a.ev("const l=document.querySelector('.lab');return [document.querySelector('.lab .plot').clientHeight,l.scrollHeight-l.clientHeight]");
+    assert.ok(g[0] >= 340 && g[1] > 0, `graphique de ${g[0]} px, défilement de ${g[1]} px`);
     await a.size(1360, 860);
   });
   await test('dialogues : bouton Fermer, refus visible, focus rendu', async () => {
@@ -287,6 +288,22 @@ try {
       await a.ev(`[...document.querySelectorAll('dialog button')].find(b=>(b.getAttribute('aria-label')??b.textContent.trim())==='${label}').click()`);
       await a.until('focus rendu', "return !document.querySelector('dialog')&&document.activeElement.textContent.trim()==='Dupliquer'");
     }
+    // Un refus pendant qu'un dialogue est ouvert : lisible dedans.
+    await a.click('Stick Lab');
+    await sleep(300);
+    if (!(await a.ev("return !!document.querySelector('aside select')"))) await a.click('Panneau de réglages');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    await type('Extérieure, valeur exacte', '5');
+    await a.until('modification', "return !!document.querySelector('.dirty')");
+    await a.click('Profils');
+    await a.until('liste', "return !!document.querySelector('.list li.on')");
+    await a.ev("[...document.querySelectorAll('.list li.on button')].find(b=>b.textContent.trim()==='Historique').click()");
+    await a.until('versions', "return !!document.querySelector('dialog .revs button')");
+    await a.ev("document.querySelector('dialog .revs button').click()");
+    await a.until('refus', "return !!document.querySelector('dialog .note.warn')");
+    await closeDialog();
+    await a.click('Abandonner les modifications');
+    await a.until('abandon', "return !document.querySelector('.dirty')");
   });
   await test('contraste élevé de Windows : choix en cours visibles', async () => {
     await a.cmd('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });

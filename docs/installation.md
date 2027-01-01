@@ -26,8 +26,11 @@ depuis cette page.
 ## Mettre à jour
 
 Quand une nouvelle version existe, **Mettre à jour** apparaît en bas du menu de gauche. VECTOR la télécharge depuis la page officielle,
-vérifie son empreinte, se ferme, l'installe et se relance. Rien ne s'installe sans votre clic. Il faut d'abord arrêter la sortie vers les
+vérifie son empreinte, se ferme, l'installe et se relance. Rien ne s'installe sans votre clic, et la fenêtre montre d'abord les nouveautés. Il faut d'abord arrêter la sortie vers les
 jeux et enregistrer vos réglages. Cette fonction existe à partir de la 0.9.0.
+
+Après une mise à jour, **Nouveautés** apparaît au même endroit jusqu'à ce que vous l'ouvriez. Elles restent lisibles, sans connexion, dans
+**Paramètres**, **Mises à jour**.
 
 La recherche se fait à chaque démarrage : GitHub reçoit alors votre adresse IP et la version de VECTOR, comme pour une page visitée. Pour la couper :
 **Paramètres**, **Mises à jour**, **Chercher au démarrage**. **Vérifier maintenant** reste disponible.

@@ -512,3 +512,70 @@ fn un_export_ne_remplace_pas_le_precedent() {
     s.save(p.clone()).unwrap();
     assert_ne!(s.export(&p.id).unwrap(), a);
 }
+
+#[test]
+fn reprise_de_l_historique_retentee_si_l_ecriture_echoue() {
+    let d = Dir::new("repris-echec");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut p = s.create("native", "Duel").unwrap();
+    p.left.saturation = 0.8;
+    s.save(p).unwrap();
+    s.choose("duel").unwrap();
+    let file = d.0.join("profils/duel.json");
+    fs::write(&file, "{").unwrap();
+    let block = file.with_extension("tmp");
+    fs::create_dir(&block).unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert!(s.settings.active_profile == "duel" && s.warnings[0].contains("réessaiera"));
+    assert_eq!(fs::read_to_string(&file).unwrap(), "{");
+    fs::remove_dir(&block).unwrap();
+    assert!(Store::open(&d.0).unwrap().warnings[0].contains("conservé sous"));
+    assert!(Store::open(&d.0).unwrap().warnings.is_empty());
+}
+
+#[test]
+fn profil_actif_disparu_annonce_une_seule_fois() {
+    let d = Dir::new("disparu");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Duel").unwrap();
+    s.choose(&p.id).unwrap();
+    fs::remove_file(d.0.join("profils/duel.json")).unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert!(s.warnings.len() == 1 && s.warnings[0].contains("n’existe plus"));
+    assert!(Store::open(&d.0).unwrap().warnings.is_empty());
+}
+
+#[test]
+fn profil_personnel_bloque_retrouve_son_brouillon() {
+    let d = Dir::new("perso-bloque");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Duel").unwrap();
+    s.choose(&p.id).unwrap();
+    let mut b = p.clone();
+    b.left.saturation = 0.8;
+    s.draft_writer()(Some(&b)).unwrap();
+    let lock = hold(&d.0.join("profils/duel.json"));
+    assert!(Store::open(&d.0).unwrap().take_draft().is_none());
+    drop(lock);
+    assert_eq!(Store::open(&d.0).unwrap().take_draft(), Some(b));
+}
+
+#[test]
+fn ecriture_retentee_si_le_fichier_est_tenu_un_instant() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = Dir::new("ecriture-tenue");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Duel").unwrap();
+    // Lecture partagée, mais pas le remplacement : le cas courant d'un antivirus.
+    let f = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(d.0.join("profils/duel.json"))
+        .unwrap();
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        drop(f);
+    });
+    s.save(p).unwrap();
+    t.join().unwrap();
+}

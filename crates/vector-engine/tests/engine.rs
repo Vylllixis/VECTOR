@@ -16,6 +16,8 @@ struct World {
     plugged: bool,
     connects: u32,
     connect_error: Option<OutputError>,
+    prepare_error: Option<OutputError>,
+    prepare_ms: u64,
     send_error: bool,
     vibration: Vec<(u32, f64)>,
     hide_slot: bool,
@@ -87,6 +89,14 @@ impl Input for FakeIn {
 }
 /// Comme ViGEmBus : la manette virtuelle occupe le premier emplacement libre et y est lisible.
 impl Output for FakeOut {
+    fn prepare(&mut self) -> Result<(), OutputError> {
+        let (ms, e) = {
+            let w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            (w.prepare_ms, w.prepare_error)
+        };
+        std::thread::sleep(Duration::from_millis(ms));
+        e.map_or(Ok(()), Err)
+    }
     fn connect(&mut self) -> Result<(), OutputError> {
         let ms = self.0.lock().unwrap_or_else(|e| e.into_inner()).connect_ms;
         std::thread::sleep(Duration::from_millis(ms));
@@ -382,6 +392,27 @@ fn arret_urgence() {
         .notices(0)
         .iter()
         .any(|n| n.text.contains("Arrêt d’urgence") && !n.stopped)); // demandé, donc rien à expliquer
+}
+
+/// Cacher la vraie manette : un refus ne crée rien, une réponse lente ne passe pas pour une veille.
+#[test]
+fn preparation_refusee_ou_lente() {
+    let (w, e) = setup([pad(0.0, 0.0, 1), None, None, None], "native");
+    let marks = Arc::new(Mutex::new(Vec::new()));
+    let m = marks.clone();
+    e.on_output(move |on| m.lock().unwrap().push(on)).unwrap();
+    w.lock().unwrap().prepare_error = Some(OutputError::HideBusy);
+    assert!(e.set_mode(Mode::Output).unwrap_err().contains("HidHide"));
+    assert_eq!(e.mode(), Mode::Analysis);
+    assert_eq!(w.lock().unwrap().connects, 0);
+    assert_eq!(*marks.lock().unwrap(), [true, false]);
+    {
+        let mut w = w.lock().unwrap();
+        (w.prepare_error, w.prepare_ms) = (None, 2300);
+    }
+    e.set_mode(Mode::Output).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(e.mode(), Mode::Output);
 }
 
 #[test]

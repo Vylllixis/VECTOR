@@ -7,7 +7,6 @@
 | « Aucune manette sur l'emplacement… » | Cliquez **Chercher partout** : VECTOR ne surveillait qu'un seul emplacement. |
 | M1 à M6 ne réagissent pas | Normal, Windows ne les distingue pas. Associez-les à un bouton standard dans Synapse. |
 | Mes réglages n'ont aucun effet en jeu | Normal sans la sortie. Voir [Sortie vers les jeux](sortie.md). |
-| Le jeu reçoit deux manettes | La vraie et la virtuelle sont visibles. Voir [le masquage](sortie.md#3-masquer-la-manette-aux-jeux). |
 | La sortie s'est arrêtée seule | Normal après une veille, un changement d'utilisateur ou un bureau à distance fermé. **Sortie coupée : pourquoi ?**, en haut à droite, donne la raison. Réactivez-la si besoin. |
 | Steam change la manette | Désactivez Steam Input pour ce jeu. VECTOR n'a pas besoin de Steam. |
 | La cadence de paquets semble faible | Windows ne compte que les changements : tournez le stick en continu. |
@@ -17,6 +16,7 @@
 | « Activation trop longue » ou « La manette virtuelle n'a pas pu être créée ou mise à jour » | Réessayez une fois. Si cela se répète, redémarrez Windows, puis exportez un diagnostic. |
 | « Raccourci d'urgence indisponible » | Un autre logiciel utilise `Ctrl+Alt+F12`. Le bouton **Arrêter** fonctionne toujours. |
 | « Le moteur ne répond pas » ou « Moteur arrêté » | Exportez un diagnostic, puis redémarrez VECTOR. |
+| Le jeu passe en écran partagé, ou voit deux manettes | [Cacher la vraie manette](sortie.md#3-cacher-la-vraie-manette-aux-jeux) avec HidHide, puis lancer le jeu après avoir activé la sortie. |
 | La mise à jour affiche une erreur | Vérifiez votre connexion ou réessayez plus tard. Vous pouvez toujours [installer à la main](installation.md#mettre-à-jour). Un fichier à l'empreinte incorrecte n'est jamais gardé. |
 | VECTOR s'est fermé pour la mise à jour et n'est pas revenu | Relancez-le depuis le menu Démarrer. Si la version n'a pas changé, installez la nouvelle à la main. |
 | Un profil a disparu | Il est sans doute conservé à côté. Voir [les profils](profils.md). |
@@ -54,4 +54,4 @@ cd $env:LOCALAPPDATA\Programs\VECTOR
 ## Revenir au fonctionnement d'origine
 
 VECTOR ne modifie jamais la manette. Cliquez **Arrêter la sortie**, appuyez sur `Ctrl+Alt+F12` ou fermez VECTOR : la manette virtuelle disparaît.
-Si la vraie manette reste invisible, c'est HidHide qui la masque : décochez « Enable device hiding », puis rebranchez-la.
+Si la vraie manette reste invisible, relancez VECTOR, qui la rend au démarrage. Sinon, dans HidHide, décochez « Enable device hiding », puis rebranchez-la.

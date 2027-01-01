@@ -14,6 +14,7 @@ use vector_engine::arret::{self, Crash};
 use vector_engine::engine::{Activation, Cut, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
 use vector_engine::maj::{self, Release};
+use vector_engine::masquage::HideState;
 use vector_engine::store::{now_ms, Health, Revision, Settings, Store};
 use vector_engine::win::{
     game_devices, open_in_windows, service_state, windows_version, GameDevice, ReportStats,
@@ -298,12 +299,14 @@ fn short(p: &std::path::Path) -> String {
 fn save_settings(app: A, mut settings: Settings) -> R<()> {
     // D'abord l'écriture : un refus ne doit pas laisser le moteur à une fréquence que rien n'affiche.
     let rate = settings.rate_hz;
+    let hide = settings.hide_pad;
     {
         let mut s = app.store();
         // Le profil actif ne change que par `activate` : l'interface peut avoir un changement automatique de retard.
         settings.active_profile = s.settings.active_profile.clone();
         s.save_settings(settings)?;
     }
+    app.hiding.wanted.store(hide, Ordering::Relaxed);
     app.engine.set_rate(rate)
 }
 
@@ -314,6 +317,7 @@ pub struct SystemInfo {
     devices: Vec<GameDevice>,
     vigem: ServiceState,
     hidhide: ServiceState,
+    hiding: HideState,
     hotkey: bool,
 }
 #[tauri::command(async)]
@@ -323,6 +327,7 @@ fn system_info(app: A) -> R<SystemInfo> {
         devices: game_devices(),
         vigem: service_state("ViGEmBus"),
         hidhide: service_state("HidHide"),
+        hiding: app.hiding.state(),
         hotkey: app.messages.hotkey_ready(),
     })
 }
@@ -352,6 +357,8 @@ fn export_diagnostic(app: A) -> R<String> {
         devices: Vec<GameDevice>,
         vigem: ServiceState,
         hidhide: ServiceState,
+        hide_pad: bool,
+        hiding: HideState,
         hotkey: bool,
         activation: Option<Activation>,
         last_cut: Option<Cut>,
@@ -400,6 +407,8 @@ fn export_diagnostic(app: A) -> R<String> {
         devices: game_devices(),
         vigem: service_state("ViGEmBus"),
         hidhide: service_state("HidHide"),
+        hide_pad: app.hiding.wanted.load(Ordering::Relaxed),
+        hiding: app.hiding.state(),
         hotkey: app.messages.hotkey_ready(),
         activation: app.engine.activation().map(|mut a| {
             (a.input, a.found) = (one(a.input), one(a.found));
@@ -522,6 +531,7 @@ pub enum Target {
     Report,
     Releases,
     Vigem,
+    Hidhide,
     Data,
     Exports,
 }
@@ -539,6 +549,7 @@ fn open(app: A, target: Target) -> R<()> {
         }
         Target::Report => concat!(env!("CARGO_PKG_HOMEPAGE"), "/issues/new/choose").into(),
         Target::Releases => concat!(env!("CARGO_PKG_HOMEPAGE"), "/releases/latest").into(),
+        Target::Hidhide => "https://github.com/nefarius/HidHide/releases/latest".into(),
         Target::Vigem => "https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0".to_string(),
         Target::Data => folder(app.store().folder()),
         Target::Exports => folder(&app.store().exports()),

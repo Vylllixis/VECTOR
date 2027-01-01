@@ -47,12 +47,12 @@ Grille à remplir pour ce que les tests automatiques ne couvrent pas : une main 
 | N° | Étape | Attendu | Observé | OK ? |
 |---|---|---|---|---|
 | C1 | `vector-verify liste` avant activation | Une manette | | |
-| C2 | Activer la sortie avec Rocket League Square | « Sortie active » | | |
+| C2 | Activer la sortie avec Rocket League Square, « Cacher la vraie manette » décoché | « Sortie active » | | |
 | C3 | `vector-verify liste` | Un emplacement de plus | | |
 | C4 | Tenir le stick à 45°, `attendu --slot 1 --lx 1 --ly 1 --tol 0.05` | Conforme, code 0 | | |
 | C5 | `comparer --entree 0 --sortie 1 --duree 20` | Écart visible en diagonale, faible sur les axes | | |
 | C6 | `double --duree 10` sans masquage | Double entrée signalée, code 2 | | |
-| C7 | Masquage HidHide, puis `liste` | Une seule manette. **Sinon, arrêter ici.** | | |
+| C7 | Réactiver la sortie, « Cacher la vraie manette » coché, puis `liste` ; arrêter, puis `liste` | Une seule manette, virtuelle, puis la vraie seule. **Sinon, arrêter ici.** | | |
 | C8 | Maintenir A et `Ctrl+Alt+F12` | A relâché, manette virtuelle retirée | | |
 | C9 | Débrancher la manette, sortie active, stick poussé | Sortie au neutre | | |
 | C10 | Terminer VECTOR par le Gestionnaire des tâches | Manette virtuelle retirée, avertissement à la relance | | |

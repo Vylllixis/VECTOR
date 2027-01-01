@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack, type Snippet } from 'svelte';
-  import { app, type Toast } from './app.svelte';
+  import { app } from './app.svelte';
+  import type { Toast } from './types';
   import Icon from './Icon.svelte';
   let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
   // Un bouton qui retire le dialogue de la page ne rend pas le focus : le navigateur ne le fait que par close().

@@ -12,6 +12,7 @@ Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie mane
 - Guide de dépannage : chaque message important de l'écran y a sa ligne.
 
 ### Corrigé
+- Les messages ne couvrent plus la page : quatre au plus, une seule confirmation à la fois, et les erreurs restent en priorité.
 - Exporter fonctionne même quand le moteur est arrêté ou ne répond plus.
 - Si le pilote provoque lui-même une erreur interne, la manette virtuelle est retirée et l'arrêt s'affiche.
 - Deux messages d'erreur montraient le nom d'utilisateur Windows dans un chemin.

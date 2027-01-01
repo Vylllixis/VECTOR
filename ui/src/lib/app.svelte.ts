@@ -3,10 +3,10 @@ import { tick } from 'svelte';
 import { api } from './api';
 import { releasePad } from './padkeep';
 import { ResponseMap } from './response';
-import type { Frame, Mode, Notice, Profile, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, TrailPoint, TriggerConfig } from './types';
+import { stack } from './toasts';
+import type { Frame, Mode, Profile, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, Toast, TrailPoint, TriggerConfig } from './types';
 
 export type Page = 'home' | 'lab' | 'curves' | 'triggers' | 'buttons' | 'calibration' | 'diagnostic' | 'profiles' | 'settings';
-export interface Toast { id: number; level: Notice['level']; text: string }
 
 const UNDO_MAX = 100;
 /** Modifications rapprochées du même réglage : une seule étape d'annulation. */
@@ -151,8 +151,7 @@ class AppState {
 
   toast(level: Toast['level'], text: string): void {
     const id = ++this.toastId;
-    // Un message répété remplace le précédent au lieu de s'empiler.
-    this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-5), { id, level, text }];
+    this.toasts = stack(this.toasts, { id, level, text });
     this.expireAfter(id, Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
   }
   /** Le délai recommence au retour dans VECTOR : un message arrivé pendant un jeu n'a pas été lu. */

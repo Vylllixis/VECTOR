@@ -6,6 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Ajouté
 - Sortie vers les jeux : après l'activation, sa fenêtre reste ouverte, vérifie que la manette virtuelle montre bien ce que VECTOR envoie, et dit quoi faire sinon.
+- Vue compacte : les boutons tenus s'affichent sous les gâchettes.
 
 ## [0.17.0] - 2027-01-01
 

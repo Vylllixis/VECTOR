@@ -34,9 +34,11 @@
   let model = $derived(app.padModel ?? kept.filter((e) => e.side === app.side).at(-1)?.pad ?? '');
   let past = $derived(same(kept, app.side, model));
   const keep = async (): Promise<void> => {
+    // Le stick affiché peut changer pendant que Windows répond.
+    const side = app.side;
     await app.refreshSystem();
     const pad = app.padModel;
-    if (pad) await load(() => api.keepCalibration(app.side, pad));
+    if (pad) await load(() => api.keepCalibration(side, pad));
     else keptError = 'Mesure non gardée dans le suivi : VECTOR ne sait pas laquelle des manettes branchées il a mesurée. Ne laissez que la vôtre, puis recommencez.';
   };
   /** La question remplace le bouton : le focus suit, et reste sur le choix prudent. */

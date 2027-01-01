@@ -59,6 +59,8 @@ pub struct App {
     /// Confirmation de fermeture en attente : une seconde demande ferme sans condition.
     pub closing: AtomicBool,
     pub update: Update,
+    /// Dernier contrôle de la manette virtuelle, pour le diagnostic.
+    pub echo: Mutex<Option<commands::EchoNote>>,
     /// Fil d'arrière-plan, réveillé quand la copie de secours ne doit plus exister.
     worker: Arc<OnceLock<Thread>>,
     /// Échange de profils demandé par Ctrl+Alt+F11, fait par ce fil : celui des messages n'attend jamais le disque.
@@ -150,7 +152,6 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
     --disable-background-networking --disable-component-update --disable-domain-reliability \
     --disable-sync --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\"";
 
-/// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
 const STUCK: &str = "Votre manette est encore cachée aux jeux : HidHide est occupé. Fermez « HidHide Configuration Client » : VECTOR la rendra aussitôt.";
 
 /// Ctrl+Alt+F11 : le profil B devient actif et l'actif devient B. En jeu, seule la vibration confirme.
@@ -171,6 +172,7 @@ fn swap_profiles(handle: &tauri::AppHandle, app: &App) {
     }
 }
 
+/// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
 fn background(handle: &tauri::AppHandle, last: &mut Option<(String, String)>, seen: &mut u64) {
     let app = handle.state::<Arc<App>>();
     let _ = app.worker.set(std::thread::current());
@@ -228,8 +230,16 @@ fn background(handle: &tauri::AppHandle, last: &mut Option<(String, String)>, se
             match done {
                 Ok(false) => {}
                 Ok(true) => {
-                    app.engine
-                        .notify("info", format!("{exe} détecté : profil associé activé."));
+                    // Sans ce rappel, on croirait ses réglages actifs en jeu.
+                    let idle = if app.engine.mode() == Mode::Output {
+                        ""
+                    } else {
+                        " La sortie est inactive : le jeu ne reçoit pas ces réglages."
+                    };
+                    app.engine.notify(
+                        "info",
+                        format!("{exe} détecté : profil associé activé.{idle}"),
+                    );
                     let _ = handle.emit("profile-changed", id);
                 }
                 Err(e) => app.engine.notify(
@@ -334,6 +344,7 @@ fn main() {
             ..Draft::default()
         }),
         closing: AtomicBool::new(false),
+        echo: Mutex::new(None),
         update: Update {
             source: if trial {
                 let port = std::env::var("VECTOR_MAJ").ok();
@@ -369,6 +380,11 @@ fn main() {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 let app = w.state::<Arc<App>>();
                 app.store().log("fermeture demandée");
+                // Fermée depuis la vue compacte : sa place est gardée comme au retour à la fenêtre complète.
+                let left = w.get_webview_window(w.label()).and_then(|w| mini::leaving(&w));
+                if let Some(left) = left {
+                    let _ = app.store().keep_mini_place(&left);
+                }
                 if app.dirty.load(Ordering::Relaxed) && !app.closing.swap(true, Ordering::Relaxed) {
                     api.prevent_close();
                     let _ = w.unminimize();

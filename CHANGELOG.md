@@ -4,6 +4,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Un jeu associé à un profil est lancé : VECTOR rappelle que la sortie est inactive, donc que le jeu ne reçoit pas vos réglages.
+- Diagnostic : le dernier résultat du contrôle de la manette virtuelle y figure.
+
+### Corrigé
+- Sortie vers les jeux : le contrôle pouvait ne rien dire d'une manette virtuelle muette si le stick n'était tenu qu'une demi-seconde, et effaçait son alerte au relâchement.
+- Vue compacte : sa place est gardée aussi quand on ferme VECTOR depuis elle.
+- Calibration : changer de stick aussitôt après une mesure pouvait la ranger sous l'autre stick dans le suivi.
+- Batterie faible : le message annonçait à tort que la sortie s'arrêterait.
+
 ## [0.18.0] - 2027-01-02
 
 Savoir tout de suite si la sortie fonctionne, et voir ses boutons pendant une partie.

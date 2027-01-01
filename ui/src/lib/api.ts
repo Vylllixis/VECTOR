@@ -42,6 +42,7 @@ export const api = {
   saveSettings: (settings: T.Settings) => invoke<void>('save_settings', { settings }),
   systemInfo: () => invoke<T.SystemInfo>('system_info'),
   diagnosticText: () => invoke<string>('diagnostic_text'),
+  noteEcho: (state: string, gap: number | null) => invoke<void>('note_echo', { state, gap }),
   exportDiagnostic: () => invoke<string>('export_diagnostic'),
   checkUpdate: () => invoke<T.Release | null>('check_update'),
   installUpdate: () => invoke<boolean>('install_update'),

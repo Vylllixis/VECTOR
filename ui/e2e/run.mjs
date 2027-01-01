@@ -107,21 +107,26 @@ try {
     assert.ok(hits > 50 && hits < t.length - 50, `échantillons calés : ${hits} sur ${t.length}`);
     assert.deepEqual(wrong.slice(0, 3), [], `${wrong.length} écarts : ${JSON.stringify(wrong.slice(0, 3))}`);
   };
+  /** Hors du test : un échec ne doit pas laisser ses réglages au suivant. */
+  const abandon = () => test('réglages d’essai abandonnés', async () => {
+    await a.click('Abandonner les modifications');
+    await a.until('propre', "return !document.querySelector('.dirty')");
+  });
   await test('croix axiale : direction calée jusqu’au bord', async () => {
     await a.ev("const e=[...document.querySelectorAll('aside select')][1];e.value='axial';e.dispatchEvent(new Event('change',{bubbles:true}))");
     await type('Intérieure, valeur exacte', '10');
     await locked((x, y) => Math.min(Math.abs(x), Math.abs(y)) <= 0.1);
-    assert.match(await text('.lab'), /Direction calée/);
+    // La légende suit la carte, recalculée après le moteur.
+    await a.until('légende', "return document.querySelector('.lab').innerText.includes('Direction calée')");
     await shot('lab-croix');
-    await a.click('Abandonner les modifications');
   });
+  await abandon();
   await test('aimant d’angle : 8° autour de chaque axe', async () => {
     await a.click('Caler le stick sur les axes');
     await locked((x, y) => (Math.atan2(Math.min(Math.abs(x), Math.abs(y)), Math.max(Math.abs(x), Math.abs(y))) * 180) / Math.PI <= 8);
     await shot('lab-aimant');
-    await a.click('Abandonner les modifications');
-    await a.until('propre', "return !document.querySelector('.dirty')");
   });
+  await abandon();
   for (const [label, n] of [['Côte à côte', 'split'], ['Historique', 'historique'], ['Densité', 'densite']]) {
     await test(`affichage ${label}`, async () => { await a.click(label); await sleep(600); await shot(`lab-${n}`); });
   }

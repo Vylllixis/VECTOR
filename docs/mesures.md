@@ -17,7 +17,19 @@ optimisée sauf mention contraire. Aucune n'est une latence physique : il faudra
 | Mémoire privée | 435 Mo au total, dont VECTOR.exe 8 Mo | 11 s ; le reste est WebView2 |
 | Connexions réseau | aucune | Fenêtre visible puis réduite, environ une minute |
 
-À refaire : `node ui/e2e/mesures.mjs <vector.exe>` et `cargo bench -p vector-core`.
+À refaire : `node ui/e2e/mesures.mjs <vector.exe>` et `cargo bench -p vector-core`. Boucle sous processeur saturé :
+`cargo run --release -p vector-engine --example cadence`.
+
+## Lecture quand le processeur est saturé
+
+Relevé le 1er janvier 2027 sur une machine virtuelle de GitHub à 2 cœurs, 5 s par ligne, quatre fils qui calculent sans
+arrêt. Attente de 1 ms seule, sans manette ni sortie. Ces chiffres comparent des réglages : ils ne prédisent pas un PC de jeu.
+
+| Priorité du fil de lecture | Charge de priorité normale | Charge de priorité relevée |
+|---|---|---|
+| Normale | médiane 54 ms, maximum 71 ms | médiane 50 ms, maximum 73 ms |
+| Relevée (jusqu'à la 0.5.0) | médiane 1,5 ms, maximum 9,5 ms | médiane 51 ms, maximum 69 ms |
+| La plus haute de la classe normale (ensuite) | médiane 1,5 ms, maximum 2,0 ms | médiane 1,5 ms, maximum 2,3 ms |
 
 **Jamais mesuré :** sortie réelle, endurance de plusieurs heures, manette sans fil, autres PC. Les essais qui demandent une
 main sur la manette sont listés dans [essais-manuels.md](essais-manuels.md).

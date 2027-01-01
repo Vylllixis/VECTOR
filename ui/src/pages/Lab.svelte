@@ -22,7 +22,7 @@
 
   /** Ailleurs, rien ne dirait que le moteur joue l'autre version. */
   onDestroy(() => {
-    if (app.mini) kept = { view, shown, polar, trails, frozen, panel };
+    if (app.miniNow) kept = { view, shown, polar, trails, frozen, panel };
     else void app.leaveB();
   });
   /** Un brouillon refusé par le moteur ne pourrait pas reprendre la main après l'écoute. */

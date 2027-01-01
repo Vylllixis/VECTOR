@@ -227,9 +227,12 @@ class AppState {
 
   /** Vue compacte, devant les autres fenêtres. Jamais au lancement. */
   mini = $state(false);
+  /** Même valeur, hors de Svelte : une page qui se ferme y lirait encore l'ancien état de `mini`. */
+  miniNow = false;
   async setMini(on: boolean): Promise<void> {
     // Après un refus, Rust a remis la fenêtre complète.
-    this.mini = (await this.run(async () => (await api.setMini(on), on))) ?? false;
+    this.miniNow = (await this.run(async () => (await api.setMini(on), on))) ?? false;
+    this.mini = this.miniNow;
   }
 
   async refreshSystem(): Promise<void> {

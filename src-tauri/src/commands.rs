@@ -72,6 +72,11 @@ fn stats(app: A) -> EngineStats {
 fn reset_stats(app: A) {
     app.engine.reset_stats();
 }
+/// Programmes ouverts, pour choisir au lieu de taper. Rien n'est gardé.
+#[tauri::command(async)]
+fn programs() -> Vec<String> {
+    vector_engine::win::windowed_programs()
+}
 #[tauri::command(async)]
 fn battery(app: A) -> R<Option<u8>> {
     app.engine.battery()
@@ -627,6 +632,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         reset_stats,
         presses,
         battery,
+        programs,
         reset_presses,
         observe_reports,
         report_stats,

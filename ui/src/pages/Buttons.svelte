@@ -75,5 +75,11 @@
   .chip { min-width: 40px; padding: 4px 9px; text-align: center; border: 1px solid var(--line); border-radius: 5px; color: var(--text2); transition: background var(--t1); }
   .chip.on { background: var(--out); border-color: var(--out); color: var(--on-out); font-weight: 600; }
   .section p + p { margin-top: 0; }
-  @media (max-width: 960px) { .cols { grid-template-columns: 1fr; } }
+  @media (max-width: 960px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  /* Zoom de 200 % : la liste rétrécit, son texte complet reste dans le menu ouvert. */
+  @media (max-width: 620px) {
+    td { padding-right: 6px; }
+    td .select { width: 100%; min-width: 96px; }
+    .led { min-width: 0; }
+  }
 </style>

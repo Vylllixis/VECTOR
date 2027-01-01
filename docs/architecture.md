@@ -81,4 +81,5 @@ d'abord mis de côté.
   service Microsoft ; ces services sont coupés dans `main.rs`, à recontrôler quand Windows met WebView2 à jour.
 - L'interface n'a accès qu'aux commandes de `commands.rs`, ni aux fichiers ni au système.
 - L'arrêt d'urgence est un raccourci déclaré à Windows : aucune frappe n'est interceptée.
-- L'activation automatique lit seulement les noms des exécutables de votre session Windows. Aucun programme n'est ouvert.
+- L'activation automatique lit seulement les noms des exécutables de votre session Windows. Pour proposer un nom, VECTOR regarde aussi
+  lesquels ont une fenêtre visible. Aucun programme n'est ouvert, aucun titre n'est lu.

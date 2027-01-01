@@ -25,6 +25,12 @@
   /** Le profil actif se compare avec ses modifications en cours. */
   const now = (p: Profile): Profile => (p.id === app.settings.activeProfile ? app.draft : p);
   let exe = $state('');
+  /** Programmes ouverts sans règle, proposés dans le champ. */
+  let programs = $state.raw<string[]>([]);
+  const look = async (): Promise<void> => {
+    programs = await api.programs().catch(() => []);
+  };
+  let free = $derived(programs.filter((x) => !app.settings.rules.some((r) => r.exe.toLowerCase() === x.toLowerCase())));
   let target = $state('native');
   /** Le profil choisi pour une règle a pu être supprimé entre-temps. */
   $effect(() => {
@@ -179,9 +185,11 @@
       <Toggle label="Suivre les programmes lancés" checked={app.settings.autoProfiles} onchange={(v) => void app.saveSettings({ autoProfiles: v })} />
       {#each app.settings.rules as r}<div class="row rule"><span class="mono grow">{r.exe}</span><Icon name="right" size={14} /><span class="grow">{app.profiles.find((p) => p.id === r.profile)?.name ?? r.profile}</span><button class="btn ghost icon" aria-label="Supprimer la règle {r.exe}" onclick={() => removeRule(r)}><Icon name="trash" size={16} /></button></div>{/each}
       <form class="row wrap" onsubmit={async (e) => { e.preventDefault(); const x = exe.trim(); if (app.settings.rules.some((r) => r.exe.toLowerCase() === x.toLowerCase())) return app.toast('warn', 'Une règle existe déjà pour ce programme.'); if (await app.saveSettings((s) => (s.rules.some((r) => r.exe.toLowerCase() === x.toLowerCase()) ? {} : { rules: [...s.rules, { exe: x, profile: target }] }))) exe = ''; }}>
-        <input class="input grow" placeholder="RocketLeague.exe" aria-label="Nom de l’exécutable" bind:value={exe} required />
+        <input class="input grow" placeholder="RocketLeague.exe" aria-label="Nom de l’exécutable" list="programmes" autocomplete="off" onfocus={look} onpointerenter={look} bind:value={exe} required />
+        <datalist id="programmes">{#each free as x (x)}<option value={x}></option>{/each}</datalist>
         <select class="select" aria-label="Profil associé" bind:value={target}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select>
         <button class="btn"><Icon name="plus" />Ajouter</button></form>
+      <p class="dim small">Ouvrez votre jeu, puis cliquez dans le champ : VECTOR propose les programmes ouverts.</p>
     </div>
   </section>
 </div>

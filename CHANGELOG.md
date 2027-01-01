@@ -4,6 +4,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.12.0] - 2027-01-01
+
+Retrouver toute la course d'une gâchette, même avec des butées, et choisir un jeu sans taper son nom.
+Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
+
+### Ajouté
+- Page Gâchettes, **Régler sur ma gâchette** : mesure la course réelle et règle les zones mortes, pour atteindre 100 % même avec des butées.
+- Activation automatique : les programmes ouverts sont proposés dans le champ. Certains jeux du Microsoft Store restent à taper.
+
+### Corrigé
+- Page Boutons : plus rien ne dépasse à droite avec un zoom de 200 %.
+
 ## [0.11.0] - 2027-01-01
 
 Partager un profil par un simple code, repérer un bouton usé, et voir la charge de sa manette.
@@ -229,7 +241,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.11.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.12.0...develop
+[0.12.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.12.0
 [0.11.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.10.0
 [0.9.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.9.0

@@ -1,6 +1,6 @@
 // Test d'intégration : parcours complet dans la vraie application. Usage : node e2e/run.mjs <vector.exe> [dossier de captures]
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -275,6 +275,21 @@ try {
     assert.equal(await a.ev("return document.querySelector('.top .note.error')?.innerText??''"), '');
     await type('Zone morte basse, valeur exacte', '0');
     await type('Zone morte haute, valeur exacte', '0');
+    // Le signal de test bouge sans cesse : la mesure le refuse, sans rien changer.
+    await a.click('Régler sur ma gâchette');
+    await a.until('refus', "return /bouge|est enfoncée/.test(document.querySelector('.cols [role=status]').innerText)");
+    await reads('Zone morte haute', '0,0');
+    // Gâchette raccourcie par une butée, jouée à la place du moteur : 2 % au repos, 45 % à fond.
+    await a.ev("const real=window.fetch,t0=performance.now();window.realFetch=real;window.fetch=async(u,...r)=>{const got=await real.call(window,u,...r);if(!String(u).endsWith('/frame')||!got.ok)return got;const f=await got.json();f.raw.lt=performance.now()-t0<4000?0.02:0.45;return new Response(JSON.stringify(f),{status:got.status,headers:got.headers})}");
+    await a.until('gâchette simulée', "return document.querySelector('.bars .mono').innerText.startsWith('2')");
+    await a.click('Régler sur ma gâchette');
+    await shot('gachette-mesure');
+    await a.until('mesurée', "return /course réelle, de 2\\s%\\sà 45\\s%/.test(document.querySelector('.toasts').innerText)", 12000);
+    await a.ev('window.fetch=window.realFetch;delete window.realFetch');
+    await reads('Zone morte basse', '3,0');
+    await reads('Zone morte haute', '55,5');
+    await type('Zone morte basse, valeur exacte', '0');
+    await type('Zone morte haute, valeur exacte', '0');
     await a.click('Mode numérique');
     await a.until('ignorées', "return document.querySelector('[aria-label=\"Zone morte basse, valeur exacte\"]').disabled");
     await a.until('seuil', "return !!document.querySelector('[aria-label=\"Seuil, valeur exacte\"]')");
@@ -450,6 +465,14 @@ try {
     await sleep(400);
     const list = (await a.inv('boot')).profiles;
     assert.equal(list.length, before + 1);
+    // Programme ouvert, proposé dans le champ. VECTOR ne se propose pas lui-même.
+    const pad = spawn('notepad.exe', { stdio: 'ignore' });
+    try {
+      await a.until('programme proposé', "document.querySelector('[list=programmes]').dispatchEvent(new Event('pointerenter'));await new Promise(r=>setTimeout(r,300));return [...document.querySelectorAll('#programmes option')].some(o=>/^notepad\\.exe$/i.test(o.value))", 15000);
+      assert.ok(!(await a.inv('programs')).some((x) => /^(vector|explorer)\.exe$/i.test(x)));
+    } finally {
+      pad.kill();
+    }
     for (const x of ['un.exe', 'deux.exe']) {
       await a.ev(`const e=document.querySelector('[aria-label="Nom de l’exécutable"]');e.value='${x}';e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit();e.form.requestSubmit()`);
       await a.until(x, `return !!document.querySelector('[aria-label="Supprimer la règle ${x}"]')`);
@@ -782,7 +805,36 @@ try {
     }
     const g = await a.ev("const l=document.querySelector('.lab');return [document.querySelector('.lab .plot').clientHeight,l.scrollHeight-l.clientHeight]");
     assert.ok(g[0] >= 340 && g[1] > 0, `graphique de ${g[0]} px, défilement de ${g[1]} px`);
-    await a.size(1360, 860);
+    // Toutes les pages : rien ne sort à droite, et le bas reste atteignable. Tous les défauts d'un coup.
+    const bad = [];
+    const over = `const w=innerWidth,out=[...document.querySelectorAll('.page *, dialog *')].filter(e=>{const r=e.getBoundingClientRect();if(!r.width||r.right<=w+1)return false;for(let p=e.parentElement;p;p=p.parentElement)if(p!==document.querySelector('.page')&&/auto|scroll|hidden/.test(getComputedStyle(p).overflowX))return false;return true}).slice(0,3).map(e=>e.tagName+'.'+e.className+' '+(e.innerText||'').slice(0,30));const p=document.querySelector('.page');return [document.documentElement.scrollWidth>w?'page élargie':'',p&&p.scrollWidth>p.clientWidth+1?'contenu élargi':'',...out].filter(Boolean).join(' | ')`;
+    for (const [w, h, s] of [[760, 440, 1], [512, 344, 2]]) {
+      await a.size(w, h, s);
+      for (const n of ['Accueil', 'Courbes', 'Gâchettes', 'Boutons', 'Calibration', 'Diagnostic', 'Profils', 'Paramètres']) {
+        await a.click(n);
+        await a.until(n, `return document.title.startsWith('${n}')`);
+        await sleep(250);
+        const o = await a.ev(over);
+        if (o) bad.push(`${n} à ${w} : ${o}`);
+        await shot(`petit-${w}-${n}`);
+      }
+      await a.click('Profils');
+      await a.until('page', "return !!document.querySelector('.list .acts button')");
+      for (const open of ["[...document.querySelectorAll('.list li.on .acts button')].find(b=>b.innerText.trim()==='Partager').click()", "[...document.querySelectorAll('header button')].find(b=>b.innerText==='Importer un profil').click()"]) {
+        await a.ev(open);
+        await a.until('dialogue', "return !!document.querySelector('dialog .code')");
+        await sleep(250);
+        const o = await a.ev(over);
+        if (o) bad.push(`dialogue à ${w} : ${o}`);
+        // Le dernier bouton se montre en défilant, sans sortir de la fenêtre.
+        const seen = await a.ev("const b=[...document.querySelectorAll('dialog .btn')].at(-1);b.scrollIntoView({block:'nearest'});const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight");
+        if (!seen) bad.push(`dialogue à ${w} : bouton hors de portée`);
+        await shot(`petit-${w}-dialogue-${open.includes('Partager') ? 'partager' : 'importer'}`);
+        await closeDialog();
+      }
+    }
+    await a.size(1360, 860); // avant le verdict : un échec ici ne doit pas gêner les essais suivants
+    assert.deepEqual(bad, []);
   });
   await test('dialogues : bouton Fermer, refus visible, focus rendu', async () => {
     await a.click('Profils');

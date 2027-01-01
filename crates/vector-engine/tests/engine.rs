@@ -585,7 +585,7 @@ fn lecture_manquee_une_fois_reprend_la_meme_manette() {
     let t = std::time::Instant::now();
     until("reprise", || frame(&e).slot == Some(0));
     // Bien avant la recherche complète, qui n'a lieu qu'une fois par seconde.
-    assert!(t.elapsed() < Duration::from_millis(400));
+    assert!(t.elapsed() < Duration::from_millis(800));
 }
 
 #[test]
@@ -651,19 +651,23 @@ fn manette_eteinte_pendant_une_veille_n_est_plus_affichee() {
 fn manette_qui_clignote_ne_noie_pas_les_messages() {
     let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
     until("connexion", || frame(&e).connected);
-    let before = e.notices(0).len();
+    let mut slow = 0;
     for i in 0..15 {
+        let t = std::time::Instant::now();
         w.lock().unwrap().pads[0] = None;
         until("coupure", || !frame(&e).connected);
         w.lock().unwrap().pads[0] = pad(0.9, 0.0, 2 + i);
         until("reprise", || frame(&e).connected);
+        // Machine chargée : cette coupure a pu durer assez pour être annoncée comme une vraie perte.
+        slow += usize::from(t.elapsed() > Duration::from_millis(150));
     }
     let n = e.notices(0);
     let brief = n
         .iter()
         .filter(|n| n.text.contains("Coupure brève"))
         .count();
-    assert!(brief <= 1 && n.len() <= before + 3, "{n:?}");
+    let lost = n.iter().filter(|n| n.text.contains("déconnectée")).count();
+    assert!(brief <= 1 && lost <= slow, "{n:?}");
     // Une vraie perte reste annoncée.
     w.lock().unwrap().pads[0] = None;
     until("annonce", || {

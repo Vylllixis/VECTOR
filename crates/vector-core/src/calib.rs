@@ -4,6 +4,7 @@ use crate::profile::{DeadzoneMode, StickConfig};
 use crate::state::Vec2;
 use crate::stats::Summary;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,20 +29,20 @@ pub const SECTORS: usize = 36;
 
 #[derive(Clone, Debug, Default)]
 pub struct Recorder {
-    data: [Vec<Vec2>; 5],
+    /// Partagées : l'analyse lit les captures sans les copier ni retenir le fil de lecture.
+    data: [Arc<Vec<Vec2>>; 5],
 }
 
 impl Recorder {
     pub fn push(&mut self, step: Step, v: Vec2) {
         let d = &mut self.data[step as usize];
         if d.len() < MAX_SAMPLES {
-            d.push(v);
+            Arc::make_mut(d).push(v); // sans copie : `restart` a donné à l'étape sa propre mémoire
         }
     }
+    /// Réserve la mémoire d'avance : aucune allocation pendant la capture.
     pub fn restart(&mut self, step: Step) {
-        let d = &mut self.data[step as usize];
-        d.clear();
-        d.reserve(MAX_SAMPLES); // d'avance : aucune allocation pendant la capture
+        self.data[step as usize] = Arc::new(Vec::with_capacity(MAX_SAMPLES));
     }
     pub fn count(&self, step: Step) -> usize {
         self.data[step as usize].len()

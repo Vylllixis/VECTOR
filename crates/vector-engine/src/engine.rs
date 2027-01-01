@@ -479,15 +479,9 @@ impl Engine {
         let rec = {
             let mut l = lock(&self.live);
             l.recording = None;
-            std::mem::take(&mut l.recorder)
+            l.recorder.clone() // partage les captures, sans les copier
         };
-        // Analyse hors verrou et sans copie : le fil de lecture n'attend pas.
-        let report = calib::analyze(&rec, base);
-        let mut l = lock(&self.live);
-        if l.recording.is_none() {
-            l.recorder = rec;
-        }
-        report
+        calib::analyze(&rec, base)
     }
     pub fn measure_begin(&self, side: Side) {
         let room = Vec::with_capacity(MAX_CAPTURE); // d'avance : aucune allocation pendant la mesure
@@ -663,6 +657,8 @@ impl Worker {
 
     fn enter(&mut self, m: Mode) {
         self.mode = m;
+        (self.retry, self.announce) = (None, None);
+        self.next_observe = Instant::now();
         self.pipe.reset();
         self.last_seen = None;
         self.last_packet = None;

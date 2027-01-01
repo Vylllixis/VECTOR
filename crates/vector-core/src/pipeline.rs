@@ -116,7 +116,7 @@ impl StickPipeline {
             let far = (centered.x - self.held.x).hypot(centered.y - self.held.y) >= c.noise;
             let edge = centered.x.abs().max(centered.y.abs()) >= 1.0;
             // Retombé dans la zone morte, le stick est relâché : retenir la valeur d'avant laisserait une sortie active.
-            if far || edge || self.at_rest(centered) {
+            if far || edge || self.released(centered) {
                 self.held = centered;
             }
             filtered = self.held;
@@ -179,19 +179,23 @@ impl StickPipeline {
 
         let reach = self.reach(dx, dy);
         let adz = &c.anti_deadzone;
-        let ramp = if adz.ramp > 0.0 {
-            smoothstep(m / adz.ramp)
-        } else {
-            1.0
+        let ramp = |m: f64| {
+            if adz.ramp > 0.0 {
+                smoothstep(m / adz.ramp)
+            } else {
+                1.0
+            }
         };
         let shaped = if adz.axial {
             let base = Vec2::new(dx * reach * f, dy * reach * f);
             Vec2::new(
-                axial_anti(base.x, adz.x, adz.ramp),
-                axial_anti(base.y, adz.y, adz.ramp),
+                // Rampe selon la course de chaque axe, avant la courbe : stick à fond à droite, un bruit
+                // vertical d'une unité ne fait pas sauter l'autre axe.
+                axial_anti(base.x, adz.x * ramp(m * dx.abs())),
+                axial_anti(base.y, adz.y * ramp(m * dy.abs())),
             )
         } else {
-            let a = self.anti_radius(dx, dy) * ramp;
+            let a = self.anti_radius(dx, dy) * ramp(m);
             let out = if a > 0.0 {
                 a + (reach - a) * f
             } else {
@@ -235,12 +239,14 @@ impl StickPipeline {
         (rotated, snapped)
     }
 
-    /// Vrai si cette position, recentrée, donne une sortie nulle : centre exact ou zone morte intérieure.
-    fn at_rest(&self, centered: Vec2) -> bool {
+    /// Vrai si le stick est revenu dans la zone morte intérieure ; en mode axial, si un axe vient d'y revenir.
+    fn released(&self, centered: Vec2) -> bool {
         let (_, v) = self.orient(centered);
         let d = &self.cfg.deadzone;
         if d.mode == DeadzoneMode::Axial {
-            return v.x.abs() <= d.inner_x && v.y.abs() <= d.inner_y;
+            let (_, h) = self.orient(self.held);
+            let back = |v: f64, h: f64, inner: f64| v.abs() <= inner && h.abs() > inner;
+            return back(v.x, h.x, d.inner_x) || back(v.y, h.y, d.inner_y);
         }
         let r = v.norm();
         r <= 1e-12 || r <= self.inner_radius(v.x / r, v.y / r)
@@ -449,17 +455,10 @@ fn axial_deadzone(v: f64, inner: f64, outer: f64) -> f64 {
     }
 }
 
-/// La rampe porte sur l'axe remonté lui-même : stick à fond à droite, un bruit vertical d'une unité ne doit pas
-/// faire sauter l'autre axe d'un côté à l'autre.
-fn axial_anti(v: f64, a: f64, ramp: f64) -> f64 {
+fn axial_anti(v: f64, a: f64) -> f64 {
     if v == 0.0 || a <= 0.0 {
         v
     } else {
-        let a = if ramp > 0.0 {
-            a * smoothstep(v.abs() / ramp)
-        } else {
-            a
-        };
         (a + (1.0 - a) * v.abs()).copysign(v)
     }
 }

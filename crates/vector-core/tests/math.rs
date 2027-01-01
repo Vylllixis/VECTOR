@@ -698,6 +698,16 @@ fn stick_relache_dans_la_zone_morte_sortie_nulle_malgre_le_filtre() {
         let o = p.process(Vec2::new(0.01, 0.0), 0.001).output;
         assert_eq!(o, Vec2::ZERO, "{mode:?}");
     }
+    // En croix, un axe relâché s'éteint même si l'autre est poussé.
+    let c = cfg(|c| {
+        c.noise = 0.05;
+        (c.deadzone.mode, c.deadzone.inner_x, c.deadzone.inner_y) =
+            (DeadzoneMode::Axial, 0.04, 0.04);
+    });
+    let mut p = StickPipeline::new(&c);
+    assert!(p.process(Vec2::new(0.6, 0.06), 0.001).output.y > 0.0);
+    let o = p.process(Vec2::new(0.6, 0.02), 0.001).output;
+    assert!(o.x > 0.5 && o.y == 0.0);
 }
 
 #[test]
@@ -734,6 +744,11 @@ fn anti_zone_morte_par_axe_sans_saut_pres_d_un_axe() {
     let mut y = |v: f64| p.process(Vec2::new(0.99, v), 0.001).output.y;
     assert!(y(1.0 / 32767.0).abs() < 0.001 && y(-1.0 / 32767.0).abs() < 0.001);
     assert!(y(0.03) > 0.2, "l'aide reste entière passé la rampe");
+    // La rampe suit la course, pas la valeur adoucie par la courbe.
+    let mut soft = c.clone();
+    (soft.curve.kind, soft.curve.strength) = (CurveKind::Exponential, 1.0);
+    let mut q = StickPipeline::new(&soft);
+    assert!(q.process(Vec2::new(0.2, 0.0), 0.001).output.x > 0.2);
     let mut last = y(0.0);
     for i in 1..=200 {
         let v = y(f64::from(i) * 0.0002);

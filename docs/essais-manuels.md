@@ -23,6 +23,8 @@ Grille à remplir pour ce que les tests automatiques ne couvrent pas : une main 
 | A5 | Boutons, tester les vibrations | Vibration d'une seconde au plus, puis arrêt | | |
 | A6 | Débrancher, puis rebrancher sur un autre port | Message, puis reprise automatique | | |
 | A7 | Mettre en veille, réveiller | Lecture reprise | | |
+| A7 bis | Sortie active : mettre en veille, réveiller, puis `vector-verify liste` | Une seule manette, message « Sortie arrêtée après une veille » | | |
+| A7 ter | Sortie active : changer d'utilisateur, attendre 5 s, revenir | Même chose, avec « cette session Windows n'était plus à l'écran » | | |
 | A8 | Diagnostic, tourner le stick 10 s | Noter cadence des paquets, médiane et P99 | | |
 | A9 | `vector-verify cadence --slot 0`, stick en rotation | Ordre de grandeur proche de A8 | | |
 

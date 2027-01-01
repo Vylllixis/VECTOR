@@ -4,6 +4,9 @@ import type { Pad3D } from './pad3d';
 interface Kept { canvas: HTMLCanvasElement; pad: Promise<Pad3D> }
 let kept: Kept | null = null;
 let timer = 0;
+let lost = false;
+/** La carte graphique a redémarré depuis l'ouverture : un échec de la 3D peut être passager. */
+export const padLost = (): boolean => lost;
 /** Passé ce délai, la mémoire de la carte graphique est rendue : elle peut servir à un jeu. */
 const KEEP_MS = 60_000;
 
@@ -21,7 +24,10 @@ export function borrowPad(host: HTMLElement): Kept {
     const k: Kept = { canvas, pad: import('./pad3d').then((m) => m.Pad3D.create(canvas)) };
     k.pad.catch(() => drop(k));
     // Carte graphique réinitialisée pendant que la manette attend : la prochaine vue repart de zéro.
-    canvas.addEventListener('webglcontextlost', () => kept === k && drop(k));
+    canvas.addEventListener('webglcontextlost', () => {
+      lost = true;
+      if (kept === k) drop(k);
+    });
     kept = k;
   }
   host.prepend(kept.canvas);

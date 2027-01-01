@@ -10,6 +10,9 @@
   import Segmented from '../lib/Segmented.svelte';
   import { pct } from '../lib/format';
 
+  /** 3D interrompue pour cette fois : le choix enregistré ne change pas. */
+  let lost = $state(false);
+  let solid = $derived(app.settings.pad3d && !lost);
   let v = $derived(app.view);
   let l = $derived(app.draft.left);
   let r = $derived(app.draft.right);
@@ -21,9 +24,9 @@
 </script>
 
 <div class="page home">
-  <div class="pad" class:solid={app.settings.pad3d}>
-    {#if app.settings.pad3d}<PadView onfail={() => void app.saveSettings({ pad3d: false })} />{:else}<Pad />{/if}
-    <div class="dim3"><Segmented label="Vue de la manette" value={app.settings.pad3d ? '3d' : '2d'} options={[{ id: '2d', label: '2D' }, { id: '3d', label: '3D', hint: 'Wolverine V4 Pro en volume. Utilise davantage la carte graphique.' }]} onchange={(v) => void app.saveSettings({ pad3d: v === '3d' })} /></div>
+  <div class="pad" class:solid>
+    {#if solid}<PadView onfail={(passing) => { if (passing) lost = true; else void app.saveSettings({ pad3d: false }); }} />{:else}<Pad />{/if}
+    <div class="dim3"><Segmented label="Vue de la manette" value={solid ? '3d' : '2d'} options={[{ id: '2d', label: '2D' }, { id: '3d', label: '3D', hint: 'Wolverine V4 Pro en volume. Utilise davantage la carte graphique.' }]} onchange={(v) => { lost = false; void app.saveSettings({ pad3d: v === '3d' }); }} /></div>
   </div>
   <div class="info">
     <h1>{app.mode === 'simulation' ? 'Simulation' : v?.connected ? app.padName : app.unread ? 'Manette branchée, mais illisible' : app.absent && app.absent.title !== 'Aucune manette' ? app.absent.title : 'Branchez une manette'}</h1>

@@ -17,6 +17,34 @@ impl Drop for Dir {
 }
 
 #[test]
+fn heure_du_pc_qui_recule_sans_perte_d_historique() {
+    let d = Dir::new("heure");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut p = s.create("native", "Duel").unwrap();
+    // Vingt versions enregistrées pendant que l'horloge avançait d'un jour.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    let dir = d.0.join("historique").join("duel");
+    fs::create_dir_all(&dir).unwrap();
+    for i in 0..20 {
+        let at = now.as_millis() as u64 + 86_400_000 + i;
+        fs::write(dir.join(format!("{at}.json")), p.to_json()).unwrap();
+    }
+    p.left.saturation = 0.8;
+    p = s.save(p).unwrap();
+    p.left.saturation = 0.6;
+    s.save(p).unwrap();
+    let h = s.history("duel").unwrap();
+    assert_eq!(h.len(), 20);
+    assert_eq!(s.revision("duel", &h[0].rev).unwrap().left.saturation, 0.8);
+    // Profil abîmé : c'est bien la dernière version qui revient.
+    fs::write(d.0.join("profils").join("duel.json"), "{").unwrap();
+    let s = Store::open(&d.0).unwrap();
+    assert_eq!(s.get("duel").unwrap().left.saturation, 0.8);
+}
+
+#[test]
 fn imports_de_meme_nom_distingues() {
     let d = Dir::new("noms");
     let mut s = Store::open(&d.0).unwrap();

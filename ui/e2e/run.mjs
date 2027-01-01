@@ -14,7 +14,7 @@ const test = async (name, f) => {
     console.log(`ok   ${name}`);
   } catch (e) {
     failed++;
-    console.log(`ÉCHEC ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 4).join('\n     ')}`);
+    console.log(`ÉCHEC ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`);
   }
 };
 const shot = async (n) => shots && (await sleep(350), await a.shot(join(shots, `${n}.png`)));
@@ -723,6 +723,24 @@ try {
     await a.click('3D');
     await a.until('modèle rechargé', "return !!document.querySelector('.pad canvas.ready')", 15000);
     assert.equal(loads(), 2, 'modèle gardé malgré la désactivation');
+    // Carte graphique qui redémarre, comme après une veille : dessin 2D, mais la 3D reste choisie et revient.
+    await a.ev("document.querySelector('.pad canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");
+    await a.until('dessin 2D', "return !document.querySelector('.pad canvas')&&document.querySelector('.toasts').innerText.includes('carte graphique')");
+    assert.equal((await a.inv('boot')).settings.pad3d, true, 'choix de la 3D perdu');
+    // Juste après, le navigateur peut encore refuser la 3D : le choix reste le même.
+    const before = a.logs.length;
+    await a.ev("const P=HTMLCanvasElement.prototype;window.__get=P.getContext;window.__refus=0;P.getContext=function(k,...r){if(String(k).startsWith('webgl')){window.__refus++;return null}return window.__get.call(this,k,...r)}");
+    await a.click('3D');
+    await a.until('3D refusée', "return window.__refus>0&&!document.querySelector('.pad canvas')", 15000);
+    await sleep(300);
+    assert.equal((await a.inv('boot')).settings.pad3d, true, 'choix de la 3D perdu après un refus');
+    await a.ev('HTMLCanvasElement.prototype.getContext=window.__get');
+    // Le refus provoqué est signalé par three.js, et lui seul : toute autre erreur reste comptée à la fin.
+    const said = a.logs.splice(before);
+    a.logs.push(...said.filter((l) => !/^THREE\.WebGLRenderer: .*Error creating WebGL context/.test(l)));
+    assert.ok(said.length > 0, 'refus de la 3D non provoqué');
+    await a.click('3D');
+    await a.until('3D revenue', "return !!document.querySelector('.pad canvas.ready')", 15000);
     assert.equal((await a.inv('boot')).settings.pad3d, true);
   });
   await test('aucune erreur JavaScript ni requête externe', () => {

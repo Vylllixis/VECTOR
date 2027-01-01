@@ -59,8 +59,9 @@ tout dans des tampons bornés ; seul l'affichage est allégé.
 | Relire sa propre sortie | L'emplacement virtuel est exclu de la lecture. L'activation exige l'accord du pilote et de Windows sur l'emplacement ; sinon VECTOR envoie deux positions minuscules du stick, moins de 1 %, et les relit. Sans certitude après 5 s, la sortie ne démarre pas |
 | Mauvaise manette reprise | Après une perte, les emplacements déjà occupés ne sont pas repris d'office |
 | Erreur d'envoi ou erreur interne | Manette virtuelle retirée, retour en lecture seule, message |
-| Activation trop lente | Après 10 s, l'échec est annoncé et la sortie ne démarre plus |
+| Activation trop lente | Refusée si la connexion au pilote dépasse 2 s. Après 10 s en tout, l'échec est annoncé et la sortie ne démarre plus |
 | Veille | Sortie coupée : Windows peut réattribuer les emplacements |
+| Session quittée | Changement d'utilisateur ou bureau à distance fermé : sortie coupée en deux secondes environ. Pas après un simple verrouillage |
 | Plantage | Windows ferme la connexion, le pilote retire la manette ; VECTOR redémarre en lecture seule |
 | Simulation envoyée à un jeu | Impossible : la sortie exige une vraie manette |
 
@@ -77,4 +78,4 @@ d'abord mis de côté.
   service Microsoft ; ces services sont coupés dans `main.rs`, à recontrôler quand Windows met WebView2 à jour.
 - L'interface n'a accès qu'aux commandes de `commands.rs`, ni aux fichiers ni au système.
 - L'arrêt d'urgence est un raccourci déclaré à Windows : aucune frappe n'est interceptée.
-- L'activation automatique lit seulement des noms d'exécutables. Aucun programme n'est ouvert.
+- L'activation automatique lit seulement les noms des exécutables de votre session Windows. Aucun programme n'est ouvert.

@@ -11,6 +11,8 @@
 - **Il faut un pilote, ViGEmBus**, que VECTOR n'installe jamais. Il est signé et répandu, mais archivé depuis novembre 2023 : une
   faille future ne serait pas corrigée. Il s'installe avec les droits administrateur.
 - **Un jeu peut voir deux manettes**, la vraie et la virtuelle. HidHide peut masquer la vraie, sans garantie avec une manette XInput.
+- **La sortie s'arrête seule** après une veille, un changement d'utilisateur ou la fermeture d'un bureau à distance. Elle ne repart
+  jamais d'elle-même. Un simple verrouillage (`Win+L`) ne l'arrête pas : arrêtez-la avant de laisser votre PC.
 - Ne désactivez jamais l'intégrité de la mémoire, Secure Boot ou une autre protection pour un pilote.
 
 Sans pilote, les réglages de Synapse et du jeu restent la voie la plus simple.

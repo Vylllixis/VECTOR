@@ -7,6 +7,7 @@ use vector_core::stats::{Ring, Summary};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::RemoteDesktop::*;
 use windows_sys::Win32::System::Services::*;
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
@@ -239,8 +240,63 @@ pub fn game_devices() -> Vec<GameDevice> {
     out
 }
 
-/// Noms des exécutables en cours, sans ouvrir aucun processus.
+/// Cette session est-elle à l'écran ? Faux après un changement d'utilisateur, ou un bureau à distance fermé.
+/// Une session verrouillée reste à l'écran. Sans réponse de Windows, rien n'est supposé.
+pub fn session_on_screen() -> bool {
+    let mut state: *mut u16 = std::ptr::null_mut();
+    let mut size = 0u32;
+    // SAFETY: Windows alloue le tampon, lu seulement s'il contient l'état entier, puis rendu une seule fois.
+    unsafe {
+        let ok = WTSQuerySessionInformationW(
+            WTS_CURRENT_SERVER_HANDLE,
+            WTS_CURRENT_SESSION,
+            WTSConnectState,
+            &mut state,
+            &mut size,
+        );
+        if ok == 0 || state.is_null() {
+            return true;
+        }
+        let known = size as usize >= std::mem::size_of::<WTS_CONNECTSTATE_CLASS>();
+        let on = !known || state.cast::<WTS_CONNECTSTATE_CLASS>().read_unaligned() == WTSActive;
+        WTSFreeMemory(state.cast());
+        on
+    }
+}
+
+/// Programmes de cette session seulement : le jeu d'une autre personne n'active pas un profil d'ici.
+fn own_executables() -> Option<Vec<String>> {
+    let mut list: *mut WTS_PROCESS_INFOW = std::ptr::null_mut();
+    let mut count = 0u32;
+    let mut mine = 0u32;
+    // SAFETY: liste allouée par Windows, parcourue dans la limite annoncée, puis rendue une seule fois.
+    unsafe {
+        if ProcessIdToSessionId(GetCurrentProcessId(), &mut mine) == 0
+            || WTSEnumerateProcessesW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &mut list, &mut count) == 0
+            || list.is_null()
+        {
+            return None;
+        }
+        let out = std::slice::from_raw_parts(list, count as usize)
+            .iter()
+            .filter(|p| p.SessionId == mine && !p.pProcessName.is_null())
+            .map(|p| {
+                let n = (0..).take_while(|i| *p.pProcessName.add(*i) != 0).count();
+                String::from_utf16_lossy(std::slice::from_raw_parts(p.pProcessName, n))
+                    .to_lowercase()
+            })
+            .collect();
+        WTSFreeMemory(list.cast());
+        Some(out)
+    }
+}
+
+/// Noms des exécutables en cours, sans ouvrir aucun processus. Si Windows refuse la liste par session,
+/// celle de tout le PC.
 pub fn running_executables() -> Vec<String> {
+    if let Some(own) = own_executables() {
+        return own;
+    }
     let mut out = Vec::new();
     // SAFETY: instantané refermé en fin de parcours, structure dimensionnée.
     unsafe {
@@ -575,6 +631,17 @@ impl Drop for SingleInstance {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Vrais appels à Windows : la liste contient au moins ce test, une seule session est lue.
+    #[test]
+    fn programmes_de_cette_session() {
+        let me = std::env::current_exe().unwrap();
+        let me = me.file_name().unwrap().to_string_lossy().to_lowercase();
+        assert!(running_executables().contains(&me));
+        // Windows peut refuser cette liste : le programme se rabat alors sur l'autre.
+        assert!(own_executables().is_none_or(|own| own.contains(&me)));
+        session_on_screen(); // la réponse dépend de la machine, l'appel doit seulement aboutir
+    }
 
     #[test]
     fn identifiants() {

@@ -28,6 +28,25 @@
   let backDeps: unknown[] = [];
   /** Souris au-dessus du graphique, en pixels du canevas. */
   let mouse: { x: number; y: number } | null = null;
+  /** Position sondée au clavier, en coordonnées du stick. */
+  let aim = $state.raw<Vec2 | null>(null);
+  const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  const spoken = $derived.by(() => {
+    if (!aim || !app.map) return '';
+    const out = app.map.sample(aim);
+    return `Stick ${signed(aim.x)}, ${signed(aim.y)}. Sortie ${signed(out.x)}, ${signed(out.y)}. ${describe(app.map.zoneAt(aim), out)}.`;
+  });
+  function keys(e: KeyboardEvent): void {
+    if (e.ctrlKey || e.altKey || view === 'density' || view === 'history') return;
+    const d = ARROWS[e.key];
+    if (d) {
+      const step = e.shiftKey ? 0.01 : 0.05;
+      const move = (v: number, k: number): number => Math.max(-1, Math.min(1, Math.round((v + k * step) * 100) / 100));
+      aim = aim ? { x: move(aim.x, d[0]), y: move(aim.y, d[1]) } : { x: 0, y: 0 };
+    } else if (e.key === 'Escape' && aim) aim = null;
+    else return;
+    e.preventDefault();
+  }
 
   $effect(() => {
     snap = frozen ? { frame: live.frame, trail: live.trail.slice() } : null;
@@ -67,7 +86,7 @@
     const pts = snap ? snap.trail : live.trail;
     const lastT = frame?.t ?? 0;
     // Rien n'a changé : aucun dessin, donc aucun coût graphique.
-    const key = [view, polar, trails, seconds, canvas.clientWidth, canvas.clientHeight, devicePixelRatio, app.settings.accent, now - t0 < 260, trails || view === 'history' ? lastT : frame?.seq, frame?.raw.left.x, frame?.raw.left.y, frame?.raw.right.x, frame?.raw.right.y, frame?.mode, app.comparePreview ? 1 : 0, artId, mouse?.x, mouse?.y, dens ? dens[0].length : 0].join();
+    const key = [view, polar, trails, seconds, canvas.clientWidth, canvas.clientHeight, devicePixelRatio, app.settings.accent, now - t0 < 260, trails || view === 'history' ? lastT : frame?.seq, frame?.raw.left.x, frame?.raw.left.y, frame?.raw.right.x, frame?.raw.right.y, frame?.mode, app.comparePreview ? 1 : 0, artId, mouse?.x, mouse?.y, aim?.x, aim?.y, dens ? dens[0].length : 0].join();
     if (key === last && view !== 'density') return;
     last = key;
     const f = fit(canvas);
@@ -136,7 +155,7 @@
       }
       if (trails) {
         if (kind !== 'output') trail(p, pts, 1, cIn, lastT, seconds);
-        if (kind !== 'input' && !analysis) trail(p, pts, 3, cOut, lastT, seconds);
+        if (kind !== 'input' && !analysis) trail(p, pts, 3, cOut, lastT, seconds, 2.5);
       }
       const s = frame.trace[app.side];
       if (kind === 'both' && !analysis) {
@@ -156,8 +175,9 @@
 
   /** Sonde : ce que donnerait le stick à l'endroit pointé, sans manette. */
   function look(p: Plot, input: string, output: string): void {
-    if (!mouse || !app.map || view === 'density') return;
-    const at: Vec2 = { x: (mouse.x - p.cx) / p.r, y: (p.cy - mouse.y) / p.r };
+    if (!app.map || view === 'density') return;
+    const at = aim ?? (mouse && { x: (mouse.x - p.cx) / p.r, y: (p.cy - mouse.y) / p.r });
+    if (!at) return;
     if (Math.abs(at.x) > 1 || Math.abs(at.y) > 1) return;
     const out = app.map.sample(at);
     probe(p, at, out, [`Stick   ${signed(at.x)}  ${signed(at.y)}`, `Sortie  ${signed(out.x)}  ${signed(out.y)}`, describe(app.map.zoneAt(at), out)], { input, output });
@@ -175,8 +195,12 @@
   });
 </script>
 
-<canvas bind:this={canvas} aria-label="Position du stick : entrée, sortie calculée, zones et contours" onpointermove={(e) => (mouse = { x: e.offsetX, y: e.offsetY })} onpointerleave={() => (mouse = null)}></canvas>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<canvas bind:this={canvas} tabindex="0" role="application" aria-label="Graphique du stick. Les flèches déplacent un point pour lire la sortie calculée, avec Maj pour avancer finement. Échap l’efface." onkeydown={keys} onblur={() => (aim = null)} onpointermove={(e) => ((mouse = { x: e.offsetX, y: e.offsetY }), (aim = null))} onpointerleave={() => (mouse = null)}></canvas>
+<span class="spoken" aria-live="polite">{spoken}</span>
 
 <style>
   canvas { display: block; width: 100%; height: 100%; }
+  canvas:focus-visible { outline-offset: -2px; }
+  .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>

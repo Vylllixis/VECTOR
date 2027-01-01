@@ -91,14 +91,14 @@ export function contour(p: Plot, pts: Pt[], stroke: string, opt: { dash?: number
 }
 
 /** Trajectoire brute : segments entre échantillons réels, par paliers d'opacité. `at` = 1 (entrée) ou 3 (sortie). */
-export function trail(p: Plot, t: TrailPoint[], at: 1 | 3, stroke: string, now: number, seconds: number): void {
+export function trail(p: Plot, t: TrailPoint[], at: 1 | 3, stroke: string, now: number, seconds: number, width = 1.25): void {
   const { ctx, cx, cy, r } = p;
   let i = t.length - 1;
   while (i > 0 && (t[i]?.[0] ?? 0) > now - seconds) i--;
   const n = t.length - i;
   if (n < 2) return;
   ctx.strokeStyle = stroke;
-  ctx.lineWidth = 1.25;
+  ctx.lineWidth = width; // la sortie est plus épaisse : la couleur n'est pas le seul repère
   ctx.lineJoin = 'round';
   const bands = 6;
   for (let b = 0; b < bands; b++) {
@@ -293,7 +293,7 @@ export function mesh(p: Plot, a: MapArt, c: string): void {
   });
 }
 
-/** Position sondée à la souris, avec son résultat. */
+/** Position sondée à la souris ou au clavier, avec son résultat. */
 export function probe(p: Plot, at: Vec2, out: Vec2, lines: string[], c: { input: string; output: string }): void {
   const { ctx, cx, cy, r } = p;
   const [x, y] = [cx + at.x * r, cy - at.y * r];

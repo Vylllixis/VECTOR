@@ -7,6 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ### Ajouté
 - Les réglages non enregistrés sont retrouvés après un plantage, une coupure ou un arrêt de Windows.
 - Zoom de toute l'interface : `Ctrl` avec la molette, `+`, `-` ou `0`.
+- Stick Lab : les flèches déplacent un point sur le graphique pour lire la sortie calculée. La traînée de sortie est plus épaisse que celle d'entrée.
 - Les erreurs s'affichent dans les dialogues, et la calibration annonce ses étapes aux lecteurs d'écran.
 
 ### Corrigé

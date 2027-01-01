@@ -487,7 +487,7 @@ impl Profile {
             }
         }
         // L'erreur recopie des morceaux du fichier, peut-être reçu d'un inconnu : ni long texte, ni mise en page.
-        let p: Profile = serde_json::from_value(v).map_err(|e| {
+        let mut p: Profile = serde_json::from_value(v).map_err(|e| {
             let e = e.to_string();
             let mut short: String = e.chars().filter(|c| !c.is_control()).take(160).collect();
             if short.len() < e.len() {
@@ -495,6 +495,8 @@ impl Profile {
             }
             vec![format!("Profil invalide : {short}")]
         })?;
+        // Un espace invisible ferait passer deux noms identiques pour différents.
+        p.name = p.name.trim().into();
         p.validate()?;
         Ok(p)
     }

@@ -519,9 +519,7 @@ impl Store {
         if self.profiles.len() >= MAX_PROFILES {
             return Err("Nombre maximal de profils atteint.".into());
         }
-        if self.profiles.iter().any(|q| q.name == p.name) {
-            p.name = p.name.chars().take(52).collect::<String>() + " (copie)";
-        }
+        p.name = self.free_name(&p.name);
         p.id = self.fresh_id(&p.name);
         p.builtin = false;
         let path = self.path(&p.id)?;

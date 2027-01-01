@@ -54,15 +54,15 @@ jobs:
           mkdir sortie
           cp "target/release/bundle/nsis/VECTOR_${V}_x64-setup.exe" "sortie/VECTOR-Setup-$V.exe"
           cd sortie && sha256sum "VECTOR-Setup-$V.exe" > "VECTOR-Setup-$V.exe.sha256"
-      - name: Installer, lancer, mettre à jour, désinstaller
-        shell: pwsh
-        run: ./tools/installateur/essai.ps1 -Setup (Get-Item sortie/*.exe).FullName -Captures "$env:RUNNER_TEMP/captures"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installateur
           path: sortie
           retention-days: 7
           if-no-files-found: error
+      - name: Installer, lancer, mettre à jour, désinstaller
+        shell: pwsh
+        run: ./tools/installateur/essai.ps1 -Setup (Get-Item sortie/*.exe).FullName -Captures "$env:RUNNER_TEMP/captures"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

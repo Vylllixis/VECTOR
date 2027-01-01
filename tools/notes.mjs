@@ -23,6 +23,6 @@ Une version déjà installée est remplacée ; vos profils sont conservés.
 
 - VECTOR n'est pas signé : l'avertissement de Windows est normal.
 - La sortie vers les jeux demande le pilote ViGEmBus 1.22.0, à installer soi-même, et n'est pas conseillée en ligne. Sur certains PC, elle peut refuser de démarrer.
-- Interface en français seulement. Windows 10 ou 11, 64 bits.
+- Interface en français seulement. Conçu pour Windows 11, 64 bits ; Windows 10 est accepté mais n'a pas été essayé.
 
 Empreinte SHA-256 : \`${sum}\``);

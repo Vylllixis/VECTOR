@@ -53,6 +53,12 @@ Assert ((Get-Print) -eq $before) 'données existantes intactes'
 Assert ($LASTEXITCODE -eq 0) 'vector-verify démarre'
 
 Write-Host '--- Parcours complet dans le programme installé'
+# L'exécuteur est administrateur, et WebView2 ignore alors les variables d'environnement. Seule une stratégie
+# machine ouvre encore le port de débogage dont le parcours a besoin.
+$policy = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+New-Item -Force $policy | Out-Null
+Set-ItemProperty $policy -Name 'VECTOR.exe' -Value '--remote-debugging-port=9333'
+$env:VECTOR_PORT = '9333'
 & node (Join-Path $PSScriptRoot '..\..\ui\e2e\run.mjs') $exe $Captures
 if ($LASTEXITCODE -ne 0) {
     # De quoi comprendre sans relancer : processus, fenêtres et écran.
@@ -70,6 +76,8 @@ if ($LASTEXITCODE -ne 0) {
     throw 'ÉCHEC : parcours complet'
 }
 Write-Host 'ok   parcours complet'
+
+Remove-Item $policy -Recurse
 
 Write-Host '--- Mise à jour, VECTOR ouvert'
 $p = Start-Process $exe -PassThru

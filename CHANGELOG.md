@@ -4,6 +4,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Corrigé
+- Une lecture manquée de la manette coupait l'entrée pendant une seconde : elle reprend en quelques millisecondes.
+- Filtre de bruit : stick relâché dans la zone morte, la sortie revient toujours à zéro.
+- Gâchette en mode numérique : elle se relâche même avec un seuil très bas, et son état est oublié après un débranchement.
+- Anti-zone morte par axe : stick à fond dans une direction, l'autre axe ne saute plus au moindre bruit (sauf
+  rampe réglée à 0).
+
 ## [0.4.0] - 2027-01-01
 
 Réglages mieux protégés, premier lancement mieux expliqué.

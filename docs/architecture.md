@@ -48,7 +48,7 @@ Les autres arbitrages, avec leurs contreparties, sont dans [Décisions](decision
 ## La boucle
 
 Un fil prioritaire lit, transforme, transmet, puis publie le dernier état sous un verrou court. Cadence : 1 000 Hz par défaut, de 250
-à 2 000 au choix, 20 Hz sans manette. Il attend sur un minuteur haute résolution, sans tourner à vide. Les statistiques gardent
+à 2 000 au choix, 20 Hz sans manette, après 2 s de réessais toutes les 4 ms. Il attend sur un minuteur haute résolution, sans tourner à vide. Les statistiques gardent
 tout dans des tampons bornés ; seul l'affichage est allégé.
 
 ## Sûreté de la sortie

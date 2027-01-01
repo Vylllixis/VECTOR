@@ -87,13 +87,13 @@ impl StickPipeline {
                 saturated: false,
             };
         }
-        let c = &self.cfg;
         let dt = if dt.is_finite() {
             dt.clamp(0.0, 0.1)
         } else {
             0.0
         };
 
+        let c = &self.cfg;
         if c.drift.enabled {
             let d = Vec2::new(raw.x - c.center.x, raw.y - c.center.y);
             if d.norm() < c.drift.window {
@@ -114,8 +114,9 @@ impl StickPipeline {
         let mut filtered = centered;
         if c.noise > 0.0 {
             let far = (centered.x - self.held.x).hypot(centered.y - self.held.y) >= c.noise;
-            let edge = centered.x.abs().max(centered.y.abs()) >= 1.0 || centered == Vec2::ZERO;
-            if far || edge {
+            let edge = centered.x.abs().max(centered.y.abs()) >= 1.0;
+            // Retombé dans la zone morte, le stick est relâché : retenir la valeur d'avant laisserait une sortie active.
+            if far || edge || self.released(centered) {
                 self.held = centered;
             }
             filtered = self.held;
@@ -132,20 +133,7 @@ impl StickPipeline {
             self.smooth = Some(filtered);
         }
 
-        let rotated = if c.rotation_deg == 0.0 {
-            filtered
-        } else {
-            Vec2::new(
-                filtered.x * self.cos - filtered.y * self.sin,
-                filtered.x * self.sin + filtered.y * self.cos,
-            )
-        };
-
-        let snapped = if c.magnet.enabled {
-            snap(rotated, &c.magnet)
-        } else {
-            rotated
-        };
+        let (rotated, snapped) = self.orient(filtered);
 
         let mut t = StickTrace {
             raw,
@@ -191,19 +179,23 @@ impl StickPipeline {
 
         let reach = self.reach(dx, dy);
         let adz = &c.anti_deadzone;
-        let ramp = if adz.ramp > 0.0 {
-            smoothstep(m / adz.ramp)
-        } else {
-            1.0
+        let ramp = |m: f64| {
+            if adz.ramp > 0.0 {
+                smoothstep(m / adz.ramp)
+            } else {
+                1.0
+            }
         };
         let shaped = if adz.axial {
             let base = Vec2::new(dx * reach * f, dy * reach * f);
             Vec2::new(
-                axial_anti(base.x, adz.x * ramp),
-                axial_anti(base.y, adz.y * ramp),
+                // Rampe selon la course de chaque axe, avant la courbe : stick à fond à droite, un bruit
+                // vertical d'une unité ne fait pas sauter l'autre axe.
+                axial_anti(base.x, adz.x * ramp(m * dx.abs())),
+                axial_anti(base.y, adz.y * ramp(m * dy.abs())),
             )
         } else {
-            let a = self.anti_radius(dx, dy) * ramp;
+            let a = self.anti_radius(dx, dy) * ramp(m);
             let out = if a > 0.0 {
                 a + (reach - a) * f
             } else {
@@ -226,6 +218,38 @@ impl StickPipeline {
         }
         t.output = o.sanitized();
         t
+    }
+
+    /// Rotation, puis aimant d'angle.
+    fn orient(&self, v: Vec2) -> (Vec2, Vec2) {
+        let c = &self.cfg;
+        let rotated = if c.rotation_deg == 0.0 {
+            v
+        } else {
+            Vec2::new(
+                v.x * self.cos - v.y * self.sin,
+                v.x * self.sin + v.y * self.cos,
+            )
+        };
+        let snapped = if c.magnet.enabled {
+            snap(rotated, &c.magnet)
+        } else {
+            rotated
+        };
+        (rotated, snapped)
+    }
+
+    /// Vrai si le stick est revenu dans la zone morte intérieure ; en mode axial, si un axe vient d'y revenir.
+    fn released(&self, centered: Vec2) -> bool {
+        let (_, v) = self.orient(centered);
+        let d = &self.cfg.deadzone;
+        if d.mode == DeadzoneMode::Axial {
+            let (_, h) = self.orient(self.held);
+            let back = |v: f64, h: f64, inner: f64| v.abs() <= inner && h.abs() > inner;
+            return back(v.x, h.x, d.inner_x) || back(v.y, h.y, d.inner_y);
+        }
+        let r = v.norm();
+        r <= 1e-12 || r <= self.inner_radius(v.x / r, v.y / r)
     }
 
     /// Limites par direction et saturation : une borne par demi-axe, exacte et sans discontinuité.
@@ -475,6 +499,9 @@ impl TriggerPipeline {
             on: false,
         }
     }
+    pub fn reset(&mut self) {
+        self.on = false;
+    }
     pub fn process(&mut self, v: f64) -> f64 {
         let v = if v.is_finite() {
             v.clamp(0.0, 1.0)
@@ -487,7 +514,8 @@ impl TriggerPipeline {
         let c = &self.cfg;
         if c.digital {
             self.on = if self.on {
-                v >= (c.threshold - DIGITAL_HYSTERESIS).max(0.001)
+                // Seuil très bas : la moitié suffit, sinon une gâchette qui ne revient pas à 0 resterait à fond.
+                v >= c.threshold - DIGITAL_HYSTERESIS.min(c.threshold / 2.0)
             } else {
                 v >= c.threshold
             };
@@ -542,6 +570,8 @@ impl PadPipeline {
     pub fn reset(&mut self) {
         self.left.reset();
         self.right.reset();
+        self.lt.reset();
+        self.rt.reset();
     }
 
     pub fn map_buttons(&self, b: u16) -> u16 {

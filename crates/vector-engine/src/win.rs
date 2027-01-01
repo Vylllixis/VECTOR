@@ -498,6 +498,7 @@ pub const WINDOW_CLASS: &str = "VectorFenetre";
 pub struct SingleInstance(HANDLE);
 // SAFETY : le handle n'est que fermé, une seule fois, à l'abandon.
 unsafe impl Send for SingleInstance {}
+// SAFETY: aucune méthode ne touche au handle par référence partagée.
 unsafe impl Sync for SingleInstance {}
 
 impl SingleInstance {

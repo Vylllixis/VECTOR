@@ -1,11 +1,20 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
+  import { app } from './app.svelte';
+  import Icon from './Icon.svelte';
   let { title, onclose, children }: { title: string; onclose: () => void; children: Snippet } = $props();
   const open = (d: HTMLDialogElement): void => d.showModal();
+  // Un dialogue rend les notifications inertes : une erreur survenue pendant qu'il est ouvert s'affiche dedans.
+  const opened = untrack(() => app.toasts.at(-1)?.id ?? 0);
+  let error = $state('');
+  $effect(() => {
+    const t = app.toasts.findLast((x) => x.id > opened && x.level === 'error');
+    if (t) error = t.text;
+  });
 </script>
 
 <dialog use:open aria-label={title} onclose={onclose} onclick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
-  <div class="in"><h2>{title}</h2>{@render children()}</div>
+  <div class="in"><h2>{title}</h2>{@render children()}{#if error}<div class="note error" role="alert"><Icon name="error" /><span>{error}</span></div>{/if}</div>
 </dialog>
 
 <style>

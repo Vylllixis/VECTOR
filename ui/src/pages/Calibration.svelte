@@ -93,11 +93,11 @@
         <p class="dim">Comptez environ une minute. Commencez manette posée, sans toucher le stick.</p>
         <button class="btn primary" onclick={begin}>Commencer</button>
       {:else if cur}
-        <h2>{cur.title}</h2>
-        <p class="big">{cur.text}</p>
+        <div class="stack" aria-live="polite"><h2>{cur.title}</h2>
+          <p class="big">{cur.text}</p></div>
         <div class="count"><div class="fill" style="transform:scaleX({running ? 1 - left / cur.seconds : 0})"></div></div>
         <p class="mono dim">{running ? `${num(left, 1)} s, ${app.view?.recorded ?? 0} lectures` : `${cur.seconds} s de capture`}</p>
-        <div class="row"><button class="btn primary" disabled={running} onclick={capture}>{running ? 'Capture en cours' : 'Démarrer la capture'}</button>
+        <div class="row"><button class="btn primary" aria-disabled={running} onclick={capture}>{running ? 'Capture en cours' : 'Démarrer la capture'}</button>
           <button class="btn ghost" onclick={() => { stop(); void api.stopRecording(); step = -1; }}>Abandonner</button></div>
       {:else if report}
         {@const r = report}

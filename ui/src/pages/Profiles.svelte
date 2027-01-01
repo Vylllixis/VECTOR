@@ -144,7 +144,7 @@
   .list li:hover { background: var(--bg2); }
   .list .grow { min-width: 240px; }
   .pick { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
-  .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line2); transition: border var(--t2) var(--ease); }
+  .dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ctl); transition: border var(--t2) var(--ease); }
   .pick:hover .dot { border-color: var(--text2); }
   .on .dot { border: 5px solid var(--accent); }
   .tag { margin-left: 9px; font-size: 12px; color: var(--text2); }

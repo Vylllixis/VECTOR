@@ -127,7 +127,7 @@
 </div>
 
 <style>
-  .lab { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); animation: page var(--t4) var(--ease); }
+  .lab { height: 100%; display: grid; overflow: auto; grid-template: auto minmax(220px, 1fr) auto / minmax(0, 1fr); animation: page var(--t4) var(--ease); }
   .lab.panel { grid-template-columns: minmax(0, 1fr) 348px; }
   .bar { grid-column: 1 / -1; padding: 10px 16px; border-bottom: 1px solid var(--line); gap: 8px; }
   .plot { container-type: size; position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }

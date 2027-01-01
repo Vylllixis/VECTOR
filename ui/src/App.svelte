@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { api } from './lib/api';
   import { app, startLoop, type Page } from './lib/app.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
@@ -41,6 +41,15 @@
     void api.answerClose(quit);
   };
 
+  let main = $state<HTMLElement>();
+  /** Le contrôle actif vient de disparaître avec sa page ou sa barre : la tabulation repart du contenu. */
+  $effect(() => {
+    void app.page;
+    void app.dirty;
+    void tick().then(() => {
+      if (document.activeElement === document.body) main?.focus({ preventScroll: true });
+    });
+  });
   onMount(() => void app.boot().then(startLoop));
   const save = (): void => {
     if (!app.dirty || app.errors.length) return;
@@ -98,7 +107,7 @@
       {:else}<button class="btn out" onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>Sortie inactive</button>{/if}
     </div>
 
-    <main>{#key app.page}<Current />{/key}</main>
+    <main tabindex="-1" bind:this={main}>{#key app.page}<Current />{/key}</main>
   </div>
 {/if}
 
@@ -148,7 +157,7 @@
   .stop:hover:not(:disabled) { background: #ff93a5; border-color: #ff93a5; }
   .dirty { gap: 6px; animation: d var(--t3) var(--ease); }
   @keyframes d { from { opacity: 0; transform: translateX(8px); } }
-  main { min-height: 0; overflow: hidden; }
+  main { min-height: 0; overflow: hidden; outline: none; }
   .toasts { position: fixed; left: 50%; translate: -50% 0; bottom: 92px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
   .toast { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 8px 24px #0008; font-size: 13.5px; white-space: pre-line; animation: tin var(--t3) var(--ease); }
   .toast span { flex: 1; }

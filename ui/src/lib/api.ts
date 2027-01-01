@@ -9,6 +9,7 @@ export const api = {
   density: (side: T.Side) => invoke<[number[], number[]]>('density', { side }),
   stats: () => invoke<T.EngineStats>('stats'),
   resetStats: () => invoke<void>('reset_stats'),
+  battery: () => invoke<number | null>('battery'),
   presses: () => invoke<T.Press[]>('presses'),
   resetPresses: () => invoke<void>('reset_presses'),
   observeReports: (on: boolean) => invoke<void>('observe_reports', { on }),

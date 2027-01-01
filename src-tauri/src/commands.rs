@@ -72,6 +72,10 @@ fn stats(app: A) -> EngineStats {
 fn reset_stats(app: A) {
     app.engine.reset_stats();
 }
+#[tauri::command(async)]
+fn battery(app: A) -> R<Option<u8>> {
+    app.engine.battery()
+}
 #[tauri::command]
 fn presses(app: A) -> [vector_core::presses::Press; 14] {
     app.engine.presses()
@@ -622,6 +626,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         stats,
         reset_stats,
         presses,
+        battery,
         reset_presses,
         observe_reports,
         report_stats,

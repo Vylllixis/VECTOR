@@ -35,6 +35,7 @@ struct World {
     intruder: bool,
     noise: u32,
     infos: u32,
+    battery: Option<u8>,
     connect_ms: u64,
     panic: bool,
     /// Le pilote lui-même provoque l'erreur interne, à chaque envoi.
@@ -69,6 +70,10 @@ impl Input for FakeIn {
             });
         }
         w.pads[s as usize]
+    }
+    fn battery(&mut self, slot: u32) -> Option<u8> {
+        assert_eq!(slot, 0, "seule la manette lue est interrogée");
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).battery
     }
     fn info(&mut self, slot: u32) -> Option<SlotInfo> {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).infos += 1;
@@ -491,6 +496,18 @@ fn paquets_manques_et_statistiques() {
     until("calcul", || e.stats().compute_us.is_some());
     e.reset_stats();
     assert_eq!(e.stats().missed, 0);
+}
+
+#[test]
+fn batterie_de_la_manette_lue_seulement() {
+    let (w, e) = setup([None, None, None, None], "native");
+    w.lock().unwrap().battery = Some(1);
+    assert_eq!(e.battery().unwrap(), None, "aucune manette");
+    w.lock().unwrap().pads[0] = pad(0.0, 0.0, 1);
+    until("connexion", || frame(&e).connected);
+    assert_eq!(e.battery().unwrap(), Some(1));
+    e.set_mode(Mode::Simulation).unwrap();
+    assert_eq!(e.battery().unwrap(), None, "simulation");
 }
 
 #[test]

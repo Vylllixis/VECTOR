@@ -24,6 +24,10 @@ pub trait Input: Send {
     fn read(&mut self, slot: u32) -> Option<Reading>;
     fn info(&mut self, slot: u32) -> Option<SlotInfo>;
     fn vibrate(&mut self, slot: u32, low: f64, high: f64) -> bool;
+    /// Charge d'une manette sans fil, de 0 (vide) à 3 (pleine). None : filaire, ou non communiquée.
+    fn battery(&mut self, _slot: u32) -> Option<u8> {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

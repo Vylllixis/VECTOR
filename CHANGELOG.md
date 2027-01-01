@@ -8,6 +8,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Partager un profil par un code à coller dans une conversation : page Profils, **Partager**. **Importer un profil** accepte ce code, même au milieu d'un message,
   ou un fichier.
 - Page Boutons : les appuis sont comptés, et un bouton qui se réappuie moins de 30 ms après un relâchement est signalé. Utile pour repérer un contact usé.
+- Charge d'une manette sans fil affichée en haut, avec un message quand elle devient faible. Seulement si la manette la communique à Windows ; non vérifié sur matériel réel.
+
+### Corrigé
+- Plusieurs `Ctrl+Alt+F11` de suite ne laissent plus qu'un message, celui du profil actif.
 
 ## [0.10.0] - 2027-01-01
 

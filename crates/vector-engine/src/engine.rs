@@ -238,6 +238,7 @@ enum Cmd {
     Rate(u32),
     Vibrate(f64, f64, Duration, Sender<bool>),
     Slots(Sender<Vec<SlotInfo>>),
+    Battery(Sender<Option<u8>>),
     OnOutput(OutputHook),
 }
 
@@ -396,6 +397,10 @@ impl Engine {
     }
     pub fn slots(&self) -> Result<Vec<SlotInfo>, String> {
         self.ask(Cmd::Slots)
+    }
+    /// Charge de la manette lue. N'interroge qu'elle : un emplacement vide peut répondre lentement.
+    pub fn battery(&self) -> Result<Option<u8>, String> {
+        self.ask(Cmd::Battery)
     }
     pub fn vibrate(&self, low: f64, high: f64, ms: u64) -> Result<bool, String> {
         self.ask(|tx| Cmd::Vibrate(low, high, Duration::from_millis(ms.min(1000)), tx))
@@ -1029,6 +1034,10 @@ impl Worker {
                     self.vibrate_until = Some((s, Instant::now() + d));
                 }
                 let _ = tx.send(ok);
+            }
+            Cmd::Battery(tx) => {
+                let slot = self.current.filter(|_| self.mode != Mode::Simulation);
+                let _ = tx.send(slot.and_then(|s| self.input.battery(s)));
             }
             Cmd::Slots(tx) => {
                 // Sortie active : pas d'interrogations rapprochées. Un emplacement vide peut répondre lentement,

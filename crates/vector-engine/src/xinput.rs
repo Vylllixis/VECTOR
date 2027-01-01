@@ -44,6 +44,20 @@ impl Input for XInput {
         })
     }
 
+    fn battery(&mut self, slot: u32) -> Option<u8> {
+        // SAFETY: structure C faite d'entiers seulement ; zéro est une valeur valable.
+        let mut b: XINPUT_BATTERY_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: structure valide et initialisée, appartenant à cette pile.
+        if unsafe { XInputGetBatteryInformation(slot, BATTERY_DEVTYPE_GAMEPAD, &mut b) } != 0 {
+            return None;
+        }
+        // Windows ne garantit le niveau que pour une manette sans fil au type de batterie connu.
+        [BATTERY_TYPE_ALKALINE, BATTERY_TYPE_NIMH]
+            .contains(&b.BatteryType)
+            .then_some(b.BatteryLevel)
+            .filter(|l| *l <= BATTERY_LEVEL_FULL)
+    }
+
     fn vibrate(&mut self, slot: u32, low: f64, high: f64) -> bool {
         let q = |v: f64| (v.clamp(0.0, 1.0) * 65535.0) as u16;
         let v = XINPUT_VIBRATION {

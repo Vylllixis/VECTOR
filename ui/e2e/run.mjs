@@ -604,6 +604,7 @@ try {
     await now(b.id, 'native');
     press();
     await now('native', b.id);
+    await a.until('un seul message', "return [...document.querySelectorAll('.toast')].filter(t=>t.innerText.includes('Profil actif')).map(t=>t.innerText.includes('Native')).join()==='true'");
     const p = structuredClone((await a.inv('boot')).profiles.find((x) => x.id === 'native'));
     p.left.curve.strength = 0.321;
     await a.inv('apply_draft', { profile: p, dirty: true });

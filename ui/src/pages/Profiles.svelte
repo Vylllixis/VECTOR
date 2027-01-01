@@ -126,9 +126,28 @@
     const f = file?.files?.[0];
     if (file) file.value = '';
     if (!f) return;
+    const text = f.size <= 16 << 20 ? await f.text() : '';
+    if (/"format":\s*"vector-sauvegarde"/.test(text.slice(0, 200))) return app.once(() => bringAll(text));
     if (f.size > 262144) return app.toast('error', 'Fichier trop volumineux pour un profil.');
-    await bringIn(() => f.text());
+    await bringIn(async () => text);
   }
+  const count = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' : ''}`;
+  async function bringAll(text: string): Promise<void> {
+    const r = await app.run(() => api.restoreBackup(text));
+    // Même après un échec en cours de route, la liste dit ce qui est vraiment là.
+    app.profiles = await api.profiles();
+    await app.syncSettings();
+    if (!r) return;
+    importing = false;
+    const rules = r.rules ? `, ${count(r.rules, 'programme')} associé${r.rules > 1 ? 's' : ''}` : '';
+    app.toast('ok', r.added || r.rules ? `Sauvegarde reprise : ${count(r.added, 'profil')} ajouté${r.added > 1 ? 's' : ''}${rules}. ${r.present ? 'Les autres étaient déjà là.' : ''}` : 'Tout ce que contient cette sauvegarde est déjà là.');
+  }
+  const saveAll = (): Promise<unknown> =>
+    app.run(async () => {
+      const at = await api.backup();
+      if (app.dirty) app.toast('warn', `Sauvegarde créée sans vos modifications en cours : ${at}. Enregistrez, puis recommencez pour les inclure.`);
+      else app.toast('ok', `Tous vos profils sont dans ${at}. Copiez ce fichier ailleurs : une clé USB, un autre disque.`);
+    });
   async function bringIn(text: () => Promise<string>): Promise<void> {
     const p = await app.run(async () => api.importProfile(await text()));
     if (p) {
@@ -161,6 +180,7 @@
 <div class="page">
   <header><div class="grow"><h1>Profils</h1><p>Enregistrés sur ce PC uniquement. Les profils fournis sont des points de départ expérimentaux, sans avantage mesuré.</p>
       <p class="small"><Ext to="exports">Ouvrir le dossier des exports</Ext></p></div>
+    <button class="btn" onclick={() => void app.once(saveAll)}>Tout sauvegarder</button>
     <button class="btn" onclick={() => (importing = true)}>Importer un profil</button></header>
   <ul class="list">
     {#each app.profiles as p (p.id)}
@@ -248,7 +268,7 @@
 {#if importing}<Modal title="Importer un profil" onclose={() => (importing = false)}>
   <form class="stack" onsubmit={(e) => { e.preventDefault(); void app.once(() => bringIn(() => decode(pasted))); }}>
     <label class="stack" style="gap:6px">Collez le code reçu, ou tout le message<textarea class="input mono code" rows="6" required spellcheck="false" bind:value={pasted}></textarea></label>
-    <p class="dim small">Le profil s’ajoute à votre liste sans rien remplacer, et ne devient pas actif.</p>
+    <p class="dim small">Le profil s’ajoute à votre liste sans rien remplacer, et ne devient pas actif. Une sauvegarde complète se reprend avec <b>Choisir un fichier…</b>.</p>
     <div class="row wrap end"><button class="btn" type="button" onclick={() => file?.click()}>Choisir un fichier…</button><button class="btn primary">Importer</button></div>
   </form>
   <input type="file" accept=".json,application/json" bind:this={file} onchange={importFile} hidden />

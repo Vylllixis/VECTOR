@@ -49,6 +49,17 @@ Lire un code demande VECTOR 0.11.0 ou plus récent ; le fichier marche avec les 
 - Un profil calibré contient le centre corrigé de la manette de son auteur. À l'import, VECTOR propose de le remettre à zéro.
   Ses zones mortes sont gardées : vérifiez-les, ou faites votre propre **Calibration**.
 
+## Tout sauvegarder
+
+En haut de la page Profils, **Tout sauvegarder** range tous vos profils enregistrés et les programmes associés dans un seul fichier,
+`sauvegarde.json`, du dossier des exports. Copiez-le ailleurs que sur ce PC : c'est le but. Une nouvelle sauvegarde ne remplace pas la précédente.
+
+Pour la reprendre, ici ou sur un autre PC : **Importer un profil**, puis **Choisir un fichier…**. VECTOR ajoute ce qui manque, sans rien
+remplacer. Un profil fourni que vous aviez modifié arrive à côté de l'original, par exemple « Custom (2) ». Le profil actif ne change pas.
+
+L'historique, les paramètres et le suivi des calibrations n'y sont pas. Si la manette change aussi, refaites la **Calibration**.
+Ce fichier demande VECTOR 0.14.0 ou plus récent.
+
 ## Changer de profil selon le jeu
 
 En bas de la page, activez **Suivre les programmes lancés**, puis associez un nom d'exécutable, par exemple `jeu.exe`, à un profil. Il s'active au lancement du programme,

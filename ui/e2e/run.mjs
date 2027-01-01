@@ -508,6 +508,28 @@ try {
     const p = await a.inv('import_profile', { text: readFileSync(join(a.dir, rel), 'utf8') });
     assert.equal(p.id, 'mon-r-glage-2');
   });
+  await test('tout sauvegarder, puis retrouver un profil supprimé', async () => {
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
+    const lost = await a.inv('create_profile', { from: 'mon-r-glage', name: 'Perdu' });
+    await a.click('Tout sauvegarder');
+    await a.until('sauvegardé', "return document.querySelector('.toasts').innerText.includes('sauvegarde.json')");
+    await a.inv('delete_profile', { id: lost.id });
+    const before = (await a.inv('profiles')).length;
+    const saved = readFileSync(join(a.dir, 'exports', 'sauvegarde.json'), 'utf8');
+    const give = async (said) => {
+      await a.click('Importer un profil');
+      await a.until('import', "return !!document.querySelector('dialog input[type=file]')");
+      await a.ev(`const d=new DataTransfer();d.items.add(new File([${JSON.stringify(saved)}],'sauvegarde.json'));const f=document.querySelector('input[type=file]');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
+      await a.until('repris', `return !document.querySelector('dialog')&&document.querySelector('.toasts').innerText.includes(${JSON.stringify(said)})`);
+    };
+    await give('1 profil ajouté');
+    assert.equal((await a.inv('profiles')).length, before + 1);
+    await shot('profils-sauvegarde');
+    await give('est déjà là');
+    assert.equal((await a.inv('profiles')).length, before + 1);
+    await a.inv('delete_profile', { id: (await a.inv('profiles')).find((x) => x.name === 'Perdu').id });
+  });
   await test('partage : note, centre d’une autre manette, export incomplet signalé', async () => {
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");

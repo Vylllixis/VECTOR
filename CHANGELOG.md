@@ -6,6 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Ajouté
 - Installateur Windows : un seul fichier à ouvrir, sans droits administrateur, avec raccourcis et désinstallation.
+- Liens vers l'aide, la page officielle du pilote et les dossiers de VECTOR, ouverts par Windows à votre demande.
 - Si VECTOR ne peut pas démarrer, un message explique pourquoi au lieu de ne rien afficher.
 
 ### Modifié
@@ -14,6 +15,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - La manette 3D porte des marquages propres à VECTOR, sans logo de fabricant.
 
 ### Corrigé
+- La comparaison de profils affichait des identifiants internes en anglais.
 - Relancer VECTOR pouvait afficher un dossier de l'Explorateur nommé « VECTOR » au lieu de l'application.
 
 ## [0.2.0] - 2026-12-29

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from './app.svelte';
+  import Ext from './Ext.svelte';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
   let { onclose }: { onclose: () => void } = $props();
@@ -25,7 +26,8 @@
   <p>VECTOR crée une manette Xbox 360 virtuelle et lui transmet l’état transformé. La manette disparaît dès l’arrêt. Les vibrations du jeu ne sont pas renvoyées à la Wolverine.</p>
   <ul>{#each checks as c, i (i)}<li class:bad={!c.ok && !c.soft} class:soft={!c.ok && c.soft} class:good={c.ok}><Icon name={c.ok ? 'ok' : c.soft ? 'warn' : 'error'} size={16} />{c.ok ? c.yes : c.no}</li>{/each}</ul>
   <div class="note warn"><Icon name="warn" /><span>Aucune position officielle d’Epic ou de Psyonix sur les manettes virtuelles n’a été trouvée. N’utilisez pas la sortie en ligne : limitez-vous à vector-verify et à l’entraînement hors ligne sans anti-triche.</span></div>
-  <p class="dim small">Installation du pilote, masquage ciblé et restauration : docs/SORTIE.md. ViGEmBus n’est plus maintenu depuis 2023.</p>
+  {#if s?.vigem === 'absent'}<p>Il faut d’abord installer le pilote vous-même : <Ext to="vigem">ViGEmBus 1.22.0, page officielle</Ext>. Il est signé, mais n’est plus maintenu depuis 2023. Sans lui, tout le reste de VECTOR fonctionne.</p>{/if}
+  <p class="dim small"><Ext to="outputGuide">Guide de la sortie</Ext> : installation, masquage de la vraie manette, retour en arrière.</p>
   {#if app.mode === 'output'}
     <div class="row end"><button class="btn" data-close onclick={onclose}>Fermer</button><button class="btn danger" onclick={() => { void app.stop(); onclose(); }}><Icon name="stop" />Arrêter la sortie</button></div>
   {:else}

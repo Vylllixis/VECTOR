@@ -208,6 +208,14 @@ impl Store {
         self.profiles = all;
     }
 
+    /// Dossier des données, et celui des fichiers exportés.
+    pub fn folder(&self) -> &Path {
+        &self.root
+    }
+    pub fn exports(&self) -> PathBuf {
+        self.root.join("exports")
+    }
+
     pub fn get(&self, id: &str) -> Option<&Profile> {
         self.profiles.iter().find(|p| p.id == id)
     }

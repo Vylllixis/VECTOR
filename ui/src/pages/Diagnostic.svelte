@@ -3,6 +3,7 @@
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
   import { num, pct, signed } from '../lib/format';
+  import Ext from '../lib/Ext.svelte';
   import Icon from '../lib/Icon.svelte';
   import { SIDE_LABEL } from '../lib/labels';
   import OutputDialog from '../lib/OutputDialog.svelte';
@@ -61,7 +62,8 @@
 {#snippet head()}<thead><tr><th>Mesure</th><th class="n">Moyenne</th><th class="n">Min</th><th class="n">Max</th><th class="n">Médiane</th><th class="n">Écart-type</th><th class="n">P95</th><th class="n">P99</th><th class="n">N</th><th>Unité</th></tr></thead>{/snippet}
 
 <div class="page">
-  <header><div class="grow"><h1>Diagnostic</h1><p>État du système et mesures, avec leurs limites. Aucune de ces valeurs n’est une latence physique : il faudrait filmer ou instrumenter la manette.</p></div>
+  <header><div class="grow"><h1>Diagnostic</h1><p>État du système et mesures, avec leurs limites. Aucune de ces valeurs n’est une latence physique : il faudrait filmer ou instrumenter la manette.</p>
+      <p class="small">Un problème ? <Ext to="troubleshooting">Dépannage</Ext> · <Ext to="report">Le signaler</Ext> · <Ext to="exports">Ouvrir le dossier des exports</Ext></p></div>
     <button class="btn" onclick={() => app.refreshSystem()}><Icon name="reset" />Actualiser</button>
     <button class="btn" onclick={() => app.run(async () => app.toast('ok', `Enregistré : ${await api.exportDiagnostic()}`))}>Exporter</button></header>
 
@@ -75,7 +77,7 @@
       <tr><td>Arrêt d’urgence Ctrl+Alt+F12</td><td>{sys?.hotkey ? 'Prêt, y compris en jeu' : 'Indisponible : raccourci pris par un autre logiciel. Utilisez le bouton Arrêter.'}</td></tr>
     </tbody></table>
     {#if app.mode === 'output' && slots > 1}
-      <div class="note warn"><Icon name="warn" /><span>VECTOR voit la manette physique et sa propre sortie. Sans masquage, un jeu les voit aussi et peut réagir deux fois ou croire à deux joueurs. Avec HidHide, seul « vector-verify liste » montre ce que voit un jeu : il doit afficher une seule manette. Procédure : docs/SORTIE.md.</span></div>
+      <div class="note warn"><Icon name="warn" /><span>VECTOR voit la manette physique et sa propre sortie. Sans masquage, un jeu les voit aussi et peut réagir deux fois ou croire à deux joueurs. Avec HidHide, seul « vector-verify liste » montre ce que voit un jeu : il doit afficher une seule manette. <Ext to="outputGuide">Marche à suivre</Ext></span></div>
     {:else if slots > 1}
       <div class="note warn"><Icon name="warn" /><span>{slots} manettes XInput sont visibles. Si une seule est branchée, un autre outil (Steam Input, DS4Windows, reWASD) crée probablement une manette virtuelle.</span></div>
     {:else if ms360 && app.mode !== 'output'}

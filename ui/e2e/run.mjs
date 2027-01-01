@@ -239,6 +239,15 @@ try {
     await shot('sortie');
     await a.ev("document.querySelector('dialog').close()");
   });
+  await test('liens : pilote officiel proposé, cible inconnue refusée', async () => {
+    await a.click('Sortie inactive');
+    await a.until('dialogue', "return !!document.querySelector('dialog')");
+    const links = await a.ev("return [...document.querySelectorAll('dialog .link')].map(b=>b.innerText)");
+    assert.ok(links.includes('Guide de la sortie'));
+    if ((await a.inv('system_info')).vigem === 'absent') assert.ok(links.some((l) => l.includes('ViGEmBus 1.22.0')));
+    await a.ev("document.querySelector('dialog').close()");
+    await assert.rejects(a.inv('open', { target: 'https://exemple.invalid' }));
+  });
   await test('petit écran et zoom 150 %', async () => {
     await a.click('Stick Lab');
     for (const [w, h, s] of [[780, 560, 1], [1024, 640, 1.5]]) {

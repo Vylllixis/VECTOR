@@ -417,11 +417,12 @@ try {
     await a.until('liste', "return !document.querySelector('dialog')&&document.querySelector('.list').innerText.includes('Essai 2')");
     assert.equal(JSON.parse(readFileSync(join(a.dir, await a.inv('export_profile', { id: first.id })), 'utf8')).description, 'Essai 2');
     // Supprimés par la page : sa liste doit rester juste pour les tests suivants.
-    for (let left = (await friends()).length; left; left--) {
-      await a.click('Supprimer Ami');
+    assert.deepEqual((await friends()).map((x) => x.name).sort(), ['Ami', 'Ami (2)']);
+    for (const n of ['Ami (2)', 'Ami']) {
+      await a.click(`Supprimer ${n}`);
       await a.until('confirmation', "return !!document.querySelector('dialog form')");
       await a.ev("document.querySelector('dialog form').requestSubmit()");
-      await a.until('supprimé', `return !document.querySelector('dialog')&&[...document.querySelectorAll('.list li b')].filter(b=>b.innerText==='Ami').length===${left - 1}`);
+      await a.until('supprimé', `return !document.querySelector('dialog')&&[...document.querySelectorAll('.list li b')].every(b=>b.innerText!==${JSON.stringify(n)})`);
     }
   });
   await test('export pendant un réglage : laissé de côté, et dit', async () => {

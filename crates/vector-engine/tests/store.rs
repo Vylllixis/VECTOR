@@ -17,6 +17,20 @@ impl Drop for Dir {
 }
 
 #[test]
+fn imports_de_meme_nom_distingues() {
+    let d = Dir::new("noms");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut p = s.create("native", "Ami").unwrap();
+    assert_eq!(s.import(&p.to_json()).unwrap().name, "Ami (2)");
+    assert_eq!(s.import(&p.to_json()).unwrap().name, "Ami (3)");
+    // Nom déjà à la limite : raccourci, jamais refusé.
+    p.name = "é".repeat(60);
+    assert_eq!(s.import(&p.to_json()).unwrap().name, p.name);
+    let n = s.import(&p.to_json()).unwrap().name;
+    assert!(n.chars().count() == 60 && n.ends_with(" (2)"), "{n}");
+}
+
+#[test]
 fn cycle_de_vie_d_un_profil() {
     let d = Dir::new("cycle");
     let mut s = Store::open(&d.0).unwrap();

@@ -20,7 +20,10 @@ test('les différences se lisent en français, sans identifiant interne', () => 
 test('boutons et listes : ce qui change est visible', () => {
   const a = profile({ curve: { points: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }, output: { radii: Array(16).fill(1) } });
   const b = { ...profile({ curve: { points: [{ x: 0, y: 0 }, { x: 0.5, y: 0.301 }, { x: 1, y: 1 }] }, output: { radii: [0.8, ...Array(15).fill(1)] } }), buttons: [1, null] };
-  expect(diff(a, b)).toEqual([
+  // Un point ne se coupe jamais en deux lignes.
+  const points = diff(a, b).map((d) => ({ ...d, a: d.a.replaceAll('\u00a0', ' '), b: d.b.replaceAll('\u00a0', ' ') }));
+  expect(diff(a, b)[0]?.a).toContain('0,000\u00a0;\u00a00,000');
+  expect(points).toEqual([
     { path: 'Stick gauche, courbe, points', a: '(0,000 ; 0,000) (1,000 ; 1,000)', b: '(0,000 ; 0,000) (0,500 ; 0,301) (1,000 ; 1,000)' },
     { path: 'Stick gauche, forme de sortie, rayons', a: '16 valeurs, de 1,000 à 1,000', b: '16 valeurs, de 0,800 à 1,000' },
     { path: 'Bouton B', a: 'X', b: 'désactivé' },
@@ -29,6 +32,6 @@ test('boutons et listes : ce qui change est visible', () => {
   const d = profile({ output: { radii: [0.8, ...Array(15).fill(1)] } });
   expect(diff(c, d)[0]?.b).toContain('répartition différente');
   // Plus de huit points : x et y ne sont pas mélangés.
-  const points = (y: number) => profile({ curve: { points: Array.from({ length: 9 }, (_, i) => ({ x: i, y: i ? 0.5 : y })) } });
-  expect(diff(points(0.2), points(0.1))[0]).toMatchObject({ a: '9 points, sortie de 0,200 à 0,500', b: '9 points, sortie de 0,100 à 0,500' });
+  const nine = (y: number) => profile({ curve: { points: Array.from({ length: 9 }, (_, i) => ({ x: i, y: i ? 0.5 : y })) } });
+  expect(diff(nine(0.2), nine(0.1))[0]).toMatchObject({ a: '9 points, sortie de 0,200 à 0,500', b: '9 points, sortie de 0,100 à 0,500' });
 });

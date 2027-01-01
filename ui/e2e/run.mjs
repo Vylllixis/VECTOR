@@ -243,6 +243,8 @@ try {
     await select('aside select', 'square');
     const ab = "[...document.querySelectorAll('.lab .btn[aria-pressed]')].find(b=>/^(Avant|Après)/.test(b.innerText))";
     await a.until('bouton', `return ${ab}?.innerText.startsWith('Après')`);
+    // Le bouton apparaît sans faire bouger le graphique : la barre reste sur une ligne.
+    assert.ok((await a.ev("return document.querySelector('.lab .bar').offsetHeight")) < 70, 'barre sur deux lignes');
     await a.ev(`${ab}.click()`);
     await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
     const old = await reach();

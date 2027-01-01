@@ -4,6 +4,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Corrigé
+- La sortie s'arrête aussi quand on change d'utilisateur Windows ou que l'on ferme un bureau à distance. Elle ne repart jamais
+  seule.
+- Heure du PC qui recule : l'historique d'un profil ne perd plus la version qu'il vient de garder.
+- Activation de la sortie très lente : refusée avec la vraie raison, au lieu d'être annoncée puis coupée.
+- Manette 3D interrompue par la carte graphique : elle reste choisie, au lieu d'être désactivée pour de bon.
+- L'activation automatique ne réagit plus aux jeux lancés par une autre personne sur le même PC.
+
 ### Ajouté
 - **Avant / après** dans le Stick Lab : dès qu'un réglage change, un bouton fait réécouter la version enregistrée, et son contour
   reste visible en pointillés. Un profil B choisi garde la priorité.

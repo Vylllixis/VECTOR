@@ -651,10 +651,10 @@ impl Store {
                 return Ok(());
             }
         }
-        let mut at = now_ms();
-        while dir.join(format!("{at}.json")).exists() {
-            at += 1;
-        }
+        // Toujours après la dernière version : si l'heure du PC recule, celle-ci passerait sinon pour la plus
+        // ancienne et serait effacée aussitôt.
+        let last = self.history(&p.id)?.first().map_or(0, |r| r.saved_at);
+        let at = now_ms().max(last.saturating_add(1));
         write_atomic(&dir.join(format!("{at}.json")), &p.to_json())?;
         let revs = self.history(&p.id)?;
         for r in revs.iter().skip(HISTORY) {

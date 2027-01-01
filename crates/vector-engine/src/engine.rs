@@ -144,7 +144,9 @@ impl Live {
     fn push_notice(&mut self, level: &'static str, text: impl Into<String>, stopped: bool) {
         self.notice_id += 1;
         if self.notices.len() >= 20 {
-            self.notices.remove(0);
+            // La raison d'une coupure de la sortie part en dernier : elle doit encore se lire au retour.
+            let old = self.notices.iter().position(|n| !n.stopped).unwrap_or(0);
+            self.notices.remove(old);
         }
         self.notices.push(Notice {
             id: self.notice_id,
@@ -224,6 +226,8 @@ pub struct Engine {
     cmd: Mutex<Sender<Cmd>>,
     stop: Arc<AtomicBool>,
     emergency: Arc<AtomicBool>,
+    /// Session Windows quittée des yeux : changement d'utilisateur ou bureau à distance fermé.
+    away: Arc<AtomicBool>,
     join: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
@@ -270,12 +274,14 @@ impl Engine {
         let (tx, rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
         let emergency = Arc::new(AtomicBool::new(false));
+        let away = Arc::new(AtomicBool::new(false));
         let now = Instant::now();
         let mut w = Worker {
             live: live.clone(),
             rx,
             stop: stop.clone(),
             emergency: emergency.clone(),
+            away: away.clone(),
             input,
             output,
             pipe: PadPipeline::new(profile),
@@ -319,6 +325,7 @@ impl Engine {
             cmd: Mutex::new(tx),
             stop,
             emergency,
+            away,
             join: Mutex::new(Some(join)),
         }
     }
@@ -369,6 +376,10 @@ impl Engine {
     /// Prend effet au tour de boucle suivant, avant toute autre commande.
     pub fn emergency_stop(&self) {
         self.emergency.store(true, Ordering::Release);
+    }
+    /// La session n'est plus à l'écran : la sortie s'arrête, car personne ne peut plus la couper.
+    pub fn session_away(&self) {
+        self.away.store(true, Ordering::Release);
     }
     pub fn emergency_handle(&self) -> impl Fn() + Send + 'static {
         let e = self.emergency.clone();
@@ -538,6 +549,8 @@ struct Worker {
     rx: Receiver<Cmd>,
     stop: Arc<AtomicBool>,
     emergency: Arc<AtomicBool>,
+    /// Session Windows quittée des yeux : changement d'utilisateur ou bureau à distance fermé.
+    away: Arc<AtomicBool>,
     input: Box<dyn Input>,
     output: Box<dyn Output>,
     pipe: PadPipeline,
@@ -585,6 +598,11 @@ impl Worker {
         while !self.stop.load(Ordering::Acquire) {
             if self.emergency.swap(false, Ordering::AcqRel) {
                 self.emergency();
+            }
+            if self.away.swap(false, Ordering::AcqRel) && self.mode == Mode::Output {
+                self.release_output();
+                self.enter(Mode::Analysis);
+                self.say_stopped("warn", "Sortie arrêtée : cette session Windows n’était plus à l’écran. Réactivez-la si besoin.");
             }
             while let Ok(c) = self.rx.try_recv() {
                 let activation = matches!(c, Cmd::Mode(Mode::Output, _));
@@ -853,6 +871,10 @@ impl Worker {
         let connected = self.output.connect();
         self.slept = start.elapsed() > RESUME_GAP;
         let found = match connected {
+            // La boucle prendrait cette durée pour une veille et couperait une sortie annoncée active.
+            Ok(()) if self.slept => {
+                Err("Activation trop longue, ou interrompue par une veille. Réessayez.".into())
+            }
             Ok(()) => self.find_virtual(&mut a),
             Err(e) => Err(e.message().into()),
         };
@@ -1132,7 +1154,10 @@ impl Worker {
         l.raw = r.state;
         l.trace = trace;
         l.reads += 1;
-        l.loops.push(gap.as_secs_f64() * 1e6);
+        // Pendant une veille, la boucle ne tournait pas : ce n'est pas un intervalle entre deux lectures.
+        if gap <= RESUME_GAP {
+            l.loops.push(gap.as_secs_f64() * 1e6);
+        }
         l.compute.push(compute);
         if let Some(s) = sent {
             l.send.push(s);

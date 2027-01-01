@@ -650,6 +650,89 @@ fn manette_eteinte_pendant_une_veille_n_est_plus_affichee() {
     assert!(!f.connected && f.slot.is_none() && f.raw == PadState::default());
 }
 
+/// Sortie neutralisée, manette virtuelle retirée, raison gardée, et rien ne repart tout seul.
+fn cut(w: &W, e: &Engine, why: &str) {
+    until("coupure", || e.mode() == Mode::Analysis);
+    assert!(e
+        .notices(0)
+        .iter()
+        .any(|n| n.stopped && n.text.contains(why)));
+    w.lock().unwrap().pads[0] = pad(0.9, 0.0, 99);
+    std::thread::sleep(Duration::from_millis(150));
+    assert_eq!(e.mode(), Mode::Analysis);
+    let w = w.lock().unwrap();
+    assert!(!w.plugged && w.connects == 1);
+    assert_eq!(*w.sent.last().unwrap(), PadState::default());
+}
+
+#[test]
+fn veille_avec_la_sortie_active() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
+    e.set_mode(Mode::Output).unwrap();
+    until("envoi", || {
+        w.lock()
+            .unwrap()
+            .sent
+            .last()
+            .is_some_and(|s| s.left.x > 0.5)
+    });
+    w.lock().unwrap().sleep = true;
+    cut(&w, &e, "après une veille");
+}
+
+/// La boucle ne tournait pas pendant la veille : sa durée n'est pas un intervalle entre deux lectures.
+#[test]
+fn duree_d_une_veille_absente_des_mesures() {
+    let (w, e) = setup([None; 4], "native");
+    e.set_mode(Mode::Simulation).unwrap();
+    w.lock().unwrap().sleep = true;
+    let _ = e.slots();
+    until("reprise", || {
+        e.notices(0).iter().any(|n| n.text.contains("interruption"))
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    let loops = e.stats().loop_us.unwrap();
+    assert!(loops.count > 10 && loops.max < 2e6, "{}", loops.max);
+}
+
+#[test]
+fn session_quittee_la_sortie_s_arrete() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
+    // Sans sortie active, rien à couper ni à dire.
+    e.session_away();
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(e.notices(0).iter().all(|n| !n.stopped));
+    e.set_mode(Mode::Output).unwrap();
+    until("envoi", || {
+        w.lock()
+            .unwrap()
+            .sent
+            .last()
+            .is_some_and(|s| s.left.x > 0.5)
+    });
+    e.session_away();
+    cut(&w, &e, "session Windows");
+    // La raison survit à des heures de manette qui s'éteint et se rallume.
+    for i in 0..12 {
+        w.lock().unwrap().pads[0] = None;
+        std::thread::sleep(Duration::from_millis(260));
+        w.lock().unwrap().pads[0] = pad(0.9, 0.0, 100 + i);
+        until("retour", || frame(&e).connected);
+    }
+    assert!(e.notices(0).iter().any(|n| n.stopped));
+}
+
+#[test]
+fn activation_trop_longue_refusee_avec_la_vraie_raison() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
+    w.lock().unwrap().connect_ms = 2300;
+    let why = e.set_mode(Mode::Output).unwrap_err();
+    assert!(why.contains("trop longue"), "{why}");
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(!w.lock().unwrap().plugged && e.mode() == Mode::Analysis);
+    assert!(e.notices(0).iter().all(|n| !n.stopped));
+}
+
 #[test]
 fn manette_qui_clignote_ne_noie_pas_les_messages() {
     let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");

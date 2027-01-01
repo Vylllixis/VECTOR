@@ -5,7 +5,7 @@
   import { borrowPad, returnPad } from './padkeep';
 
   /** `output` : montre la sortie calculée au lieu de la position reçue. */
-  let { output = false, onfail }: { output?: boolean; onfail: () => void } = $props();
+  let { output = false, onfail }: { output?: boolean; onfail: (passing: boolean) => void } = $props();
   let host: HTMLElement;
   let pad = $state.raw<Pad3D | null>(null);
   let down = { x: 0, y: 0 };
@@ -16,16 +16,17 @@
   onMount(() => {
     let off = (): void => {};
     const ctl = new AbortController();
-    const fail = (e: unknown): void => {
+    /** `passing` : la carte graphique a redémarré, après une veille par exemple. La 3D reste choisie. */
+    const fail = (e: unknown, passing = false): void => {
       if (ctl.signal.aborted) return;
       console.warn(e);
-      app.toast('warn', 'Vue 3D indisponible sur ce PC : retour au dessin 2D.');
-      onfail();
+      app.toast('warn', passing ? 'Vue 3D interrompue par la carte graphique : dessin 2D en attendant. Choisissez 3D pour la retrouver.' : 'Vue 3D indisponible sur ce PC : retour au dessin 2D.');
+      onfail(passing);
     };
     const k = borrowPad(host);
     const canvas = k.canvas;
     canvas.setAttribute('aria-label', 'Wolverine V4 Pro en 3D. Glissez pour tourner, molette pour zoomer, cliquez une pièce pour la régler.');
-    canvas.addEventListener('webglcontextlost', () => fail('contexte WebGL perdu'), ctl);
+    canvas.addEventListener('webglcontextlost', () => fail('contexte WebGL perdu', true), ctl);
     canvas.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY }), ctl);
     canvas.addEventListener('click', open, ctl);
     k.pad
@@ -43,7 +44,7 @@
           p.render(now);
         });
       })
-      .catch(fail);
+      .catch((e) => fail(e));
     return () => {
       ctl.abort();
       off();

@@ -15,6 +15,9 @@
 
 Sans pilote, les réglages de Synapse et du jeu restent la voie la plus simple.
 
+- **La sortie s'arrête seule** après une veille, un changement d'utilisateur ou la fermeture d'un bureau à distance. Elle ne repart
+  jamais d'elle-même. Un simple verrouillage (`Win+L`) ne l'arrête pas : arrêtez-la avant de laisser votre PC.
+
 ## 1. Installer ViGEmBus
 
 1. Créer un point de restauration Windows.

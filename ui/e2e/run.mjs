@@ -723,6 +723,12 @@ try {
     await a.click('3D');
     await a.until('modèle rechargé', "return !!document.querySelector('.pad canvas.ready')", 15000);
     assert.equal(loads(), 2, 'modèle gardé malgré la désactivation');
+    // Carte graphique qui redémarre, comme après une veille : dessin 2D, mais la 3D reste choisie et revient.
+    await a.ev("document.querySelector('.pad canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()");
+    await a.until('dessin 2D', "return !document.querySelector('.pad canvas')&&document.querySelector('.toasts').innerText.includes('carte graphique')");
+    assert.equal((await a.inv('boot')).settings.pad3d, true, 'choix de la 3D perdu');
+    await a.click('3D');
+    await a.until('3D revenue', "return !!document.querySelector('.pad canvas.ready')", 15000);
     assert.equal((await a.inv('boot')).settings.pad3d, true);
   });
   await test('aucune erreur JavaScript ni requête externe', () => {

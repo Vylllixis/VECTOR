@@ -7,6 +7,7 @@
   import Ext from '../lib/Ext.svelte';
   import { date, pct } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
+  import { differing, PARTS, take, type Part } from '../lib/parts';
   import Modal from '../lib/Modal.svelte';
   import Shapes from '../lib/Shapes.svelte';
   import Toggle from '../lib/Toggle.svelte';
@@ -64,6 +65,11 @@
   const guard = (): boolean => {
     if (app.dirty) app.toast('warn', 'Enregistrez ou annulez d’abord les modifications en cours.');
     return !app.dirty;
+  };
+  /** Reprend une partie du profil comparé, dans les réglages en cours : rien n'est enregistré. */
+  const grab = (from: Profile, part: Part, label: string): void => {
+    app.edit(`reprise.${part}`, (p) => take(p, from, part));
+    app.toast('ok', `${label} : réglages de « ${from.name} » repris, pas encore enregistrés. Ctrl+Z pour annuler.`);
   };
   const submit = (): Promise<void> => app.once(apply);
   /** Fermer sans choisir garde le centre : cela se dit, avec l'endroit où le changer. */
@@ -210,6 +216,9 @@
       {:else}<p class="dim">Aucune version antérieure. L’historique garde les 20 derniers enregistrements.</p>{/if}
       {#if d.p.builtin}<button class="btn" onclick={() => restore(d.p, null)}><Icon name="reset" />Revenir à la version fournie</button>{/if}
     {:else if d.kind === 'compare'}
+      {@const parts = differing(app.draft, d.p)}
+      {#if parts.length}<div class="stack grab"><p>Reprendre dans vos réglages en cours :</p><div class="row wrap">{#each PARTS.filter((x) => parts.includes(x.id)) as x (x.id)}<button class="btn" onclick={() => grab(d.p, x.id, x.label)}>{x.label}</button>{/each}</div>
+        <p class="dim small">Le centre de vos sticks est gardé : il est propre à votre manette.</p></div>{/if}
       {@render table(app.draft, d.p, d.p.name)}
     {:else if d.kind === 'share'}
       <p>Envoyez ce code à un ami. Il le colle dans VECTOR, page Profils, <b>Importer un profil</b>.</p>
@@ -247,6 +256,7 @@
 
 <style>
   .code { width: 100%; height: auto; padding-block: 8px; resize: vertical; font-size: 12px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+  .grab { gap: 8px; margin-bottom: 14px; }
   .end { justify-content: flex-end; }
   .list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); transition: background var(--t1); }
   .list li:hover { background: var(--bg2); }

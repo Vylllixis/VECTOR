@@ -107,7 +107,7 @@ class AppState {
     const id = ++this.toastId;
     // Un message répété remplace le précédent au lieu de s'empiler.
     this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-3), { id, level, text }];
-    setTimeout(() => this.expire(id), Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, text.length * 75));
+    setTimeout(() => this.expire(id), Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
   }
   /** Un message survolé, ou parcouru au clavier, attend la fin de sa lecture. */
   private expire(id: number): void {

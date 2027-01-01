@@ -486,8 +486,15 @@ impl Profile {
                 ])
             }
         }
-        let p: Profile =
-            serde_json::from_value(v).map_err(|e| vec![format!("Profil invalide : {e}")])?;
+        // L'erreur recopie des morceaux du fichier, peut-être reçu d'un inconnu : ni long texte, ni mise en page.
+        let p: Profile = serde_json::from_value(v).map_err(|e| {
+            let e = e.to_string();
+            let mut short: String = e.chars().filter(|c| !c.is_control()).take(160).collect();
+            if short.len() < e.len() {
+                short.push('…');
+            }
+            vec![format!("Profil invalide : {short}")]
+        })?;
         p.validate()?;
         Ok(p)
     }

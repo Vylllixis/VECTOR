@@ -41,5 +41,6 @@
   .x { position: absolute; top: 12px; right: 12px; }
   h2 { padding-right: 36px; }
   .in { position: relative; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+  .note span { min-width: 0; overflow-wrap: anywhere; }
   @keyframes m { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
 </style>

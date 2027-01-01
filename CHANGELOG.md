@@ -22,6 +22,7 @@ vraie manette.
 - Gâchette en mode numérique : elle se relâche même avec un seuil très bas, et son état est oublié après un débranchement.
 - Anti-zone morte par axe : stick à fond dans une direction, l'autre axe ne saute plus au moindre bruit (sauf
   rampe réglée à 0).
+- Un fichier de profil invalide ne peut plus remplir l'écran avec son message d'erreur.
 
 ## [0.4.0] - 2027-01-01
 

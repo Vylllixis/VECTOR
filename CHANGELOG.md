@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.5.0] - 2027-01-01
+
+Entrée plus fiable, interface plus lisible. Les corrections d'entrée sont vérifiées en simulation, pas encore sur une
+vraie manette.
+
 ### Modifié
 - Dialogues : bouton Fermer partout, refus affichés dedans, et le focus du clavier revient au bouton d'origine.
 - Les messages restent plus longtemps, trente secondes pour une erreur, et attendent tant qu'ils sont survolés.
@@ -75,6 +80,7 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.4.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.5.0...develop
+[0.5.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.3.0

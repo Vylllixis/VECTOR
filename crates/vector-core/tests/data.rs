@@ -175,6 +175,12 @@ fn calibration_incomplete_refusee() {
     assert!(analyze(&r, &StickConfig::default())
         .unwrap_err()
         .contains("rotation"));
+    // Sans relâchement, « erreur de retour 0 % » serait une fausse mesure.
+    let mut r = recording(Vec2::ZERO, 1.0);
+    r.restart(Step::Release);
+    assert!(analyze(&r, &StickConfig::default())
+        .unwrap_err()
+        .contains("relâchement"));
 }
 
 #[test]

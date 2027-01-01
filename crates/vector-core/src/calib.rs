@@ -127,6 +127,9 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
         [(k, k), (-k, k), (-k, -k), (k, -k)].map(|(x, y)| max_dot(Step::Diagonals, x, y));
 
     let rel = rec.samples(Step::Release);
+    if rel.len() < 100 {
+        return Err("Étape relâchement : capture trop courte. Recommencez cette étape.".into());
+    }
     let tail = &rel[rel.len() - rel.len() / 4..];
     let n = tail.len().max(1) as f64;
     let end = tail

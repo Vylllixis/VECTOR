@@ -310,6 +310,16 @@ try {
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
     await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Comparer').click()");
     await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
+    // Une seule partie reprise, puis annulée.
+    await shot('reprendre');
+    const grab = "[...document.querySelectorAll('dialog .grab button')].find(b=>b.innerText==='Boutons')";
+    await a.ev(`${grab}.click()`);
+    await a.until('repris', `return !${grab}&&!!document.querySelector('.dirty')&&![...document.querySelectorAll('dialog tbody td')].some(t=>t.innerText.startsWith('Bouton '))`);
+    await closeDialog();
+    await a.key('z', 'KeyZ', CTRL);
+    await a.until('reprise annulée', "return !document.querySelector('.dirty')");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Comparer').click()");
+    await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
     // Les deux contours sont tracés, et diffèrent : forme libre à 0,8 en diagonale contre le rond de Precision.
     await a.until('dessins', "return document.querySelectorAll('dialog figure path.a').length>=2");
     assert.equal(await a.ev("const f=document.querySelector('dialog figure');return f.querySelector('path.a').getAttribute('d')!==f.querySelector('path.b').getAttribute('d')"), true);

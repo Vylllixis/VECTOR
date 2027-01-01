@@ -6,6 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Ajouté
 - Page Diagnostic, **Copier** : le diagnostic se colle directement dans un message, sans chercher le fichier.
+- Comparer deux profils permet de reprendre une seule partie de l'autre : un stick, les gâchettes ou les boutons. Le centre de vos sticks est gardé.
 
 ## [0.12.0] - 2027-01-01
 

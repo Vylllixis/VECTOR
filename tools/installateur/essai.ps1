@@ -101,11 +101,11 @@ Assert ($p.ExitCode -eq 0) "fermeture normale et non forcée, code $($p.ExitCode
 Assert ((Get-Print) -eq $before) 'données conservées après la mise à jour'
 Assert ((Get-ItemProperty $key).DisplayVersion -eq $new -and (Get-Item $exe).VersionInfo.ProductVersion -eq $new) "version $new en place"
 $p = Start-Process $exe -PassThru
-Assert (Wait-Until { $p.Refresh(); $p.MainWindowHandle -ne 0 }) 'nouvelle version ouverte avec les données de l’ancienne'
+Assert (Wait-Until { $p.Refresh(); $p.MainWindowHandle -ne 0 }) 'nouvelle version ouverte avec les données existantes'
 Start-Sleep 3
 $null = $p.CloseMainWindow()
 Assert ($p.WaitForExit(15000)) 'nouvelle version refermée'
-Assert (-not (Get-ChildItem $data -Recurse -File | Where-Object Name -Match 'illisible|ecarte')) 'aucune donnée mise à l’écart'
+Assert (-not (Get-ChildItem $data -Recurse -File | Where-Object Name -Match 'illisible|ecarte')) 'aucune donnée écartée'
 
 Write-Host '--- Désinstallation'
 Uninstall

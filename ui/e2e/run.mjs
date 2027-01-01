@@ -286,7 +286,7 @@ try {
     await a.ev("document.querySelector('.rule button').click()");
     await a.until('règles vides', "return !document.querySelector('.rule')");
     // Le double créé pour l'essai est retiré par le même chemin que la personne.
-    await a.ev("document.querySelector('.list [aria-label="Supprimer Native (copie)"]').click()");
+    await a.ev(`document.querySelector('.list [aria-label="Supprimer Native (copie)"]').click()`);
     await a.until('dialogue', "return !!document.querySelector('dialog form')");
     await a.ev("document.querySelector('dialog form').requestSubmit()");
     await a.until('fermé', "return !document.querySelector('dialog')");

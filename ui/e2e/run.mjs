@@ -514,6 +514,7 @@ try {
     await a.click('Stick Lab');
     await a.until('bouton', "return !!document.querySelector('[aria-label=\"Vue compacte\"]')");
     const before = real();
+    await a.click('Grille polaire');
     assert.equal(before.top, false);
     await a.click('Vue compacte');
     await a.until('compacte', "return !!document.querySelector('.mini canvas')");
@@ -525,10 +526,15 @@ try {
     await a.click('Voir le stick droit');
     await a.until('autre stick', "return document.querySelector('.mini .btn').innerText==='Stick droit'");
     await a.click('Voir le stick gauche');
+    // Un changement de page invisible surprendrait au retour.
+    await a.key('3', 'Digit3', CTRL);
     await a.click('Fenêtre complète');
     await a.until('complète', "return !document.querySelector('.mini')&&!!document.querySelector('nav')");
     await a.size(1360, 860);
     assert.deepEqual(real(), before);
+    assert.equal(await a.ev("return document.querySelector('[aria-label=\"Grille polaire\"]')?.getAttribute('aria-pressed')"), 'true', 'affichage retrouvé');
+    await a.until('focus', 'return document.activeElement!==document.body');
+    await a.click('Grille polaire');
   });
   await test('tout sauvegarder, puis retrouver un profil supprimé', async () => {
     await a.click('Profils');

@@ -370,6 +370,14 @@ fn system_info(app: A) -> R<SystemInfo> {
 
 #[tauri::command(async)]
 fn export_diagnostic(app: A) -> R<String> {
+    let text = diagnostic_text(app.clone())?;
+    let p = app.store().export_text("diagnostic.json", &text)?;
+    Ok(short(&p))
+}
+
+/// Le même contenu que le fichier, pour le coller dans un message.
+#[tauri::command(async)]
+fn diagnostic_text(app: A) -> R<String> {
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct Pad {
@@ -460,9 +468,7 @@ fn export_diagnostic(app: A) -> R<String> {
         stats: app.engine.stats(),
         reports: app.messages.stats(),
     };
-    let text = serde_json::to_string_pretty(&d).map_err(|e| e.to_string())?;
-    let p = app.store().export_text("diagnostic.json", &text)?;
-    Ok(short(&p))
+    serde_json::to_string_pretty(&d).map_err(|e| e.to_string())
 }
 
 /// Version plus récente, si GitHub en annonce une. Rien ne se télécharge ici.
@@ -659,6 +665,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         save_settings,
         system_info,
         export_diagnostic,
+        diagnostic_text,
         check_update,
         install_update,
         cancel_update,

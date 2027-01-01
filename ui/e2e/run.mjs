@@ -734,6 +734,15 @@ try {
     assert.ok(Array.isArray(d.slots) && d.data.profiles > 1 && d.rateHz >= 250);
     const names = (await a.inv('boot')).profiles.map((p) => p.name);
     for (const s of [...names, a.dir, process.env.USERNAME]) assert.ok(!s || !raw.includes(JSON.stringify(s).slice(1, -1)), 'donnée personnelle dans le diagnostic');
+    // Copié : même contenu, aux mesures près. Une vraie touche, le presse-papiers n'obéit qu'à un geste.
+    await a.click('Diagnostic');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Diagnostic'");
+    await a.ev("[...document.querySelectorAll('header button')].find(b=>b.innerText.trim()==='Copier').focus()");
+    await a.key('Enter', 'Enter');
+    await a.until('copié', "return document.querySelector('.toasts').innerText.includes('Diagnostic copié')");
+    const clip = JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', 'Get-Clipboard -Raw'], { encoding: 'utf8' }));
+    assert.deepEqual(Object.keys(clip), Object.keys(d));
+    assert.equal(clip.version, d.version);
   });
   await test('calibration guidée jusqu’à la correction', async () => {
     await a.click('Calibration');

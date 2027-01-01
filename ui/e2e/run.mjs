@@ -555,7 +555,7 @@ try {
     github.slow = true;
     github.bad = false;
     await go();
-    await a.until('avancement', "return /Téléchargement : [1-9]/.test(document.querySelector('dialog').innerText)", 15000);
+    await a.until('avancement', "return /Téléchargement en cours : [1-9]/.test(document.querySelector('dialog').innerText)", 15000);
     await a.ev("[...document.querySelectorAll('dialog button')].find(b=>b.innerText==='Annuler').click()");
     await a.until('annulée', "return document.querySelector('.toasts').innerText.includes('Mise à jour annulée')", 15000);
     assert.ok(!existsSync(maj));

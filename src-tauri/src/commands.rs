@@ -15,6 +15,7 @@ use vector_engine::engine::{Activation, Cut, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
 use vector_engine::maj::{self, Release};
 use vector_engine::masquage::HideState;
+use vector_engine::sauvegarde::Restored;
 use vector_engine::store::{now_ms, Health, Revision, Settings, Store};
 use vector_engine::suivi;
 use vector_engine::win::{
@@ -310,6 +311,14 @@ fn import_profile(app: A, text: String) -> R<Profile> {
 #[tauri::command]
 fn export_profile(app: A, id: String) -> R<String> {
     app.store().export(&id).map(|p| short(&p))
+}
+#[tauri::command(async)]
+fn backup(app: A) -> R<(String, usize)> {
+    app.store().backup().map(|b| (short(&b.path), b.missing))
+}
+#[tauri::command(async)]
+fn restore_backup(app: A, text: String) -> R<Restored> {
+    app.store().restore_backup(&text)
 }
 
 /// Chemin relatif au dossier de données : aucun nom d'utilisateur dans l'interface ou les captures.
@@ -680,6 +689,8 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         reset_builtin,
         import_profile,
         export_profile,
+        backup,
+        restore_backup,
         save_settings,
         system_info,
         export_diagnostic,

@@ -198,6 +198,13 @@ fn stem(f: &Path) -> String {
         .into_owned()
 }
 
+/// « Nom (2) », raccourci s'il le faut pour tenir dans 60 caractères.
+pub(crate) fn numbered(name: &str, i: u32) -> String {
+    let end = format!(" ({i})");
+    let keep: String = name.chars().take(60 - end.len()).collect();
+    format!("{}{end}", keep.trim_end())
+}
+
 /// Renomme un fichier pour le garder sans le charger. Renvoie son nouveau nom, ou rien s'il est bloqué.
 fn set_apart(path: &Path, why: &str) -> Option<String> {
     let name = format!(
@@ -868,11 +875,7 @@ impl Store {
             return name.into();
         }
         (2..)
-            .map(|i| {
-                let end = format!(" ({i})");
-                let keep: String = name.chars().take(60 - end.len()).collect();
-                format!("{}{end}", keep.trim_end())
-            })
+            .map(|i| numbered(name, i))
             .find(|n| !taken(n))
             .unwrap_or_else(|| name.into())
     }

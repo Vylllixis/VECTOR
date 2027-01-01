@@ -6,6 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Ajouté
 - Page Calibration, **Suivi de ce stick** : chaque calibration d'une vraie manette est gardée sur ce PC, pour voir si l'écart du centre augmente avec le temps. Effaçable à tout moment.
+- Page Profils, **Tout sauvegarder** : tous vos profils et programmes associés dans un seul fichier, à reprendre avec **Importer un profil**. Rien n'est remplacé.
 
 ## [0.13.0] - 2027-01-01
 

@@ -34,6 +34,9 @@ export const api = {
   restore: (id: string, rev: string) => invoke<T.Profile>('restore_profile', { id, rev }),
   resetBuiltin: (id: string) => invoke<T.Profile>('reset_builtin', { id }),
   importProfile: (text: string) => invoke<T.Profile>('import_profile', { text }),
+  /** Fichier créé, et nombre de profils non chargés qui y manquent. */
+  backup: () => invoke<[string, number]>('backup'),
+  restoreBackup: (text: string) => invoke<{ added: number; present: number; rules: number; skipped: number }>('restore_backup', { text }),
   exportProfile: (id: string) => invoke<string>('export_profile', { id }),
   saveSettings: (settings: T.Settings) => invoke<void>('save_settings', { settings }),
   systemInfo: () => invoke<T.SystemInfo>('system_info'),

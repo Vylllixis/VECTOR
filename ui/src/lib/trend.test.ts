@@ -15,4 +15,6 @@ it('dit le sens de l’écart, sans conclure sur une seule mesure', () => {
   expect(words([e(9, 0.04), e(1, 0.01)])).toContain('3,0 points plus loin du centre');
   expect(words([e(9, 0.01), e(1, 0.02)])).toContain('1,0 point plus près du centre');
   expect(words([e(9, 0.012), e(1, 0.01)])).toContain('presque pas bougé');
+  // Passé de l'autre côté : même écart, mais il a bougé.
+  expect(words([e(9, -0.03), e(1, 0.03)])).toContain('déplacé de 6,0 points');
 });

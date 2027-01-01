@@ -30,7 +30,22 @@
   let kept = $state.raw<CalibEntry[]>([]);
   let keptError = $state('');
   let erasing = $state(false);
-  let past = $derived(same(kept, app.side, app.padName));
+  /** Sans manette identifiée, le dernier modèle mesuré. */
+  let model = $derived(app.padModel ?? kept.filter((e) => e.side === app.side).at(-1)?.pad ?? '');
+  let past = $derived(same(kept, app.side, model));
+  const keep = async (): Promise<void> => {
+    await app.refreshSystem();
+    const pad = app.padModel;
+    if (pad) await load(() => api.keepCalibration(app.side, pad));
+    else keptError = 'Mesure non gardée dans le suivi : VECTOR ne sait pas laquelle des manettes branchées il a mesurée. Ne laissez que la vôtre, puis recommencez.';
+  };
+  /** La question remplace le bouton : le focus suit, et reste sur le choix prudent. */
+  let eraser = $state<HTMLElement>();
+  const ask = async (on: boolean): Promise<void> => {
+    erasing = on;
+    await tick();
+    (eraser?.querySelector<HTMLElement>('[data-first]') ?? cols?.querySelector('h2'))?.focus({ preventScroll: true });
+  };
   const load = async (f: () => Promise<CalibEntry[]>): Promise<void> => {
     try {
       kept = await f();
@@ -41,8 +56,8 @@
   };
   void load(api.calibrations);
   const erase = async (): Promise<void> => {
-    erasing = false;
     await load(async () => (await api.clearCalibrations(), []));
+    await ask(false);
   };
 
   const stop = (): void => {
@@ -108,7 +123,7 @@
       if (done === 4) {
         report = r;
         step = 5;
-        if (source !== 'simulation') void load(() => api.keepCalibration(app.side, app.padName));
+        if (source !== 'simulation') void keep();
         return;
       }
     } catch (e) {
@@ -160,10 +175,10 @@
     <p>{trendWords(past)}</p>
     <table class="past"><thead><tr><th>Date</th><th>Écart du centre</th><th>Tremblement</th><th>Retour</th></tr></thead>
       <tbody>{#each past.slice(0, 10) as e (e.at)}<tr><td>{date(e.at)}</td><td class="mono">{pct(drift(e))}</td><td class="mono">{pct(e.noise)}</td><td class="mono">{pct(e.release)}</td></tr>{/each}</tbody></table>
-    <p class="dim small">« {app.padName} », gardé sur ce PC seulement. Deux manettes du même modèle sont confondues, et un réglage changé dans Synapse fausse la comparaison.</p>
+    <p class="dim small">« {model} », gardé sur ce PC seulement. Deux manettes du même modèle sont confondues, et un réglage changé dans Synapse fausse la comparaison.</p>
   {/if}
   {#if kept.length || keptError}
-    <div class="row wrap">{#if erasing}<span>Effacer toutes les mesures, des deux sticks et de toutes les manettes ?</span><button class="btn" onclick={erase}>Effacer</button><button class="btn ghost" onclick={() => (erasing = false)}>Garder</button>{:else}<button class="btn ghost" onclick={() => (erasing = true)}>Effacer le suivi</button>{/if}</div>
+    <div class="row wrap" bind:this={eraser}>{#if erasing}<span role="alert">Effacer toutes les mesures, des deux sticks et de toutes les manettes ?</span><button class="btn" onclick={erase}>Effacer</button><button class="btn ghost" data-first onclick={() => void ask(false)}>Garder</button>{:else}<button class="btn ghost" data-first onclick={() => void ask(true)}>Effacer le suivi</button>{/if}</div>
   {/if}
 {/snippet}
 

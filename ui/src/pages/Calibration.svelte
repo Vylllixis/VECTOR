@@ -19,6 +19,7 @@
   let before = $state(false);
   let timer = 0;
   let source = $state(app.mode);
+  let slot: number | null = null;
   /** Change à chaque arrêt : une réponse tardive du moteur ne s'applique pas à la tentative suivante. */
   let attempt = 0;
   let cur = $derived(CALIB[step]);
@@ -34,15 +35,17 @@
   });
   // Changer de mode arrête l'enregistrement et peut mêler une vraie manette et une simulation.
   $effect(() => {
-    if (step < 0 || step > 4 || app.mode === source) return;
+    const other = app.mode !== 'simulation' && !!app.view?.connected && app.view.slot !== slot;
+    if (step < 0 || step > 4 || (app.mode === source && !other)) return;
     stop();
     void api.stopRecording();
     step = -1;
-    failure = 'Le mode a changé pendant la calibration : les captures ont été abandonnées.';
+    failure = `${app.mode === source ? 'VECTOR lit maintenant une autre manette, ou la même sur un autre emplacement' : 'Le mode a changé pendant la calibration'} : les captures ont été abandonnées.`;
   });
   async function begin(): Promise<void> {
-    if (!app.view?.connected) return app.toast('warn', 'Branchez une manette ou lancez la simulation.');
+    if (!app.view?.connected) return app.toast('warn', `${app.absent?.text ?? 'Aucune manette détectée.'} La simulation permet aussi de découvrir les étapes.`);
     source = app.mode;
+    slot = app.view.slot;
     before = app.mode === 'preview';
     report = null;
     failure = '';
@@ -109,8 +112,9 @@
       if (document.activeElement === document.body) cols?.querySelector('h2')?.focus({ preventScroll: true });
     });
   });
-  function apply(): void {
-    const r = report;
+  async function apply(): Promise<void> {
+    // Recalculée sur les réglages du moment : le profil a pu changer depuis l'analyse.
+    const r = await app.run(() => api.calibReport(app.draft[app.side]));
     if (!r) return;
     app.editStick('calibration', (s) => Object.assign(s, structuredClone(r.proposal)));
     if (app.mode === 'analysis' && !before) void app.setMode('preview');

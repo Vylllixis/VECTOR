@@ -235,6 +235,11 @@ try {
     await a.click('Terminer et analyser');
     await a.until('résultat', "return document.querySelector('.page').innerText.includes('Rayon maximal par secteur')");
     await shot('diagnostic');
+    // Choisir l'autre stick ne renomme pas un résultat déjà obtenu.
+    await a.click('Droit');
+    await a.until('autre stick', "return [...document.querySelectorAll('.page button')].some(b=>b.innerText==='Droit'&&(b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true'))");
+    assert.match(await text('.page'), /Stick gauche : \d/);
+    await a.click('Gauche');
   });
   await test('calibration guidée jusqu’à la correction', async () => {
     await a.click('Calibration');
@@ -253,6 +258,17 @@ try {
     await a.until('brouillon modifié', "return !!document.querySelector('.dirty')");
     await a.key('z', 'KeyZ', CTRL);
     await a.until('annulé', "return !document.querySelector('.dirty')");
+    // Profil changé entre l'analyse et l'application : seuls le centre et les zones mortes changent.
+    await select('.prof select', 'native');
+    await a.until('autre profil', "return document.querySelector('.prof select').value==='native'&&document.querySelector('.page').innerText.includes('Centre au repos')");
+    await a.click('Appliquer au brouillon');
+    await a.until('correction', "return !!document.querySelector('.dirty')");
+    await a.click('Stick Lab');
+    await a.until('forme du nouveau profil', "return document.querySelector('aside select')?.value==='native'");
+    await a.key('z', 'KeyZ', CTRL);
+    await a.until('annulé', "return !document.querySelector('.dirty')");
+    await select('.prof select', 'mon-r-glage');
+    await a.until('profil rendu', "return document.querySelector('.prof select').value==='mon-r-glage'");
   });
   await test('dialogue de sortie : prérequis affichés, activation bloquée', async () => {
     await a.click('Sortie inactive');

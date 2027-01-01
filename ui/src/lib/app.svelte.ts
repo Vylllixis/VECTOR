@@ -61,6 +61,34 @@ class AppState {
   dirty = $derived(!!this.draft && !!this.active && JSON.stringify(this.draft) !== JSON.stringify(this.active));
   /** Manette branchée que XInput ne voit pas : elle n'est pas lisible, mais elle n'est pas absente. */
   unread = $derived(this.view?.connected || this.system?.slots.length ? undefined : this.system?.devices.find((d) => !d.xinput));
+  /** XInput ne relie pas un emplacement à un appareil : le nom n'est affiché que s'il est sans ambiguïté. */
+  padName = $derived.by(() => {
+    const d = this.system?.devices.filter((x) => x.xinput) ?? [];
+    return d.length === 1 && d[0] ? d[0].name : 'Manette XInput';
+  });
+  /** Pourquoi aucune manette n'est lue, avec l'action qui débloque la situation. */
+  absent = $derived.by((): { title: string; text: string; act?: { label: string; slot: number } } | null => {
+    if (!this.view || this.view.connected) return null;
+    const limited = this.slot >= 0;
+    const other = this.system?.slots.find((s) => s.slot !== this.view?.virtualSlot && s.slot !== this.slot);
+    if (limited)
+      return {
+        title: 'Aucune manette',
+        text: `Aucune manette sur l’emplacement ${this.slot + 1}, le seul que VECTOR surveille.${other ? ` Une manette est branchée sur l’emplacement ${other.slot + 1}.` : ''}`,
+        act: { label: 'Chercher partout', slot: -1 },
+      };
+    // Pendant la sortie, le moteur ne change pas de manette seul.
+    if (other && this.mode === 'output')
+      return {
+        title: 'Autre manette branchée',
+        text: `Votre manette n’est plus là, et une autre est branchée sur l’emplacement ${other.slot + 1}. Pendant la sortie, VECTOR n’en change pas seul.`,
+        act: { label: 'Utiliser celle-ci', slot: other.slot },
+      };
+    if (this.unread) return { title: 'Manette illisible', text: 'Manette branchée, mais dans un mode que VECTOR ne lit pas : il faut le mode Xbox (XInput).' };
+    return { title: 'Aucune manette', text: 'Aucune manette détectée : branchez-la, VECTOR la trouvera seul.' };
+  });
+  /** Raison de la dernière coupure de la sortie, jusqu'à la prochaine activation. */
+  stopped = $state('');
   locked = $derived(this.draft?.id === 'native');
   canUndo = $derived(this.undoStack.length > 0);
   canRedo = $derived(this.redoStack.length > 0);
@@ -107,7 +135,14 @@ class AppState {
     const id = ++this.toastId;
     // Un message répété remplace le précédent au lieu de s'empiler.
     this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-3), { id, level, text }];
-    setTimeout(() => this.expire(id), Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
+    this.expireAfter(id, Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
+  }
+  /** Le délai recommence au retour dans VECTOR : un message arrivé pendant un jeu n'a pas été lu. */
+  private expireAfter(id: number, ms: number): void {
+    setTimeout(() => {
+      if (document.hasFocus() && !this.minimized) this.expire(id);
+      else addEventListener('focus', () => this.expireAfter(id, ms), { once: true });
+    }, ms);
   }
   /** Un message survolé, ou parcouru au clavier, attend la fin de sa lecture. */
   private expire(id: number): void {
@@ -295,7 +330,8 @@ class AppState {
   }
 
   async setMode(m: Mode): Promise<void> {
-    await this.run(() => api.setMode(m));
+    const ok = await this.run(async () => (await api.setMode(m), true));
+    if (ok && m === 'output') this.stopped = '';
     void this.refreshSystem();
   }
   async stop(): Promise<void> {
@@ -365,7 +401,10 @@ async function pull(): Promise<void> {
     if (f.noticeId > lastNotice) {
       const list = await api.notices(lastNotice);
       lastNotice = f.noticeId;
-      for (const n of list) app.toast(n.level, n.text);
+      for (const n of list) {
+        app.toast(n.level, n.text);
+        if (n.stopped) app.stopped = n.text;
+      }
     }
   } finally {
     busy = false;
@@ -422,7 +461,9 @@ export function startLoop(): void {
   });
   // Sans manette lue, Windows est interrogé régulièrement : un branchement doit se voir.
   setInterval(() => {
-    if (app.ready && !app.minimized && (!app.view?.connected || app.mode === 'simulation')) void app.watchSystem();
+    // Ces deux pages montrent toutes les manettes ; sortie active, la relecture passerait par le fil qui lit la manette.
+    const listed = (app.page === 'settings' || app.page === 'diagnostic') && app.mode !== 'output';
+    if (app.ready && !app.minimized && (!app.view?.connected || app.mode === 'simulation' || listed)) void app.watchSystem();
   }, 3000);
   schedule(0);
 }

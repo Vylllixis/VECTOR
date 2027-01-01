@@ -45,7 +45,7 @@ export interface Frame {
   seq: number; t: number; mode: Mode; connected: boolean; slot: number | null; virtualSlot: number | null;
   raw: Pad; trace: PadTrace; observed: Pad | null; trail: TrailPoint[]; skipped: number; recorded: number; recording: boolean; noticeId: number;
 }
-export interface Notice { id: number; level: 'info' | 'ok' | 'warn' | 'error'; text: string }
+export interface Notice { id: number; level: 'info' | 'ok' | 'warn' | 'error'; text: string; stopped: boolean }
 export interface Summary { count: number; mean: number; min: number; max: number; median: number; stdDev: number; p95: number; p99: number }
 export interface EngineStats { elapsedS: number; reads: number; newPackets: number; missed: number; overruns: number; loopUs: Summary | null; packetUs: Summary | null; computeUs: Summary | null; sendUs: Summary | null }
 export interface ReportStats { active: boolean; messages: number; reports: number; elapsedS: number; intervalUs: Summary | null }

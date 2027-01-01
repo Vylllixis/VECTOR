@@ -31,11 +31,6 @@
   let name = $state('');
   let narrow = $state(innerWidth < 1100);
   let small = $derived(app.settings.sidebarCollapsed || narrow);
-  /** XInput ne relie pas un emplacement à un appareil : le nom n'est affiché que s'il est sans ambiguïté. */
-  let dev = $derived.by(() => {
-    const d = app.system?.devices.filter((x) => x.xinput) ?? [];
-    return d.length === 1 && d[0] ? d[0].name : 'Manette XInput';
-  });
   const close = (quit: boolean): void => {
     app.closing = false;
     void api.answerClose(quit);
@@ -124,8 +119,8 @@
     <div class="top">
       <div class="dev" class:off={!app.view?.connected}>
         <span class="led" class:sim={app.mode === 'simulation'}></span>
-        <span><b>{app.mode === 'simulation' ? 'Simulation' : app.view?.connected ? dev : app.unread ? 'Manette illisible' : 'Aucune manette'}</b>
-          <small>{app.mode === 'simulation' ? app.system?.slots.length ? 'Manette détectée, non utilisée' : 'Signal de test, pas de manette' : app.view?.connected ? `Connectée, emplacement ${(app.view.slot ?? 0) + 1}` : app.slot >= 0 ? `Recherche limitée à l’emplacement ${app.slot + 1}` : app.unread ? 'Mode non pris en charge' : 'Recherche en cours'}</small></span>
+        <span><b>{app.mode === 'simulation' ? 'Simulation' : app.view?.connected ? app.padName : (app.absent?.title ?? 'Aucune manette')}</b>
+          <small>{app.mode === 'simulation' ? app.system?.slots.length ? 'Manette détectée, non utilisée' : 'Signal de test, pas de manette' : app.view?.connected ? `Connectée, emplacement ${(app.view.slot ?? 0) + 1}` : app.slot >= 0 ? `Recherche limitée à l’emplacement ${app.slot + 1}` : app.absent?.act ? 'Non utilisée : voir l’accueil' : app.unread ? 'Mode non pris en charge' : 'Recherche en cours'}</small></span>
       </div>
       <Segmented label="Mode" value={app.mode as Mode} options={MODES} onchange={(m) => void app.setMode(m)} />
       {#if app.mode === 'simulation'}<select class="select" aria-label="Signal de simulation" value={app.signal} onchange={(e) => { app.signal = e.currentTarget.value as typeof app.signal; void app.run(() => api.setSignal(app.signal, 1)); }}>{#each SIGNALS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select>{/if}
@@ -135,7 +130,7 @@
       {/if}
       <label class="prof"><small>Profil actif{app.dirty ? ', modifié' : ''}</small><select class="select" value={app.settings.activeProfile} onchange={change}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
       {#if app.mode === 'output'}<button class="btn stop" onclick={() => void app.stop()} use:tip={'Arrêt d’urgence : Ctrl+Alt+F12'}><Icon name="stop" />Arrêter la sortie</button>
-      {:else}<button class="btn out" onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>Sortie inactive</button>{/if}
+      {:else}<button class="btn out" onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>{app.stopped ? 'Sortie coupée : pourquoi ?' : 'Sortie inactive'}</button>{/if}
     </div>
 
     <p class="sr" aria-live="polite">{title}</p>

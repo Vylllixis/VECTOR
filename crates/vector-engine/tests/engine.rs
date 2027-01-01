@@ -374,7 +374,7 @@ fn arret_urgence() {
     assert!(e
         .notices(0)
         .iter()
-        .any(|n| n.text.contains("Arrêt d’urgence")));
+        .any(|n| n.text.contains("Arrêt d’urgence") && !n.stopped)); // demandé, donc rien à expliquer
 }
 
 #[test]
@@ -391,6 +391,7 @@ fn erreurs_de_sortie_explicites() {
     w.lock().unwrap().pads[0] = pad(0.4, 0.0, 2);
     until("repli", || e.mode() == Mode::Analysis);
     assert!(!w.lock().unwrap().plugged);
+    until("raison gardée", || e.notices(0).iter().any(|n| n.stopped));
 }
 
 #[test]

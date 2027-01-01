@@ -7,6 +7,7 @@
   import Ext from '../lib/Ext.svelte';
   import Icon from '../lib/Icon.svelte';
   import { SIDE_LABEL } from '../lib/labels';
+  import NoPad from '../lib/NoPad.svelte';
   import OutputDialog from '../lib/OutputDialog.svelte';
   import Polar from '../lib/Polar.svelte';
   import Segmented from '../lib/Segmented.svelte';
@@ -17,6 +18,7 @@
   let m = $state.raw<Measures | null>(null);
   let measuring = $state(false);
   let source = $state(app.mode);
+  let side = $state(app.side);
   let cut = $state(false);
   let dialog = $state(false);
   let sys = $derived(app.system);
@@ -58,6 +60,7 @@
       m = null;
       cut = false;
       source = app.mode;
+      side = app.side;
       await app.run(() => api.measureBegin(app.side));
       measuring = true;
     }
@@ -107,12 +110,13 @@
     <h2>Mesurer le stick</h2>
     <p>Démarrez, puis laissez le stick au repos pour mesurer drift et bruit, tournez-le en butée pour la circularité, ou relâchez-le plusieurs fois pour le retour au centre. 60 000 lectures au maximum, soit une minute à 1 000 Hz.</p>
     <div class="row wrap"><Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => { if (!measuring) app.side = s; }} />
-      <Act kind={measuring ? '' : 'primary'} why={!app.view?.connected && (app.unread ? 'La manette branchée est dans un mode que VECTOR ne lit pas.' : 'Branchez une manette ou lancez la simulation pour mesurer.')} onclick={toggleMeasure}>{measuring ? 'Terminer et analyser' : 'Démarrer la mesure'}</Act>
+      <Act kind={measuring ? '' : 'primary'} why={!app.view?.connected && `${app.absent?.text ?? 'Aucune manette détectée.'} La simulation permet aussi d’essayer.`} onclick={toggleMeasure}>{measuring ? 'Terminer et analyser' : 'Démarrer la mesure'}</Act>
       {#if measuring}<span class="mono dim">{app.view?.recorded ?? 0} lectures</span>{/if}</div>
+    {#if app.absent?.act}<p class="dim"><NoPad /></p>{/if}
     {#if cut}<div class="note warn" role="alert" style="margin-top:12px"><Icon name="warn" /><span>Mesure interrompue par un débranchement, une veille ou un changement de mode. Recommencez-la.</span></div>{/if}
     {#if m}
       {#if source === 'simulation'}<div class="note warn" style="margin-top:12px"><Icon name="warn" /><span>Données simulées : ces résultats ne décrivent pas votre manette.</span></div>{/if}
-      <p class="dim" style="margin-top:12px">{SIDE_LABEL[app.side]} : {m.samples} lectures sur {num(m.durationS, 1)} s, à la cadence de lecture de VECTOR.</p>
+      <p class="dim" style="margin-top:12px">{SIDE_LABEL[side]} : {m.samples} lectures sur {num(m.durationS, 1)} s, à la cadence de lecture de VECTOR.</p>
       {#if m.rest}
         <h3>Repos</h3>
         <p class="dim small">Drift moyen {signed(m.rest.mean.x, 4)} ; {signed(m.rest.mean.y, 4)}. Bruit (écart-type) {num(m.rest.noise.x, 4)} en X et {num(m.rest.noise.y, 4)} en Y. Déplacement du centre pendant la mesure : {num(m.rest.wander, 4)}. Une zone morte de Synapse masque ces défauts.</p>

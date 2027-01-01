@@ -82,6 +82,8 @@ pub struct Notice {
     pub id: u64,
     pub level: &'static str,
     pub text: String,
+    /// La sortie vient d'être coupée pour cette raison, sans que la personne l'ait demandé.
+    pub stopped: bool,
 }
 
 /// Déroulé de la dernière activation de la sortie, pour comprendre un échec à distance.
@@ -136,6 +138,9 @@ enum Recording {
 
 impl Live {
     fn notice(&mut self, level: &'static str, text: impl Into<String>) {
+        self.push_notice(level, text, false);
+    }
+    fn push_notice(&mut self, level: &'static str, text: impl Into<String>, stopped: bool) {
         self.notice_id += 1;
         if self.notices.len() >= 20 {
             self.notices.remove(0);
@@ -144,6 +149,7 @@ impl Live {
             id: self.notice_id,
             level,
             text: text.into(),
+            stopped,
         });
     }
     fn clear_stats(&mut self) {
@@ -589,7 +595,7 @@ impl Worker {
                     // Windows peut réattribuer les emplacements : ne pas risquer de relire la sortie.
                     self.release_output();
                     self.enter(Mode::Analysis);
-                    self.say(
+                    self.say_stopped(
                         "warn",
                         "Sortie arrêtée après une veille ou une suspension. Réactivez-la si besoin.",
                     );
@@ -645,11 +651,16 @@ impl Worker {
         lock(&self.live).notice(level, text);
     }
 
+    /// Message d'une sortie coupée : l'interface le garde affiché jusqu'à la prochaine activation.
+    fn say_stopped(&self, level: &'static str, text: impl Into<String>) {
+        lock(&self.live).push_notice(level, text, true);
+    }
+
     fn crashed(&mut self) {
         self.release_output();
         self.current = None;
         self.enter(Mode::Analysis);
-        self.say(
+        self.say_stopped(
             "error",
             "Le moteur s’est arrêté sur une erreur interne. La sortie est coupée : redémarrez VECTOR.",
         );
@@ -1040,7 +1051,7 @@ impl Worker {
             Err(e) => {
                 self.release_output();
                 self.enter(Mode::Analysis);
-                self.say("error", format!("{} Retour en lecture seule.", e.message()));
+                self.say_stopped("error", format!("{} Retour en lecture seule.", e.message()));
                 None
             }
         }

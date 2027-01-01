@@ -17,6 +17,9 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 - **Comparer** superpose la forme et la courbe de chaque stick qui diffère, puis liste les réglages qui diffèrent du profil actif.
   Les boutons du haut **reprennent** une seule partie de l'autre profil, par exemple le stick d'un ami sans ses boutons. Le centre de vos
   sticks est gardé, et rien n'est enregistré avant `Ctrl+S`.
+
+  <img src="images/comparer.png" width="700" alt="Comparaison de deux profils : boutons pour reprendre une partie, contours, courbes et réglages différents.">
+
 - **Essayer en B** ajoute au Stick Lab un bouton marqué **A** ou **B** pour passer d'un profil à l'autre en direct.
 - **`Ctrl+Alt+F11`** échange ensuite les deux sans quitter le jeu : B devient actif, et l'actif devient B. Une courte vibration le confirme.
   Rien ne change si des réglages ne sont pas enregistrés.

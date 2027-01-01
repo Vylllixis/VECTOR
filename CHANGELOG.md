@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.13.0] - 2027-01-01
+
+Prendre le meilleur d'un autre profil sans tout changer, et envoyer un diagnostic en un clic.
+Vérifié en simulation et sur machine virtuelle.
+
 ### Ajouté
 - Page Diagnostic, **Copier** : le diagnostic se colle directement dans un message, sans chercher le fichier.
 - Comparer deux profils permet de reprendre une seule partie de l'autre : un stick, les gâchettes ou les boutons. Le centre de vos sticks est gardé.
@@ -245,7 +250,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.12.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.13.0...develop
+[0.13.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.13.0
 [0.12.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.12.0
 [0.11.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.10.0

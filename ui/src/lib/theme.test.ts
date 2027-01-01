@@ -11,7 +11,14 @@ describe('contraste', () => {
     expect(contrast('#123456', '#123456')).toBe(1);
   });
   it('ne touche pas une couleur déjà lisible', () => {
-    expect(readable('#FFA86B', '#1c2531', '#f1f5f9')).toBe('#FFA86B');
+    expect(readable('#FFA86B', '#1c2531')).toBe('#FFA86B');
+  });
+  it('garde la teinte et la vivacité en changeant la luminosité', () => {
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => parseInt(readable('#FFA86B', '#e1e7ee').slice(i, i + 2), 16));
+    expect(r).toBeGreaterThan(150);
+    expect(b).toBeLessThan(5);
+    expect((g - b) / (r - b)).toBeCloseTo((0xa8 - 0x6b) / (0xff - 0x6b), 1);
+    expect(readable('#808080', '#e1e7ee')).toMatch(/^#(..)\1\1$/);
   });
 });
 

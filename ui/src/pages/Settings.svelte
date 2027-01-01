@@ -90,6 +90,7 @@
   .w { max-width: 720px; }
   .line { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 9px 0; }
   .sw { width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer; transition: transform var(--t2) var(--ease); }
+  .sw { box-shadow: inset 0 0 0 1px var(--ctl); }
   .sw:hover { transform: scale(1.1); }
   fieldset { margin: 0 0 6px; padding: 9px 0 0; border: 0; min-width: 0; }
   legend { padding: 0; float: left; width: 100%; margin-bottom: 8px; }

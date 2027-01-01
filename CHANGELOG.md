@@ -9,6 +9,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 - Couleur d'accent au choix, en plus des six proposées. Elle est ajustée à l'écran si elle se lit mal sur le thème.
 - Les nouveautés se lisent dans VECTOR : avant d'installer une mise à jour, dans le menu juste après, et à tout moment dans Paramètres, même sans connexion.
 
+### Corrigé
+- Accueil : les noms LB et RB ne disparaissent plus quand on appuie dessus.
+
 ## [0.9.0] - 2027-01-01
 
 Mettre VECTOR à jour sans quitter l'application, et une seule manette visible dans les jeux. Vérifié en simulation et sur machine virtuelle, pas encore avec une

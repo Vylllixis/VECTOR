@@ -114,3 +114,20 @@ fn ignore_un_dossier_etranger_ou_identique() {
     old_data(&old);
     assert!(take_over(&old, &old).is_empty());
 }
+
+#[test]
+fn profil_illisible_annonce_et_marqueur_bloque_respecte() {
+    let d = Dir::new("abime");
+    let (old, new) = (d.0.join("data"), d.0.join("VECTOR"));
+    old_data(&old);
+    let mut s = Store::open(&new).unwrap();
+    s.create("precision", "Duel").unwrap();
+    fs::write(old.join("profils").join("duel.json"), "{").unwrap();
+    // Liste des reprises illisible : on ne recommence pas à l'aveugle.
+    let list = new.join("reprises.txt");
+    fs::create_dir(&list).unwrap();
+    assert!(take_over(&old, &new).is_empty());
+    fs::remove_dir(&list).unwrap();
+    let msg = take_over(&old, &new);
+    assert!(msg.len() == 2 && msg[1].contains("duel.json"), "{msg:?}");
+}

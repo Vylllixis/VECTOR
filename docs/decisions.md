@@ -15,7 +15,7 @@
 | Services en ligne de WebView2 coupés | Une connexion vers Microsoft a été constatée puis supprimée | Options non garanties par Microsoft d'une version à l'autre |
 | Affichage suspendu fenêtre réduite, 30 images/s au repos ou derrière un jeu | WebView2 dessinait encore, plus d'un cœur logique occupé | Premier mouvement affiché avec 33 ms de retard au plus ; le moteur n'est pas concerné |
 | 1 000 Hz par défaut | Bon rapport coût et finesse ; 2 000 possible | Sous les 8 000 Hz annoncés |
-| Chaîne GNU locale | MSVC absent, aucune installation système permise | `WebView2Loader.dll` à livrer à côté |
+| Chaîne GNU possible pour développer | Fonctionne sans installation système ; les versions publiées utilisent MSVC | `WebView2Loader.dll` à livrer à côté |
 | Trois avertissements Svelte filtrés | Syntaxes dépréciées mais prises en charge par la version verrouillée | À migrer lors d'une montée de version |
 | Aimant d'angle distinct de la croix | Même aide au centre et en butée, sans zone morte ajoutée | Directions proches de l'axe comprimées |
 | Carte de réponse calculée par le vrai moteur | L'aperçu ne peut pas diverger de la sortie | 103 041 calculs à chaque réglage, hors du fil de lecture |

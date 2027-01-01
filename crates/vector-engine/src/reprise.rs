@@ -1,7 +1,8 @@
 //! Reprise d'un ancien dossier `data`, rangé à côté de l'exécutable avant la version 0.3.0.
 //! Tout est copié, rien n'est déplacé ni effacé : l'ancien dossier reste utilisable tel quel.
-use crate::store::{write_atomic, Store};
+use crate::store::{read_text, write_atomic, Store};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use vector_core::Profile;
 
@@ -15,16 +16,28 @@ const DONE: &str = "reprises.txt";
 pub fn take_over(old: &Path, root: &Path) -> Vec<String> {
     let known = old.join("parametres.json").is_file() || old.join("profils").is_dir();
     let id = old.to_string_lossy().into_owned();
-    let list = fs::read_to_string(root.join(DONE)).unwrap_or_default();
-    if !known || same(old, root) || list.lines().any(|l| l == id) {
+    if !known || same(old, root) {
+        return Vec::new();
+    }
+    // Illisible n'est pas vide : recommencer ferait revenir des profils supprimés.
+    let list = match read_text(&root.join(DONE)) {
+        Ok(t) => t,
+        Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
+        Err(_) => return Vec::new(),
+    };
+    if list.lines().any(|l| l == id) {
         return Vec::new();
     }
     match copy_all(old, root) {
-        Ok(n) => {
+        Ok((n, bad)) => {
             // Un marqueur non écrit ne fait que retenter une copie sans effet.
             let _ = write_atomic(&root.join(DONE), &format!("{list}{id}\n"));
             let s = if n > 1 { "s" } else { "" };
-            vec![format!("Vos données viennent d’être copiées dans le dossier utilisateur ({n} profil{s} repris). L’ancien dossier « data » est conservé, mais n’est plus utilisé.")]
+            let mut v = vec![format!("Vos données viennent d’être copiées dans le dossier utilisateur ({n} profil{s} repris). L’ancien dossier « data » est conservé, mais n’est plus utilisé.")];
+            if !bad.is_empty() {
+                v.push(format!("Illisibles, et restés seulement dans l’ancien dossier : {}.", bad.join(", ")));
+            }
+            v
         }
         Err(e) => vec![format!("L’ancien dossier « data » n’a pas pu être copié en entier : {e}. Il est intact, VECTOR réessaiera au prochain lancement.")],
     }
@@ -34,12 +47,13 @@ fn same(a: &Path, b: &Path) -> bool {
     matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
-fn copy_all(old: &Path, root: &Path) -> Result<usize, String> {
+fn copy_all(old: &Path, root: &Path) -> Result<(usize, Vec<String>), String> {
     for d in ["profils", "historique", "exports"] {
         fs::create_dir_all(root.join(d)).map_err(|e| e.to_string())?;
     }
     let mut count = 0;
     let mut apart = Vec::new();
+    let mut bad = Vec::new();
     for f in files(&old.join("profils"))? {
         let to = root.join("profils").join(f.file_name().unwrap_or_default());
         if !to.exists() {
@@ -52,11 +66,21 @@ fn copy_all(old: &Path, root: &Path) -> Result<usize, String> {
                     &root.join("historique").join(id),
                 )?;
             }
-        } else if let Some(p) = fs::read_to_string(&f)
-            .ok()
-            .and_then(|t| Profile::from_json(&t).ok())
-        {
-            apart.push(p);
+        } else if f.extension().is_some_and(|e| e == "json") {
+            // Un fichier bloqué rend la reprise incomplète : elle sera retentée.
+            let text = match read_text(&f) {
+                Err(e) if e.kind() != ErrorKind::InvalidData => return Err(e.to_string()),
+                t => t.unwrap_or_default(),
+            };
+            match Profile::from_json(&text) {
+                Ok(p) => apart.push(p),
+                Err(_) => bad.push(
+                    f.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                ),
+            }
         }
     }
     copy_dir(&old.join("exports"), &root.join("exports"))?;
@@ -75,7 +99,7 @@ fn copy_all(old: &Path, root: &Path) -> Result<usize, String> {
             }
         }
     }
-    Ok(count)
+    Ok((count, bad))
 }
 
 /// Profil sans ce qui change d'une copie à l'autre.

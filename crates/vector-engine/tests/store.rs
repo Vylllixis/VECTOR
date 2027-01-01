@@ -239,3 +239,70 @@ fn brouillon_inutilisable_mis_de_cote() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }
+
+#[test]
+fn profil_fourni_non_charge_jamais_remplace() {
+    let d = Dir::new("fourni");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut mine = s.get("rl-square").unwrap().clone();
+    mine.left.saturation = 0.7;
+    let mine = s.save(mine).unwrap();
+    let file = d.0.join("profils").join("rl-square.json");
+    let text = mine.to_json().replacen("\"schema\": ", "\"schema\": 9", 1);
+    fs::write(&file, &text).unwrap();
+    // Trop récent : la version d'usine est proposée, puis enregistrée par l'utilisateur.
+    let mut s = Store::open(&d.0).unwrap();
+    let factory = s.get("rl-square").unwrap().clone();
+    assert_ne!(factory.left.saturation, 0.7);
+    s.save(factory).unwrap();
+    let kept: Vec<String> = fs::read_dir(d.0.join("profils"))
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains("ecarte"))
+        .map(|e| fs::read_to_string(e.path()).unwrap())
+        .collect();
+    assert_eq!(kept, [text]);
+}
+
+#[test]
+fn echecs_repetes_sans_perte() {
+    let d = Dir::new("echecs");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Essai").unwrap();
+    let file = d.0.join("profils").join(format!("{}.json", p.id));
+    // Un dossier à la place du fichier temporaire : l'écriture échoue, pas l'historique.
+    let block = file.with_extension("tmp");
+    fs::create_dir(&block).unwrap();
+    for _ in 0..30 {
+        assert!(s.save(p.clone()).is_err());
+    }
+    assert_eq!(s.history(&p.id).unwrap().len(), 1);
+    fs::remove_dir(&block).unwrap();
+    // Paramètres refusés : la suppression est annulée en entier.
+    let block = d.0.join("parametres.tmp");
+    fs::create_dir(&block).unwrap();
+    assert!(s.delete(&p.id).is_err());
+    assert!(s.get(&p.id).is_some() && file.exists());
+    fs::remove_dir(&block).unwrap();
+    s.delete(&p.id).unwrap();
+    assert!(s.get(&p.id).is_none() && !file.exists());
+}
+
+#[test]
+fn brouillon_plus_vieux_que_le_profil_mis_de_cote() {
+    let d = Dir::new("brouillon-vieux");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Essai").unwrap();
+    let mut set = s.settings.clone();
+    set.active_profile = p.id.clone();
+    s.save_settings(set).unwrap();
+    let mut b = p.clone();
+    b.left.saturation = 0.8;
+    s.draft_writer()(Some(&b)).unwrap();
+    let mut newer = p.clone();
+    newer.left.saturation = 0.9;
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    s.save(newer).unwrap();
+    assert!(s.take_draft().is_none());
+    assert!(s.warnings[0].contains("conservés"));
+}

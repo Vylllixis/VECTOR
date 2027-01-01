@@ -747,6 +747,7 @@ try {
     assert.deepEqual(a.logs, []);
     assert.deepEqual(a.requests.filter((u) => !/^(https?:\/\/(tauri|ipc)\.localhost|ipc:|data:|blob:)/.test(u)), []);
   });
+  await a.inv('save_settings', { settings: { ...(await a.inv('boot')).settings, logging: true } });
   await test('fermeture normale', async () => assert.equal(await a.close(), true));
   await test('relance : profil et réglages conservés, fichier corrompu mis de côté', async () => {
     writeFileSync(join(a.dir, 'profils', 'casse.json'), '{');

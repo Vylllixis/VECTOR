@@ -1,6 +1,6 @@
 // Pilote la vraie application par le protocole de débogage de WebView2, activé pour ce seul lancement.
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -88,8 +88,19 @@ export async function launch(exe, { port = 9333, data, extra = '' } = {}) {
     close: async () => {
       const done = new Promise((r) => child.once('exit', r));
       spawn('taskkill', ['/PID', String(child.pid)], { stdio: 'ignore' }); // sans /F : demande de fermeture normale
-      const ok = await Promise.race([done.then(() => true), sleep(6000).then(() => false)]);
-      if (!ok) child.kill();
+      const start = Date.now();
+      const within = (ms) => Promise.race([done.then(() => true), sleep(ms).then(() => false)]);
+      let ok = await within(3000);
+      if (!ok) {
+        // Lente ou bloquée ? Une confirmation affichée, le journal et la durée finale les distinguent.
+        const page = await Promise.race([ev("return (document.querySelector('dialog')?.innerText??'aucune question')+' | modifié : '+!!document.querySelector('.dirty')").catch(String), sleep(1000).then(() => 'page sans réponse')]);
+        ok = await within(6000 - (Date.now() - start));
+        const late = ok || (await within(20000));
+        let log = '';
+        try { log = readFileSync(join(dir, 'vector.log'), 'utf8').trim().split('\n').slice(-4).join(' ; '); } catch { /* journal inactif */ }
+        console.log(`info fermeture ${late ? 'finie' : 'toujours pas finie'} après ${Date.now() - start} ms, demandée à ${start} ; ${page} ; journal : ${log}`);
+        if (!late) { child.kill(); await within(5000); }
+      }
       ws.close();
       return ok;
     },

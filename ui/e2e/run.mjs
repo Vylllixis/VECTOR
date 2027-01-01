@@ -295,6 +295,19 @@ try {
     await shot('dialogue-erreur');
     await closeDialog();
   });
+  await test('graphique au clavier : position lue, puis effacée', async () => {
+    await a.click('Stick Lab');
+    await a.until('graphique', "return !!document.querySelector('canvas[tabindex]')");
+    await a.ev("document.querySelector('canvas[tabindex]').focus()");
+    const spoken = "document.querySelector('.spoken').textContent";
+    await a.key('ArrowRight', 'ArrowRight');
+    await a.until('centre', `return ${spoken}.startsWith('Stick')`);
+    for (let i = 0; i < 25; i++) await a.key('ArrowRight', 'ArrowRight');
+    await a.until('butée', `return /^Stick \\+1,000?/.test(${spoken})`);
+    await shot('sonde-clavier');
+    await a.key('Escape', 'Escape');
+    await a.until('effacé', `return ${spoken}===''`);
+  });
   await test('animations réduites et accent', async () => {
     const s = (await a.inv('boot')).settings;
     await a.click('Paramètres');

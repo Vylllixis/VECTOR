@@ -952,6 +952,14 @@ impl Store {
         Ok(f)
     }
 
+    /// Dernière place de la vue compacte, telle que l'application l'a écrite.
+    pub fn mini_place(&self) -> Option<String> {
+        fs::read_to_string(self.root.join("compacte.json")).ok()
+    }
+    pub fn keep_mini_place(&self, text: &str) -> Result<(), String> {
+        write_atomic(&self.root.join("compacte.json"), text)
+    }
+
     fn draft_path(&self) -> PathBuf {
         self.root.join("brouillon.json")
     }

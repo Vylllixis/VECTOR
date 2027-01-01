@@ -1,3 +1,4 @@
+import { CURVES, DEADZONES, SHAPES } from './labels';
 import type { Profile } from './types';
 
 const NAMES: Record<string, string> = {
@@ -9,11 +10,13 @@ const NAMES: Record<string, string> = {
 };
 export interface Difference { path: string; a: string; b: string }
 
+const WORDS = new Map<string, string>([...[...SHAPES, ...CURVES, ...DEADZONES].map((o) => [o.id, o.label] as const), ['axis', 'par axe'], ['preserveAngle', 'angle conservé']]);
+
 const show = (v: unknown): string => {
   if (typeof v === 'number') return String(v).replace('.', ',');
   if (typeof v === 'boolean') return v ? 'oui' : 'non';
   if (Array.isArray(v)) return `${v.length} valeurs`;
-  return String(v);
+  return WORDS.get(String(v)) ?? String(v);
 };
 
 /** Liste les réglages différents. Nom, description et dates sont ignorés. */

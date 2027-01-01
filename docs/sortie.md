@@ -30,7 +30,10 @@ Sans pilote, les réglages de Synapse et du jeu restent la voie la plus simple.
 
 ## 2. Premier essai, sans jeu
 
-`vector-verify` est un petit outil installé avec VECTOR : il lit les manettes comme le ferait un jeu. Ouvrez **Terminal** et placez-vous
+Le plus simple : après l'activation, la fenêtre reste ouverte. Tenez un stick : VECTOR dit si Windows montre bien,
+sur la manette virtuelle, ce qu'il envoie. Pour la rouvrir : **Diagnostic**, **Gérer la sortie**. Cela ne prouve pas que le jeu la lit.
+
+Pour un contrôle complet, `vector-verify` est un petit outil installé avec VECTOR : il lit les manettes comme le ferait un jeu. Ouvrez **Terminal** et placez-vous
 dans son dossier :
 
 ```powershell

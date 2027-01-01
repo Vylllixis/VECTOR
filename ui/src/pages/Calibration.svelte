@@ -170,9 +170,9 @@
           <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>
           <tr><td>Bruit au repos, P99</td><td class="mono">{pct(r.rest.p99, 2)}</td></tr>
           <tr><td>Erreur de retour</td><td class="mono">{pct(r.releaseError, 2)}</td></tr>
-          <tr><td>Dispersion du rayon</td><td class="mono">{num(r.circularityError, 2)} %</td></tr>
-          <tr><td>Droite, haut, gauche, bas</td><td class="mono">{r.cardinals.map((v) => num(v, 2)).join('  ')}</td></tr>
-          <tr><td>NE, NO, SO, SE (norme)</td><td class="mono">{r.diagonals.map((v) => num(v, 2)).join('  ')}</td></tr>
+          <tr><td>Dispersion du rayon, depuis le point d’arrêt</td><td class="mono">{num(r.circularityError, 2)} %</td></tr>
+          <tr><td>Droite, haut, gauche, bas, depuis le point d’arrêt</td><td class="mono">{r.cardinals.map((v) => num(v, 2)).join('  ')}</td></tr>
+          <tr><td>NE, NO, SO, SE, depuis le point d’arrêt</td><td class="mono">{r.diagonals.map((v) => num(v, 2)).join('  ')}</td></tr>
           <tr><td>Échantillons au repos</td><td class="mono">{r.rest.count}</td></tr>
         </tbody></table>
         <div style="height:210px"><Polar sectors={r.sectors} /></div>

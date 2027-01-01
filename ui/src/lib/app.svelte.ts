@@ -11,7 +11,7 @@ export interface Toast { id: number; level: Notice['level']; text: string }
 const UNDO_MAX = 100;
 /** Modifications rapprochées du même réglage : une seule étape d'annulation. */
 const COALESCE_MS = 600;
-export const TRAIL_MAX = 8000;
+export const TRAIL_MAX = 12000; // cinq secondes d'historique à 2 000 Hz
 
 const errorText = (e: unknown): string => (Array.isArray(e) ? e.join('\n') : String(e));
 

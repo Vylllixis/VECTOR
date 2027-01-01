@@ -14,14 +14,20 @@ const words = (m: Partial<Measures>): string => measureWords({ samples: 2000, du
 
 test('calibration : ce que fait le stick, et dans quelle direction', () => {
   expect(calibWords(report(-0.03, 0.04, 0.004, 0.012)).map((s) => s.replaceAll('\u00a0', ' '))).toEqual([
-    'Lâché, le stick s’arrête à 5,0 % du centre, vers le haut à gauche, et tremble jusqu’à 0,4 % autour de ce point.',
+    'Lâché, le stick s’arrête à 5,0 % du centre, vers le haut à gauche, et reste à moins de 0,4 % de ce point 99 % du temps.',
     'Après un aller-retour, il revient à 1,2 % de ce point.',
     'En butée, il va le moins loin vers le bas à gauche : 91 % du maximum, depuis son point d’arrêt.',
   ]);
   // Un écart infime n'a pas de direction, un secteur non parcouru n'est pas le plus court.
   const flat = calibWords(report(0.001, 0, 0, 0, sectors(0, 0)));
   expect(flat[0]).not.toContain('vers');
-  expect(flat[2]).toContain('aussi loin dans toutes les directions');
+  expect(flat[2]).toContain('le maximum dans toutes les directions');
+  expect(calibWords(report(0, 0, 0, 0, sectors(0, 0.9, 0.9)))[2]).toContain('aussi loin dans toutes les directions : 90');
+  // Butée carrée : jamais « 102 % du maximum ». Deux creux égaux sont nommés tous les deux.
+  expect(calibWords(report(0, 0, 0, 0, sectors(4, 1.41, 1.02)))[2]).not.toContain('102');
+  const two = sectors(9, 0.9);
+  two[27] = 0.905;
+  expect(calibWords(report(0, 0, 0, 0, two))[2]).toContain('vers le haut, le bas : 90');
 });
 
 test('zone morte du jeu : elle couvre le centre décalé, le retour et le tremblement', () => {
@@ -40,11 +46,12 @@ test('zone morte du jeu : stick effleuré au repos, aucun chiffre', () => {
 
 test('mesure : chaque geste donne sa phrase, et seulement la sienne', () => {
   const rest = { mean: { x: 0.02, y: 0 }, noise: { x: 0, y: 0 }, distance: summary(0.003), wander: 0 };
-  expect(words({ rest })).toBe('Lâché, le stick s’arrête à 2,0 % du centre, vers la droite, et tremble jusqu’à 0,3 % autour de ce point.');
+  expect(words({ rest })).toBe('Lâché, le stick s’arrête à 2,0 % du centre, vers la droite, et reste à moins de 0,3 % de ce point 99 % du temps.');
   expect(words({ circularity: turn(sectors(9, 0.95), 1, 1) })).toBe('En butée, il va le moins loin vers le haut : 95 % du maximum.');
   // Relâchements vers la droite : les secteurs à peine traversés ne disent rien de la butée.
   const partial = turn(sectors(0, 1, 0).map((v, i) => (i === 1 ? 0.35 : v)), 2 / 36, 0.35);
   expect(words({ circularity: partial, returns: returns(4, 0.062, 0.6) })).toBe('Relâché 4 fois, il dépasse en général son point d’arrêt de 6,2 % avant de se poser.');
+  expect(words({ returns: returns(3, 0.004, 0.01) })).toBe('Relâché 3 fois, il se pose sans rebond mesurable.');
   expect(words({ circularity: turn(sectors(0, 0.4, 0.5), 1, 0.5) })).toContain('Pas assez de gestes');
   expect(words({ circularity: partial, returns: returns(1, 0.6, 0.6) })).toContain('Pas assez de gestes');
   expect(words({})).toContain('Pas assez de gestes');

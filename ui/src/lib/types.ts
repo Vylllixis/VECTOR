@@ -40,7 +40,8 @@ export interface Boot { version: string; settings: Settings; profiles: Profile[]
 export interface Pad { left: Vec2; right: Vec2; lt: number; rt: number; buttons: number }
 export interface StickTrace { raw: Vec2; centered: Vec2; filtered: Vec2; rotated: Vec2; snapped: Vec2; magnitude: number; curved: number; shaped: Vec2; scaled: Vec2; output: Vec2; saturated: boolean }
 export interface PadTrace { left: StickTrace; right: StickTrace; output: Pad }
-export type TrailPoint = [number, number, number, number, number];
+/** Instant, entrée X et Y, sortie X et Y. `null` : manette perdue, le tracé s'interrompt. */
+export type TrailPoint = [number, ...([number, number, number, number] | [null, null, null, null])];
 export interface Frame {
   seq: number; t: number; mode: Mode; connected: boolean; slot: number | null; virtualSlot: number | null; aside: number | null;
   raw: Pad; trace: PadTrace; observed: Pad | null; trail: TrailPoint[]; skipped: number; recorded: number; recording: boolean; noticeId: number;

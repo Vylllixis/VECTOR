@@ -12,7 +12,7 @@
   import Polar from '../lib/Polar.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import type { EngineStats, Measures, ReportStats, Summary } from '../lib/types';
-  import { measureWords } from '../lib/verdict';
+  import { fullTurn, measureWords } from '../lib/verdict';
 
   let stats = $state.raw<EngineStats | null>(null);
   let rep = $state.raw<ReportStats | null>(null);
@@ -69,8 +69,8 @@
   const svc = { absent: 'Absent', stopped: 'Installé, arrêté', running: 'Actif' };
   const rows = (s: EngineStats): [string, Summary | null, string, string][] => [
     ['Intervalle entre deux lectures', s.loopUs, 'µs', 'Régularité de la boucle VECTOR. Dépend du minuteur Windows, pas de la manette.'],
-    ['Intervalle entre changements de paquet', s.packetUs, 'µs', 'Le compteur XInput n’avance que si l’état change : bougez le stick en continu.'],
-    ['Calcul des transformations', s.computeUs, 'µs', 'Mathématiques seules, chronomètre d’une résolution de 0,1 µs.'],
+    ['Intervalle entre changements de paquet', s.packetUs, 'µs', app.mode === 'simulation' ? 'Aucun paquet en simulation : seule une vraie manette en envoie.' : 'Le compteur XInput n’avance que si l’état change : bougez le stick en continu. Jamais plus court que l’intervalle entre deux lectures.'],
+    ['Calcul des transformations', s.computeUs, 'µs', 'Mathématiques seules, chronomètre d’une résolution de 0,1 µs. Rien à calculer en mode Analyse.'],
     ['Appel d’envoi vers le pilote', s.sendUs, 'µs', 'Durée de l’appel, uniquement quand la sortie est active.'],
   ];
 </script>
@@ -125,18 +125,18 @@
       {/if}
       <div class="scroll"><table>{@render head()}<tbody>
         {#if m.rest}{@render summary('Distance au centre moyen', m.rest.distance, '%', 'Au repos.', 100, 3)}{/if}
-        {#if m.circularity}{@render summary('Rayon maximal par secteur', m.circularity.radius, '%', `Écart moyen au cercle : ${num(m.circularity.unitError, 2)} %. Secteurs parcourus : ${pct(m.circularity.coverage, 0)}.`, 100, 1)}{/if}
+        {#if m.circularity && fullTurn(m.circularity)}{@render summary('Rayon maximal par secteur', m.circularity.radius, '%', `Écart moyen au cercle : ${num(m.circularity.unitError, 2)} %. Secteurs parcourus : ${pct(m.circularity.coverage, 0)}.`, 100, 1)}{/if}
         {#if m.returns}{@render summary(`Retour au centre (${m.returns.events})`, m.returns.settleMs, 'ms', 'Du passage sous 80 % à une position stable à moins de 5 % du repos.')}
           {@render summary('Dépassement au retour', m.returns.overshoot, '%', 'Rebond de l’autre côté du centre.', 100, 2)}{@render summary('Position finale', m.returns.residual, '%', 'Distance au zéro après relâchement.', 100, 2)}{/if}
       </tbody></table></div>
-      {#if m.circularity}<div class="row wrap" style="gap:24px;margin-top:12px"><div style="width:240px;height:240px"><Polar sectors={m.circularity.sectors} /></div>
+      {#if m.circularity && fullTurn(m.circularity)}<div class="row wrap" style="gap:24px;margin-top:12px"><div style="width:240px;height:240px"><Polar sectors={m.circularity.sectors} /></div>
         <p class="dim">Maximum atteint : droite {num(m.circularity.axisMax[0] ?? 0)}, haut {num(m.circularity.axisMax[1] ?? 0)}, gauche {num(m.circularity.axisMax[2] ?? 0)}, bas {num(m.circularity.axisMax[3] ?? 0)}.</p></div>{/if}
     {/if}
   </section>
 
   <section class="section">
     <h2>Cadence et coût interne</h2>
-    <p>{stats ? `Depuis ${num(stats.elapsedS, 0)} s : ${stats.reads} lectures, ${stats.newPackets} changements de paquet, ${stats.missed} états intermédiaires non lus, ${stats.overruns} tours en retard.` : ''} Statistiques sur les 8 192 dernières valeurs.</p>
+    <p>{stats ? `Depuis ${num(stats.elapsedS, 0)} s : ${stats.reads} lectures, ${stats.newPackets} avec un nouvel état, ${stats.missed} états intermédiaires non lus, ${stats.overruns} tours en retard.` : ''} Statistiques sur les 8 192 dernières valeurs.</p>
     <div class="scroll"><table>{@render head()}<tbody>
       {#if stats}{#each rows(stats) as r (r[0])}{@render summary(r[0], r[1], r[2], r[3])}{/each}{/if}
       {#if rep && (rep.active || rep.messages)}{@render summary('Messages HID des manettes', rep.intervalUs, 'µs', `${rep.messages} messages, ${rep.reports} rapports en ${num(rep.elapsedS, 1)} s${rep.elapsedS > 0.5 ? `, soit ${num(rep.reports / rep.elapsedS, 0)} rapports/s` : ''}. Toutes les manettes confondues, sortie de VECTOR comprise. Mesure la file de messages Windows, pas l’USB.`)}{/if}

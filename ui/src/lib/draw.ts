@@ -104,10 +104,17 @@ export function trail(p: Plot, t: TrailPoint[], at: 1 | 3, stroke: string, now: 
   for (let b = 0; b < bands; b++) {
     ctx.globalAlpha = 0.1 + (0.65 * (b + 1)) / bands;
     ctx.beginPath();
+    let cut = true;
     const end = i + Math.floor((n * (b + 1)) / bands);
     for (let k = i + Math.floor((n * b) / bands); k <= end && k < t.length; k++) {
       const q = t[k];
-      if (q) ctx.lineTo(cx + q[at] * r, cy - q[(at + 1) as 2 | 4] * r);
+      const [vx, vy] = [q?.[at] ?? null, q?.[(at + 1) as 2 | 4] ?? null];
+      if (vx === null || vy === null) cut = true;
+      else {
+        if (cut) ctx.moveTo(cx + vx * r, cy - vy * r);
+        else ctx.lineTo(cx + vx * r, cy - vy * r);
+        cut = false;
+      }
     }
     ctx.stroke();
   }
@@ -168,9 +175,14 @@ export function thin(t: TrailPoint[], from: number, at: 1 | 2 | 3 | 4, step: num
   for (let i = from; i < t.length; ) {
     const slice = Math.floor((t[i]?.[0] ?? 0) / step);
     const first = i;
+    // Une rupture se garde telle quelle, entre deux tranches.
+    if (t[i]?.[at] === null) {
+      out.push(i++);
+      continue;
+    }
     let lo = i;
     let hi = i;
-    for (; i < t.length && Math.floor((t[i]?.[0] ?? 0) / step) === slice; i++) {
+    for (; i < t.length && t[i]?.[at] !== null && Math.floor((t[i]?.[0] ?? 0) / step) === slice; i++) {
       const v = t[i]?.[at] ?? 0;
       if (v < (t[lo]?.[at] ?? 0)) lo = i;
       if (v > (t[hi]?.[at] ?? 0)) hi = i;
@@ -221,8 +233,15 @@ export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: 
       for (const k of thin(t, i, col, seconds / Math.max(1, w * devicePixelRatio))) {
         const q = t[k];
         if (!q) continue;
-        const v = y(q[col]);
+        const at = q[col];
+        if (at === null) {
+          if (last !== null) ctx.lineTo(x(q[0]), last);
+          last = null;
+          continue;
+        }
+        const v = y(at);
         if (last !== null) ctx.lineTo(x(q[0]), last);
+        else ctx.moveTo(x(q[0]), v);
         ctx.lineTo(x(q[0]), v);
         last = v;
       }

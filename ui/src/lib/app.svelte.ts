@@ -38,6 +38,8 @@ class AppState {
   hotkey = $state(false);
   /** Fermeture demandée avec un brouillon non enregistré. */
   closing = $state(false);
+  /** Fenêtre réduite. `document.hidden` reste faux dans WebView2. */
+  minimized = $state(false);
   /** Emplacement choisi pour la lecture, −1 pour automatique. */
   slot = $state(-1);
   reducedMotion = $state(false);
@@ -57,6 +59,8 @@ class AppState {
   active = $derived(this.profiles.find((p) => p.id === this.settings.activeProfile));
   compare = $derived(this.profiles.find((p) => p.id === this.settings.compareProfile) ?? null);
   dirty = $derived(!!this.draft && !!this.active && JSON.stringify(this.draft) !== JSON.stringify(this.active));
+  /** Manette branchée que XInput ne voit pas : elle n'est pas lisible, mais elle n'est pas absente. */
+  unread = $derived(this.view?.connected || this.system?.slots.length ? undefined : this.system?.devices.find((d) => !d.xinput));
   locked = $derived(this.draft?.id === 'native');
   canUndo = $derived(this.undoStack.length > 0);
   canRedo = $derived(this.redoStack.length > 0);
@@ -119,7 +123,17 @@ class AppState {
   }
 
   async refreshSystem(): Promise<void> {
-    this.system = (await this.run(() => api.systemInfo())) ?? this.system;
+    this.setSystem(await this.run(() => api.systemInfo()));
+  }
+  /** Relecture périodique : un échec passager ne mérite pas de message. */
+  async watchSystem(): Promise<void> {
+    this.setSystem(await api.systemInfo().catch(() => undefined));
+  }
+  private setSystem(s: SystemInfo | undefined): void {
+    if (!s) return;
+    const had = this.system?.slots.length ?? 0;
+    this.system = s;
+    if (this.mode === 'simulation' && !had && s.slots.length) this.toast('ok', 'Manette détectée. Quittez la simulation pour l’utiliser.');
   }
 
   /** Modifie le brouillon. `key` regroupe les petites variations d'un même réglage. */
@@ -269,6 +283,11 @@ class AppState {
     return !!ok;
   }
 
+  async chooseSlot(v: number): Promise<void> {
+    this.slot = v;
+    await this.run(() => api.selectSlot(v < 0 ? null : v));
+  }
+
   async setMode(m: Mode): Promise<void> {
     await this.run(() => api.setMode(m));
     void this.refreshSystem();
@@ -353,17 +372,17 @@ const IDLE_PERIOD_MS = 33;
 
 /** Cadencée par l'écran, suspendue quand la fenêtre est réduite : le moteur continue seul. */
 export function startLoop(): void {
-  let minimized = false;
   let active = performance.now();
   let lastSeq = -1;
   let last = 0;
   const step = (now: number): void => {
-    if (minimized) return;
+    if (app.minimized) return;
     if (live.frame && live.frame.seq !== lastSeq) {
       lastSeq = live.frame.seq;
       active = now;
     }
-    if (now - active < IDLE_AFTER_MS || now - last >= IDLE_PERIOD_MS) {
+    // Un jeu au premier plan passe avant l'affichage de VECTOR.
+    if ((now - active < IDLE_AFTER_MS && document.hasFocus()) || now - last >= IDLE_PERIOD_MS) {
       last = now;
       if (!busy) pull().catch((e: unknown) => console.error(e));
       for (const p of painters) p(now);
@@ -373,8 +392,12 @@ export function startLoop(): void {
   const wake = (): void => void (active = performance.now());
   for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'resize']) addEventListener(e, wake, { passive: true });
   void listen<boolean>('minimized', (e) => {
-    if (minimized && !e.payload) requestAnimationFrame(step);
-    minimized = e.payload;
+    if (app.minimized && !e.payload) requestAnimationFrame(step);
+    app.minimized = e.payload;
   });
+  // Sans manette lue, Windows est interrogé régulièrement : un branchement doit se voir.
+  setInterval(() => {
+    if (app.ready && !app.minimized && (!app.view?.connected || app.mode === 'simulation')) void app.watchSystem();
+  }, 3000);
   requestAnimationFrame(step);
 }

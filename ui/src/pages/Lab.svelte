@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Act from '../lib/Act.svelte';
   import { app, clearTrail } from '../lib/app.svelte';
   import { api } from '../lib/api';
   import { angle, num, pct, signed } from '../lib/format';
@@ -64,7 +65,7 @@
     <Segmented label="Affichage" value={view} options={views} onchange={(x) => (view = x)} />
     <span class="grow"></span>
     {#if app.compare}
-      <button class="btn" aria-pressed={app.listeningB} disabled={analysis} use:tip={`A : profil actif. B : ${app.compare.name}. Le contour B est en pointillés blancs.`} onclick={() => app.toggleAB()}>{app.listeningB ? 'B' : 'A'}<span class="dim">{app.listeningB ? app.compare.name : app.draft.name}</span></button>
+      <Act pressed={app.listeningB} why={analysis && 'Passez en Prévisualisation pour comparer les deux profils en direct.'} hint={`A : profil actif. B : ${app.compare.name}. Le contour B est en pointillés blancs.`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'B' : 'A'}<span class="dim">{app.listeningB ? app.compare.name : app.draft.name}</span></Act>
     {/if}
     <button class="btn icon" aria-pressed={polar} aria-label="Grille polaire" use:tip={'Grille polaire'} onclick={() => (polar = !polar)}><Icon name="lab" /></button>
     <button class="btn icon" aria-pressed={trails} aria-label="Trajectoire récente" use:tip={'Trajectoire de la dernière seconde'} onclick={() => (trails = !trails)}><Icon name="curves" /></button>
@@ -81,7 +82,7 @@
       <div class="which"><Segmented label="Mouvement affiché" value={shown} options={[{ id: 'input', label: 'Entrée', hint: 'Les sticks suivent votre main' }, { id: 'output', label: 'Sortie', hint: 'Les sticks suivent la sortie calculée' }]} onchange={(x) => (shown = x)} /></div>
     {:else}<StickPlot {view} {polar} {trails} {frozen} />{/if}
     {#if view === 'pad3d' && status}<span class="badge {status.kind}">{status.text}</span>{/if}
-    {#if !v?.connected}<div class="empty"><Icon name="plug" size={26} /><p>Aucune manette détectée.</p><button class="btn" onclick={() => app.setMode('simulation')}>Lancer la simulation</button></div>{/if}
+    {#if !v?.connected}<div class="empty"><Icon name="plug" size={26} /><p>{app.unread ? 'Manette branchée, mais dans un mode que VECTOR ne lit pas.' : 'Aucune manette détectée.'}</p><button class="btn" onclick={() => app.setMode('simulation')}>Lancer la simulation</button></div>{/if}
     </div>
     {#if view !== 'pad3d'}<ul class="legend" class:line={view === 'history'} aria-label="Légende">
       {#if view !== 'history' && view !== 'density'}<li class="now {status?.kind ?? ''}">{status?.text ?? '—'}</li>{:else if frozen}<li class="now">Affichage figé</li>{/if}

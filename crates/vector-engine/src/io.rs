@@ -41,8 +41,12 @@ impl OutputError {
             Self::DriverMissing => {
                 "Le pilote ViGEmBus n’est pas installé. La sortie vers les jeux reste indisponible."
             }
-            Self::AccessDenied => "Accès au pilote ViGEmBus refusé par Windows.",
-            Self::VersionMismatch => "La version installée de ViGEmBus n’est pas compatible.",
+            Self::AccessDenied => {
+                "Accès au pilote ViGEmBus refusé par Windows. Redémarrez le PC, puis réessayez."
+            }
+            Self::VersionMismatch => {
+                "La version installée de ViGEmBus n’est pas compatible : installez la 1.22.0."
+            }
             Self::Failed => "La manette virtuelle n’a pas pu être créée ou mise à jour.",
         }
     }

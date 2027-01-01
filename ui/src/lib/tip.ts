@@ -37,7 +37,8 @@ export function tip(node: HTMLElement, text: string) {
   return {
     update(t: string) {
       text = t;
-      if (el) el.textContent = t;
+      if (!t) hide();
+      else if (el) el.textContent = t;
     },
     destroy() {
       hide();

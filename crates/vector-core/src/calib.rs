@@ -122,9 +122,19 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     };
     let cardinals = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)]
         .map(|(x, y)| max_dot(Step::Cardinals, x, y));
+    // Une direction oubliée donnerait un maximum proche de zéro, affiché comme une mesure.
+    let missed = |v: &[f64; 4]| v.iter().any(|m| *m < 0.5 * s.median);
+    if missed(&cardinals) {
+        return Err(
+            "Étape directions : poussez à fond à droite, en haut, à gauche et en bas.".into(),
+        );
+    }
     let k = std::f64::consts::FRAC_1_SQRT_2;
     let diagonals =
         [(k, k), (-k, k), (-k, -k), (k, -k)].map(|(x, y)| max_dot(Step::Diagonals, x, y));
+    if missed(&diagonals) {
+        return Err("Étape diagonales : poussez à fond dans les quatre diagonales.".into());
+    }
 
     let rel = rec.samples(Step::Release);
     if rel.len() < 100 {

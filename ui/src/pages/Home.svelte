@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
+  import Ext from '../lib/Ext.svelte';
   import Icon from '../lib/Icon.svelte';
   import { MODE_LABEL, SHAPES, CURVES } from '../lib/labels';
   import Pad from '../lib/Pad.svelte';
@@ -25,22 +26,24 @@
     <div class="dim3"><Segmented label="Vue de la manette" value={app.settings.pad3d ? '3d' : '2d'} options={[{ id: '2d', label: '2D' }, { id: '3d', label: '3D', hint: 'Wolverine V4 Pro en volume. Utilise davantage la carte graphique.' }]} onchange={(v) => void app.saveSettings({ pad3d: v === '3d' })} /></div>
   </div>
   <div class="info">
-    <h1>{app.mode === 'simulation' ? 'Simulation' : v?.connected ? (dev?.name ?? 'Manette XInput') : 'Branchez une manette'}</h1>
+    <h1>{app.mode === 'simulation' ? 'Simulation' : v?.connected ? (dev?.name ?? 'Manette XInput') : app.unread ? 'Manette branchée, mais illisible' : 'Branchez une manette'}</h1>
     <p class="dim">
-      {#if app.mode === 'simulation'}Signaux de test déterministes. Aucune manette n’est lue et rien n’est transmis.
+      {#if app.mode === 'simulation'}{app.system?.slots.length ? 'Une manette est branchée. Quittez la simulation pour l’utiliser.' : 'Mouvements de démonstration : aucune manette n’est lue et rien n’est transmis.'}
       {:else if v?.connected}Emplacement {(v.slot ?? 0) + 1}, mode {MODE_LABEL[app.mode].toLowerCase()}. Cliquez sur une zone de la manette pour la régler.
-      {:else}VECTOR la détectera automatiquement. La Wolverine doit être en mode PC XInput (voyant vert).{/if}
+      {:else if app.slot >= 0}La recherche est limitée à l’emplacement {app.slot + 1}. <button class="link" onclick={() => app.chooseSlot(-1)}>Chercher partout</button>
+      {:else if app.unread}Windows voit « {app.unread.name} », dans un mode que VECTOR ne lit pas. Il faut une manette compatible Xbox (XInput). Sur la Wolverine, choisissez le mode PC XInput, voyant vert. <Ext to="troubleshooting">Dépannage</Ext>
+      {:else}VECTOR détecte automatiquement les manettes compatibles Xbox (XInput). La Wolverine doit être en mode PC XInput, voyant vert.{/if}
     </p>
     <div class="row wrap">
       <button class="btn primary" onclick={() => (app.page = 'lab')}><Icon name="lab" />Ouvrir le Stick Lab</button>
-      {#if !v?.connected}<button class="btn" onclick={() => app.setMode('simulation')}>Essayer en simulation</button>{:else}<button class="btn" onclick={() => (app.page = 'calibration')}>Calibrer</button>{/if}
+      {#if !v?.connected}<button class="btn" onclick={() => app.setMode('simulation')}>Essayer en simulation</button>{:else if app.mode === 'simulation'}<button class="btn" onclick={() => app.setMode('analysis')}>{app.system?.slots.length ? 'Utiliser ma manette' : 'Quitter la simulation'}</button>{:else}<button class="btn" onclick={() => (app.page = 'calibration')}>Calibrer</button>{/if}
     </div>
     <dl>
       <dt>Profil</dt><dd>{app.draft.name}{app.dirty ? ' (modifié)' : ''}</dd>
       <dt>Stick gauche</dt><dd>{sum(l)}</dd>
       <dt>Stick droit</dt><dd>{sum(r)}</dd>
       <dt>Sortie vers les jeux</dt>
-      <dd>{app.mode === 'output' ? 'Active' : app.system?.vigem === 'running' ? 'Disponible, inactive' : 'Indisponible : pilote ViGEmBus absent'}
+      <dd>{app.mode === 'output' ? 'Active' : !app.system ? 'Vérification…' : app.system.vigem === 'running' ? 'Disponible, inactive' : app.system.vigem === 'stopped' ? 'Indisponible : pilote ViGEmBus arrêté' : 'Indisponible : pilote ViGEmBus absent'}
         <br /><button class="link" onclick={() => (app.page = 'diagnostic')}>Voir le diagnostic</button></dd>
     </dl>
     {#if app.mode === 'preview' || app.mode === 'analysis'}<p class="note"><Icon name="info" /><span>{app.mode === 'analysis' ? 'Lecture seule : vos réglages ne sont pas appliqués.' : 'Prévisualisation : les jeux reçoivent toujours l’entrée d’origine.'}</span></p>{/if}

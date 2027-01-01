@@ -10,8 +10,14 @@ const page = async (name) => {
   await a.ev('document.activeElement?.blur()');
   await sleep(500);
 };
-/** Attend que le stick simulé entre dans la zone voulue, pour une image parlante et reproductible. */
-const stick = (test) => a.until('position du stick', `const f=await window.__TAURI_INTERNALS__.invoke('frame',{side:'left',since:0,max:1});const {x,y}=f.raw.left;return ${test}`, 15000);
+/**
+ * Attend que le stick simulé entre dans la zone voulue, pour une image parlante et reproductible.
+ * Lecture en continu dans la page : une pause entre deux lectures manquait la zone sur une machine lente.
+ */
+const stick = async (test) => {
+  const ok = await a.ev(`const end=Date.now()+30000;while(Date.now()<end){const f=await window.__TAURI_INTERNALS__.invoke('frame',{side:'left',since:0,max:1});const {x,y}=f.raw.left;if(${test})return true;await new Promise(r=>setTimeout(r,1))}return false`);
+  if (!ok) throw new Error(`Le stick simulé n’a jamais été lu dans la zone ${test}`);
+};
 try {
   await a.size(1280, 800, 1.5);
   await a.until('démarrage', "return !!document.querySelector('.shell')");

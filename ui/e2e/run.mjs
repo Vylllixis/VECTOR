@@ -478,7 +478,11 @@ try {
     const own = (await a.inv('profiles')).find((x) => x.id === 'mon-r-glage-2');
     const text = JSON.stringify({ ...own, name: 'Ami', description: 'Pour les aériens', left: { ...own.left, center: { x: 0.04, y: 0.03 } } });
     // Vrai chemin : le fichier passe par le champ de la page.
-    const give = () => a.ev(`const d=new DataTransfer();d.items.add(new File([${JSON.stringify(text)}],'ami.vector.json'));const f=document.querySelector('input[type=file]');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
+    const give = async () => {
+      await a.click('Importer un profil');
+      await a.until('import', "return !!document.querySelector('dialog input[type=file]')");
+      await a.ev(`const d=new DataTransfer();d.items.add(new File([${JSON.stringify(text)}],'ami.vector.json'));const f=document.querySelector('input[type=file]');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
+    };
     const friends = async () => (await a.inv('profiles')).filter((x) => x.name.startsWith('Ami'));
     await give();
     await a.until('question', "return document.querySelector('dialog')?.innerText.includes('5,0')");
@@ -490,7 +494,7 @@ try {
     assert.equal(first.left.output.kind, own.left.output.kind);
     assert.equal(first.description, 'Pour les aériens');
     await give();
-    await a.until('question', "return !!document.querySelector('dialog')");
+    await a.until('question', "return document.querySelector('dialog')?.innerText.includes('5,0')");
     await a.click('Oui, garder ce centre');
     await a.until('fermé', "return !document.querySelector('dialog')");
     assert.equal((await friends()).filter((x) => x.left.center.x === 0.04).length, 1);
@@ -522,6 +526,7 @@ try {
     await a.until('partage', "return !!document.querySelector('dialog .code')?.value.startsWith('VECTOR1.')");
     await a.click('Créer un fichier');
     await a.until('avertissement', "return document.querySelector('.toasts').innerText.includes('sans vos modifications en cours')||document.querySelector('dialog').innerText.includes('sans vos modifications en cours')");
+    await a.until('fichier', "return document.querySelector('dialog [role=status]').innerText.startsWith('Fichier créé')");
     await closeDialog();
   });
   await abandon();

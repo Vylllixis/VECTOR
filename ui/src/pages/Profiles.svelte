@@ -33,7 +33,8 @@
   let file = $state<HTMLInputElement>();
   /** Code du profil partagé, et texte collé à l'import. */
   let code = $state('');
-  let copied = $state(false);
+  /** Ce qui vient d'être fait, dit dans la fenêtre de partage. */
+  let shared = $state('');
   let importing = $state(false);
   let pasted = $state('');
   const open = async (kind: NonNullable<typeof dialog>['kind'], p: Profile): Promise<void> => {
@@ -42,16 +43,16 @@
     seen = null;
     if (kind === 'history') revs = (await app.run(() => api.history(p.id))) ?? [];
     if (kind === 'share') {
-      copied = false;
+      shared = '';
       code = (await app.run(() => encode(p))) ?? '';
       if (!code) return;
     }
     dialog = { kind, p };
   };
   const copy = async (): Promise<void> => {
-    copied = false;
-    copied = (await navigator.clipboard.writeText(code).then(() => true, () => false));
-    if (!copied) app.toast('error', 'Copie refusée par Windows. Cliquez dans le code, puis Ctrl+A et Ctrl+C.');
+    shared = '';
+    if (await navigator.clipboard.writeText(code).then(() => true, () => false)) shared = 'Code copié.';
+    else app.toast('error', 'Copie refusée par Windows. Cliquez dans le code, puis Ctrl+A et Ctrl+C.');
   };
   /** Un changement de profil abandonne le brouillon : l'utilisateur choisit d'abord. */
   const guard = (): boolean => {
@@ -132,7 +133,7 @@
     return app.run(async () => {
       const at = await api.exportProfile(p.id);
       if (partial) app.toast('warn', `Exporté sans vos modifications en cours : ${at}. ${p.id === 'native' ? 'Enregistrez-les sous un nouveau nom, puis exportez ce nouveau profil.' : 'Enregistrez puis exportez de nouveau pour les inclure.'}`);
-      else app.toast('ok', `Exporté : ${at}`);
+      shared = `Fichier créé : ${at}`;
     });
   };
   let removed = 0;
@@ -207,7 +208,7 @@
       {#if d.p.id === app.settings.activeProfile && app.dirty}<div class="note warn"><Icon name="warn" /><span>Vos réglages en cours n’y sont pas : enregistrez-les d’abord pour les partager.</span></div>{/if}
       <textarea class="input mono code" rows="6" readonly aria-label="Code du profil" value={code} onfocus={(e) => e.currentTarget.select()}></textarea>
       <p class="dim small">Il contient les réglages, le nom et la note du profil, rien d’autre.{code.length > MESSAGE ? ' Il est trop long pour un seul message Discord : envoyez plutôt le fichier.' : ''}</p>
-      <div class="row wrap end"><span class="grow small" role="status">{copied ? 'Code copié.' : ''}</span><button class="btn" onclick={() => exportFile(d.p)}>Créer un fichier</button><button class="btn primary" onclick={() => void copy()}>Copier le code</button></div>
+      <div class="row wrap end"><span class="grow small" role="status">{shared}</span><button class="btn" onclick={() => exportFile(d.p)}>Créer un fichier</button><button class="btn primary" onclick={() => void copy()}>Copier le code</button></div>
     {:else if d.kind === 'center'}
       <div class="stack">
         <p>« {d.p.name} » décale le centre : {#each [['gauche', d.p.left.center], ['droit', d.p.right.center]] as const as [side, c] (side)}{#if c.x || c.y}<span class="mono"> {pct(Math.hypot(c.x, c.y))}</span> sur le stick {side}.{/if}{/each}</p>

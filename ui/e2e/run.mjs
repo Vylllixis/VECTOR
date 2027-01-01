@@ -825,8 +825,8 @@ try {
         await closeDialog();
       }
     }
+    await a.size(1360, 860); // avant le verdict : un échec ici ne doit pas gêner les essais suivants
     assert.deepEqual(bad, []);
-    await a.size(1360, 860);
   });
   await test('dialogues : bouton Fermer, refus visible, focus rendu', async () => {
     await a.click('Profils');

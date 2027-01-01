@@ -7,6 +7,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ### Ajouté
 - Page Gâchettes, **Régler sur ma gâchette** : mesure la course réelle et règle les zones mortes, pour atteindre 100 % même avec des butées.
 
+### Corrigé
+- Page Boutons : plus rien ne dépasse à droite avec un zoom de 200 %.
+
 ## [0.11.0] - 2027-01-01
 
 Partager un profil par un simple code, repérer un bouton usé, et voir la charge de sa manette.

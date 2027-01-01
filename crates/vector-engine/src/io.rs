@@ -50,8 +50,13 @@ impl OutputError {
 
 /// Manette virtuelle. `connect` crée la manette, l'abandon de l'objet doit la retirer.
 pub trait Output: Send {
-    /// Renvoie l'emplacement XInput attribué s'il est connu.
-    fn connect(&mut self) -> Result<Option<u32>, OutputError>;
+    fn connect(&mut self) -> Result<(), OutputError>;
+    /// Emplacement XInput annoncé par le pilote. Il peut rester inconnu un moment après `connect`.
+    fn slot(&mut self) -> Result<u32, String>;
+    /// Dernière erreur d'origine, telle que le pilote ou Windows l'a donnée.
+    fn detail(&self) -> Option<String> {
+        None
+    }
     fn send(&mut self, s: &PadState) -> Result<(), OutputError>;
     fn disconnect(&mut self);
 }

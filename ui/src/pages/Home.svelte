@@ -41,7 +41,7 @@
       <dt>Stick droit</dt><dd>{sum(r)}</dd>
       <dt>Sortie vers les jeux</dt>
       <dd>{app.mode === 'output' ? 'Active' : app.system?.vigem === 'running' ? 'Disponible, inactive' : 'Indisponible : pilote ViGEmBus absent'}
-        <button class="link" onclick={() => (app.page = 'diagnostic')}>Voir le diagnostic</button></dd>
+        <br /><button class="link" onclick={() => (app.page = 'diagnostic')}>Voir le diagnostic</button></dd>
     </dl>
     {#if app.mode === 'preview' || app.mode === 'analysis'}<p class="note"><Icon name="info" /><span>{app.mode === 'analysis' ? 'Lecture seule : vos réglages ne sont pas appliqués.' : 'Prévisualisation : les jeux reçoivent toujours l’entrée d’origine.'}</span></p>{/if}
     {#if v?.connected && app.mode !== 'simulation'}<button class="btn ghost" style="align-self:flex-start" onclick={() => app.run(async () => { if (!(await api.vibrate(0.4, 0.4, 300))) app.toast('warn', 'La manette n’a pas accepté la vibration.'); })}>Tester la vibration</button>{/if}
@@ -57,7 +57,5 @@
   h1 { font-size: 26px; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; border-top: 1px solid var(--line); padding-top: 14px; }
   dt { color: var(--text2); }
-  .link { padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; display: block; }
-  .link:hover { text-decoration: underline; }
   @media (max-width: 940px) { .home { grid-template-columns: 1fr; align-items: start; gap: 16px; } .info { max-width: none; } .pad { max-height: 340px; } .pad :global(svg) { max-height: 320px; } }
 </style>

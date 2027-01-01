@@ -13,6 +13,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VK_F12,
 };
 use windows_sys::Win32::UI::Input::*;
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 pub fn wide(s: &str) -> Vec<u16> {
@@ -441,6 +442,49 @@ fn message_loop(
     }
 }
 
+/// Message d'erreur système, pour les échecs survenus avant que la fenêtre existe.
+pub fn error_box(title: &str, text: &str) {
+    let (title, text) = (wide(title), wide(text));
+    // SAFETY : chaînes terminées par zéro, vivantes pendant l'appel ; aucune fenêtre parente.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+        )
+    };
+}
+
+/// Confie une adresse ou un dossier à Windows : navigateur par défaut ou Explorateur. VECTOR n'ouvre
+/// lui-même aucune connexion. L'appelant ne transmet que des cibles connues à l'avance.
+pub fn open_in_windows(target: &str) -> Result<(), String> {
+    let (verb, target) = (wide("open"), wide(target));
+    // SAFETY : chaînes terminées par zéro, vivantes pendant l'appel ; paramètres facultatifs nuls.
+    let code = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    } as isize;
+    // Valeur documentée : 32 ou moins signale un échec.
+    if code > 32 {
+        Ok(())
+    } else {
+        Err(format!(
+            "Windows n’a pas pu ouvrir cette cible (code {code})."
+        ))
+    }
+}
+
+/// Classe propre à la fenêtre de VECTOR : un dossier nommé « VECTOR » ouvert dans l'Explorateur porte le
+/// même titre. L'installateur s'en sert aussi pour demander la fermeture (`src-tauri/nsis/hooks.nsh`).
+pub const WINDOW_CLASS: &str = "VectorFenetre";
+
 /// Empêche deux VECTOR simultanés. Renvoie None si une instance existe déjà (elle est mise au premier plan).
 pub struct SingleInstance(HANDLE);
 // SAFETY : le handle n'est que fermé, une seule fois, à l'abandon.
@@ -460,7 +504,7 @@ impl SingleInstance {
             let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
             if !h.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
                 CloseHandle(h);
-                let w = FindWindowW(std::ptr::null(), wide(title).as_ptr());
+                let w = FindWindowW(wide(WINDOW_CLASS).as_ptr(), wide(title).as_ptr());
                 if !w.is_null() {
                     ShowWindow(w, SW_RESTORE);
                     SetForegroundWindow(w);

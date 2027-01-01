@@ -33,6 +33,7 @@ export const api = {
   saveSettings: (settings: T.Settings) => invoke<void>('save_settings', { settings }),
   systemInfo: () => invoke<T.SystemInfo>('system_info'),
   exportDiagnostic: () => invoke<string>('export_diagnostic'),
+  open: (target: T.Target) => invoke<void>('open', { target }),
   calibBegin: () => invoke<void>('calib_begin'),
   calibStep: (side: T.Side, step: T.CalibStep) => invoke<void>('calib_step', { side, step }),
   stopRecording: () => invoke<void>('stop_recording'),

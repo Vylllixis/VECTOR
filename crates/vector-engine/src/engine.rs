@@ -2,7 +2,7 @@
 //!
 //! Un fil dédié lit, transforme et transmet. L'interface consulte le dernier état publié :
 //! elle ne peut ni ralentir ni bloquer une entrée au-delà d'un verrou de quelques dizaines de ns.
-use crate::io::{Input, Output, Reading, SlotInfo, SLOTS};
+use crate::io::{Input, Output, OutputError, Reading, SlotInfo, SLOTS};
 use crate::win::{raise_thread_priority, Ticker};
 use serde::{Deserialize, Serialize};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -52,6 +52,15 @@ const SCAN_EVERY: Duration = Duration::from_millis(1000);
 const OBSERVE_EVERY: Duration = Duration::from_millis(8);
 /// Au-delà, on considère que le système sort de veille ou a été suspendu.
 const RESUME_GAP: Duration = Duration::from_secs(2);
+/// Temps laissé à Windows pour attribuer un emplacement à la manette virtuelle, sous le délai de `ask`.
+const FIND_FOR: Duration = Duration::from_secs(5);
+/// Au-delà, la manette virtuelle est cherchée par sa signature : moins de 1 % de course, sous la zone
+/// morte habituelle des jeux.
+const SIGN_AFTER: Duration = Duration::from_millis(400);
+const SIGNATURE: [f64; 2] = [0.004, 0.008];
+const SIGN_EVERY: Duration = Duration::from_millis(60);
+/// Alternances consécutives exigées : un stick qui tremble ne peut pas les imiter.
+const SIGN_TIMES: u32 = 4;
 
 #[derive(Clone, Copy, Debug)]
 struct TrailPoint {
@@ -65,6 +74,22 @@ pub struct Notice {
     pub id: u64,
     pub level: &'static str,
     pub text: String,
+}
+
+/// Déroulé de la dernière activation de la sortie, pour comprendre un échec à distance.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Activation {
+    /// Emplacement de la manette lue, puis emplacements occupés avant et après la création.
+    pub input: Option<u32>,
+    pub before: [bool; SLOTS as usize],
+    pub after: [bool; SLOTS as usize],
+    /// Réponses successives du pilote, notées à chaque changement, en millisecondes.
+    pub driver: Vec<(u64, String)>,
+    pub found: Option<u32>,
+    pub found_by: Option<&'static str>,
+    pub elapsed_ms: u64,
+    pub error: Option<String>,
 }
 
 struct Live {
@@ -92,6 +117,7 @@ struct Live {
     recorder: Recorder,
     capture: Vec<Timed>,
     recording: Option<Recording>,
+    activation: Option<Activation>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -219,6 +245,7 @@ impl Engine {
             recorder: Recorder::default(),
             capture: Vec::new(),
             recording: None,
+            activation: None,
         }));
         let (tx, rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -250,6 +277,7 @@ impl Engine {
             period: period(rate),
             started: now,
             vibrate_until: None,
+            slept: false,
             hook: None,
         };
         let join = std::thread::Builder::new()
@@ -414,6 +442,10 @@ impl Engine {
         [s.loop_us, s.packet_us, s.compute_us, s.send_us] = rings.map(|r| Summary::of(r.iter()));
         s
     }
+    /// Dernière tentative d'activation de la sortie, réussie ou non.
+    pub fn activation(&self) -> Option<Activation> {
+        lock(&self.live).activation.clone()
+    }
     pub fn reset_stats(&self) {
         lock(&self.live).clear_stats();
     }
@@ -499,6 +531,8 @@ struct Worker {
     period: Duration,
     started: Instant,
     vibrate_until: Option<(u32, Instant)>,
+    /// Une veille a pu avoir lieu pendant l'activation en cours.
+    slept: bool,
     hook: Option<OutputHook>,
 }
 
@@ -513,7 +547,13 @@ impl Worker {
                 self.emergency();
             }
             while let Ok(c) = self.rx.try_recv() {
+                let activation = matches!(c, Cmd::Mode(Mode::Output, _));
+                self.slept = false;
                 self.command(c);
+                if activation && !self.slept {
+                    // Réussie ou non, l'activation a pris du temps : ce n'est pas une veille.
+                    previous = Instant::now();
+                }
             }
             let now = Instant::now();
             let gap = now - previous;
@@ -629,17 +669,93 @@ impl Worker {
         }
     }
 
-    /// Emplacement apparu depuis `before`. Windows peut mettre un instant à énumérer la manette.
-    fn find_virtual(&mut self, before: [bool; SLOTS as usize]) -> Option<u32> {
-        for _ in 0..50 {
-            let after = self.occupied();
-            let s = (0..SLOTS).find(|&s| after[s as usize] && !before[s as usize]);
-            if s.is_some() || self.emergency.load(Ordering::Acquire) {
-                return s;
+    /// Cherche l'emplacement de la manette virtuelle, que Windows peut mettre un instant à attribuer.
+    ///
+    /// Cas courant : le pilote désigne un emplacement, et Windows vient justement de l'occuper. Au moindre
+    /// désaccord, seule une signature fait foi : deux positions minuscules du stick, envoyées en alternance
+    /// et relues. Elle démasque une manette physique déplacée, une autre manette branchée au même moment
+    /// et un emplacement resté occupé par une manette virtuelle précédente.
+    fn find_virtual(&mut self, a: &mut Activation) -> Result<u32, String> {
+        let start = Instant::now();
+        let mut last = start;
+        // Alternances relues sans faute, par emplacement.
+        let mut streak = [0u32; SLOTS as usize];
+        let mut signed: Option<(usize, Instant)> = None;
+        let mut named_input = false;
+        let result = loop {
+            let now = Instant::now();
+            a.elapsed_ms = (now - start).as_millis() as u64;
+            if self.emergency.load(Ordering::Acquire) {
+                break Err("Arrêt d’urgence pendant l’activation : la sortie reste inactive.");
+            }
+            if self.stop.load(Ordering::Acquire) {
+                break Err("VECTOR se ferme : la sortie reste inactive.");
+            }
+            if now - last > RESUME_GAP {
+                self.slept = true;
+                break Err("Activation interrompue par une veille. Réessayez.");
+            }
+            last = now;
+            a.after = self.occupied();
+            let driver = self.output.slot();
+            let said = match &driver {
+                Ok(s) => format!("emplacement {}", s + 1),
+                Err(e) => e.clone(),
+            };
+            if a.driver.last().is_none_or(|(_, d)| *d != said) && a.driver.len() < 20 {
+                a.driver.push((a.elapsed_ms, said));
+            }
+            let driver = driver.ok().filter(|s| *s < SLOTS);
+            named_input |= driver.is_some() && driver == a.input;
+            let driver = driver.filter(|_| !named_input);
+            if let Some(s) = driver {
+                if a.after[s as usize] && !a.before[s as usize] {
+                    a.found_by = Some("pilote et apparition");
+                    break Ok(s);
+                }
+            }
+            // Chaque position reste assez longtemps pour être relue, puis est vérifiée juste avant la suivante.
+            let due = signed.map_or(now - start >= SIGN_AFTER, |(_, t)| now - t >= SIGN_EVERY);
+            if due {
+                if let Some((k, _)) = signed {
+                    for (s, n) in streak.iter_mut().enumerate() {
+                        let same = self
+                            .input
+                            .read(s as u32)
+                            .is_some_and(|r| is_signature(r.state, k));
+                        *n = if same { *n + 1 } else { 0 };
+                    }
+                    let mut sure = (0..SLOTS).filter(|&s| streak[s as usize] >= SIGN_TIMES);
+                    if let (Some(s), None) = (sure.next(), sure.next()) {
+                        if Some(s) != a.input {
+                            a.found_by = Some("signature");
+                            break Ok(s);
+                        }
+                        break Err("Windows a donné à la manette virtuelle la place de la vôtre. La sortie reste inactive pour éviter une boucle. Réessayez.");
+                    }
+                }
+                let k = signed.map_or(0, |(k, _)| 1 - k);
+                let mut s = PadState::default();
+                s.left.x = SIGNATURE[k];
+                if self.output.send(&s).is_err() {
+                    break Err(OutputError::Failed.message());
+                }
+                signed = Some((k, now));
+            }
+            if now - start >= FIND_FOR {
+                // Le pilote n'a jamais désigné la manette lue, et Windows ne montre rien à cet emplacement.
+                if let Some(s) = driver.filter(|&s| !a.after[s as usize]) {
+                    a.found_by = Some("pilote, non visible");
+                    break Ok(s);
+                }
+                break Err("Emplacement de la manette virtuelle introuvable. La sortie reste inactive pour éviter une boucle. Exportez un diagnostic pour le signaler.");
             }
             std::thread::sleep(Duration::from_millis(20));
+        };
+        if signed.is_some() && self.output.send(&PadState::default()).is_err() {
+            return Err(OutputError::Failed.message().into());
         }
-        None
+        result.map_err(Into::into)
     }
 
     fn occupied(&mut self) -> [bool; SLOTS as usize] {
@@ -668,29 +784,38 @@ impl Worker {
         if self.current.is_none() {
             return Err("Branchez une manette avant d’activer la sortie.".into());
         }
-        let before = self.occupied();
+        let mut a = Activation {
+            input: self.current,
+            before: self.occupied(),
+            ..Default::default()
+        };
         self.signal_output(true);
-        // En cas d'échec, le mode en cours reste inchangé.
-        let slot = match self.output.connect() {
-            Ok(s) => s.or_else(|| self.find_virtual(before)),
+        // En cas d'échec, le mode en cours reste inchangé. Sans emplacement sûr, la sortie ne démarre
+        // pas : VECTOR pourrait relire sa propre manette.
+        let start = Instant::now();
+        let connected = self.output.connect();
+        self.slept = start.elapsed() > RESUME_GAP;
+        let found = match connected {
+            Ok(()) => self.find_virtual(&mut a),
+            Err(e) => Err(e.message().into()),
+        };
+        a.found = found.as_ref().ok().copied();
+        a.error = self
+            .output
+            .detail()
+            .or_else(|| found.as_ref().err().cloned());
+        lock(&self.live).activation = Some(a);
+        let slot = match found {
+            Ok(s) => s,
             Err(e) => {
                 self.release_output();
-                return Err(e.message().into());
+                return Err(e);
             }
         };
-        if self.emergency.load(Ordering::Acquire) {
-            self.release_output();
-            return Err("Arrêt d’urgence pendant l’activation : la sortie reste inactive.".into());
-        }
-        if slot.is_none() || slot == self.current {
-            // Sans cet emplacement, VECTOR pourrait relire sa propre sortie.
-            self.release_output();
-            return Err("Emplacement de la manette virtuelle introuvable. La sortie reste inactive pour éviter une boucle.".into());
-        }
-        self.virtual_slot = slot;
+        self.virtual_slot = Some(slot);
         self.last_sent = Some(PadState::default());
         self.enter(Mode::Output);
-        lock(&self.live).virtual_slot = slot;
+        lock(&self.live).virtual_slot = Some(slot);
         Ok(())
     }
 
@@ -938,6 +1063,12 @@ impl Worker {
             _ => {}
         }
     }
+}
+
+/// État complet égal à la position `k` de la signature, à la précision d'un axe XInput.
+fn is_signature(mut s: PadState, k: usize) -> bool {
+    let x = std::mem::take(&mut s.left.x);
+    (x - SIGNATURE[k]).abs() < 2.0 / 32767.0 && s == PadState::default()
 }
 
 fn cell(v: Vec2) -> usize {

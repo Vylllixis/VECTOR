@@ -1,6 +1,6 @@
 # VECTOR : conventions
 
-Lire `PROGRESS.md`, `QUESTIONS.md` et `docs/ARCHITECTURE.md` avant de modifier.
+Lire `docs/architecture.md`, `docs/decisions.md` et `CONTRIBUTING.md` avant de modifier.
 
 ## Commandes
 
@@ -11,6 +11,8 @@ Lire `PROGRESS.md`, `QUESTIONS.md` et `docs/ARCHITECTURE.md` avant de modifier.
 - Coût, mémoire et connexions : `node ui/e2e/mesures.mjs <vector.exe optimisé>`, environ une minute.
 - `tools/vector-verify` est un projet séparé, avec son propre `Cargo.lock`.
 - Après un changement de dépendance : `node tools/licences/generer.mjs`.
+- Installateur : `npm run installateur` dans `ui/`, après `vector-verify` en mode optimisé. Ne l'essayer que sur une machine jetable (`tools/installateur/essai.ps1`).
+- Version : `node tools/version.mjs [x.y.z]`. Captures : `node ui/e2e/captures.mjs <vector.exe>`.
 
 ## Règles
 
@@ -22,6 +24,7 @@ Lire `PROGRESS.md`, `QUESTIONS.md` et `docs/ARCHITECTURE.md` avant de modifier.
 - Tout `unsafe` porte une justification. Aucune allocation dans le traitement d'un échantillon.
 - Le profil neutre rend l'entrée exacte : ne jamais affaiblir ce test.
 - Tout nouveau chemin qui abandonne la manette ou la sortie passe par `forget()` ou `release_output()`, avec un test.
+- Les données restent dans `%LOCALAPPDATA%\VECTOR`, le programme ailleurs. Aucune mise à jour ne les modifie sans copie.
 - Ne pas lisser une mesure pour embellir un graphique.
 - Ne jamais présenter un résultat simulé comme mesuré sur une manette.
 - Un changement de format de profil impose d'incrémenter `SCHEMA` et de prévoir la migration.

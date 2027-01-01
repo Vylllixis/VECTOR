@@ -217,12 +217,9 @@ export function history(ctx: CanvasRenderingContext2D, w: number, h: number, t: 
   for (let s = 0; s <= seconds; s++) ctx.fillText(s ? `−${s} s` : '0', Math.min(x(now - s), w - 14), h - 2);
 }
 
-/** Image et tracés d'une carte de réponse, préparés une fois par réglage puis réutilisés à chaque image. */
-export interface MapArt { img: HTMLCanvasElement; edges: [Path2D, string][]; levels: Path2D; mesh: Path2D }
+/** Tracés d'une carte de réponse, préparés une fois par réglage puis réutilisés à chaque image. */
+export interface MapArt { areas: { path: Path2D; fill: string; edge: string | null }[]; levels: Path2D; mesh: Path2D }
 export function mapArt(m: ResponseMap): MapArt {
-  const img = document.createElement('canvas');
-  img.width = img.height = m.n;
-  img.getContext('2d')?.putImageData(m.image({ free: [0, 0, 0, 0], dead: [251, 191, 36, 62], locked: [54, 211, 153, 52], saturated: [251, 113, 133, 34] }), 0, 0);
   const path = (s: [number, number, number, number][]): Path2D => {
     const p = new Path2D();
     for (const [a, b, c, d] of s) {
@@ -235,8 +232,17 @@ export function mapArt(m: ResponseMap): MapArt {
   for (const l of [0.25, 0.5, 0.75]) levels.addPath(path(m.level(l)));
   const mesh = new Path2D();
   for (const line of m.mesh()) line.forEach((q, i) => (i ? mesh.lineTo(q.x, q.y) : mesh.moveTo(q.x, q.y)));
-  const edges = ([['locked', '#36d399'], ['dead', '#fbbf24']] as const).filter(([z]) => m.has[z]).map(([z, c]): [Path2D, string] => [path(m.outline(z)), c]);
-  return { img, edges, levels, mesh };
+  const areas = ([['saturated', '#fb718522', null], ['locked', '#36d39934', '#36d399'], ['dead', '#fbbf243e', '#fbbf24']] as const)
+    .filter(([z]) => m.has[z])
+    .map(([z, fill, edge]) => {
+      const p = new Path2D();
+      for (const ring of m.regions(z)) {
+        for (const [i, [x, y]] of ring.entries()) i ? p.lineTo(x, y) : p.moveTo(x, y);
+        p.closePath();
+      }
+      return { path: p, fill, edge };
+    });
+  return { areas, levels, mesh };
 }
 
 /** Trace dans le repère du stick (−1 à 1, Y vers le haut) avec une épaisseur en pixels. */
@@ -254,18 +260,19 @@ export function zones(p: Plot, a: MapArt, limit: Pt[], levels: boolean): void {
   const reach = new Path2D();
   for (const [x, y] of limit) reach.lineTo(x, y);
   reach.closePath();
+  const grid = new Path2D();
+  grid.rect(-1, -1, 2, 2);
   for (const inside of [false, true]) {
     inPlane(p, (px) => {
-      if (inside) ctx.clip(reach);
+      ctx.clip(inside ? reach : grid);
       ctx.globalAlpha = inside ? 1 : 0.3;
-      ctx.save();
-      ctx.scale(1, -1);
-      ctx.drawImage(a.img, -1, -1, 2, 2);
-      ctx.restore();
       ctx.lineWidth = 1.25 * px;
-      for (const [e, c] of a.edges) {
-        ctx.strokeStyle = c;
-        ctx.stroke(e);
+      for (const { path, fill, edge } of a.areas) {
+        ctx.fillStyle = fill;
+        ctx.fill(path, 'evenodd');
+        if (!edge) continue;
+        ctx.strokeStyle = edge;
+        ctx.stroke(path);
       }
       if (levels) {
         ctx.globalAlpha *= 0.55;

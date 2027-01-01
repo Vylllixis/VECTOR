@@ -62,3 +62,5 @@ export interface Measures {
   circularity: { sectors: number[]; coverage: number; radius: Summary; unitError: number; axisMax: number[] } | null;
   returns: { events: number; settleMs: Summary | null; overshoot: Summary | null; residual: Summary | null } | null;
 }
+/** Cibles que Windows peut ouvrir, même liste que `Target` côté Rust. */
+export type Target = 'help' | 'outputGuide' | 'troubleshooting' | 'report' | 'vigem' | 'data' | 'exports';

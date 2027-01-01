@@ -79,7 +79,7 @@
 <div class="page">
   <header><div class="grow"><h1>Profils</h1><p>Enregistrés sur ce PC uniquement. Les profils fournis sont des points de départ expérimentaux, sans avantage mesuré.</p></div>
     <input type="file" accept=".json,application/json" bind:this={file} onchange={importFile} hidden />
-    <button class="btn" onclick={() => file.click()}>Importer un JSON</button></header>
+    <button class="btn" onclick={() => file.click()}>Importer un profil</button></header>
   <ul class="list">
     {#each app.profiles as p (p.id)}
       {@const on = p.id === app.settings.activeProfile}

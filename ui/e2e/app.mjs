@@ -7,14 +7,26 @@ import { join } from 'node:path';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function launch(exe, { port = 9333, data, extra = '' } = {}) {
+  // Port imposé quand il est fixé hors de ce programme (voir tools/installateur/essai.ps1).
+  port = Number(process.env.VECTOR_PORT ?? port);
   const dir = data ?? mkdtempSync(join(tmpdir(), 'vector-e2e-'));
   const child = spawn(exe, [], { env: { ...process.env, VECTOR_DATA: dir, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} ${extra}` }, stdio: 'ignore' });
+  const start = Date.now();
   let page;
-  for (let i = 0; i < 80 && !page; i++) {
+  let seen = 'port fermé';
+  // Le tout premier démarrage de WebView2 sur une machine neuve peut être long : la durée est affichée, pas cachée.
+  while (!page && child.exitCode === null && Date.now() - start < 60000) {
     await sleep(150);
-    page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page' && t.url.includes('tauri'))).catch(() => undefined);
+    page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => {
+      seen = JSON.stringify(l.map((t) => [t.type, t.url]));
+      return l.find((t) => t.type === 'page' && t.url.includes('tauri'));
+    }).catch(() => undefined);
   }
-  if (!page) throw new Error('Application non joignable');
+  if (!page) {
+    const state = child.exitCode === null ? 'toujours ouverte' : `terminée, code ${child.exitCode}`;
+    throw new Error(`Application non joignable après ${Date.now() - start} ms : ${state} (processus ${child.pid}) ; débogage : ${seen}`);
+  }
+  if (Date.now() - start > 5000) console.log(`info application joignable après ${Date.now() - start} ms`);
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   let id = 0;

@@ -1,9 +1,11 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "VECTOR",
-  "version": "0.2.0",
-  "identifier": "local.vector.studio",
-  "build": { "frontendDist": "../ui/dist" },
+  "mainBinaryName": "VECTOR",
+  "identifier": "io.github.vylllixis.vector",
+  "build": {
+    "frontendDist": "../ui/dist"
+  },
   "app": {
     "windows": [],
     "security": {
@@ -11,5 +13,34 @@
       "freezePrototype": true
     }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "publisher": "Théo Moitrier-Cabodi",
+    "homepage": "https://github.com/Vylllixis/VECTOR",
+    "shortDescription": "Studio de réponse pour manettes",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "template": "nsis/installer.nsi",
+        "installerHooks": "nsis/hooks.nsh",
+        "installMode": "currentUser",
+        "languages": [
+          "French"
+        ],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "nsis/cote.bmp",
+        "headerImage": "nsis/entete.bmp"
+      }
+    }
+  }
 }

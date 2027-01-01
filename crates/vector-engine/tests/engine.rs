@@ -20,6 +20,18 @@ struct World {
     vibration: Vec<(u32, f64)>,
     hide_slot: bool,
     late: bool,
+    /// Délai avant que Windows montre la manette virtuelle.
+    appear_ms: u64,
+    plugged_at: Option<Instant>,
+    /// Réponse erronée du pilote.
+    lie: Option<u32>,
+    /// La physique décroche à la création : la virtuelle prend sa place, elle revient en 2.
+    steals: bool,
+    /// Emplacement de la virtuelle.
+    virt: usize,
+    /// Autre manette branchée au même instant en 3, au stick qui tremble comme la signature.
+    intruder: bool,
+    noise: u32,
     connect_ms: u64,
     panic: bool,
 }
@@ -29,8 +41,21 @@ struct FakeOut(W);
 
 impl Input for FakeIn {
     fn read(&mut self, s: u32) -> Option<Reading> {
-        let w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
         assert!(!w.panic, "panique provoquée par le test");
+        let ms = Duration::from_millis(w.appear_ms);
+        if !w.late && w.pads[w.virt].is_none() && w.plugged_at.is_some_and(|t| t.elapsed() >= ms) {
+            let v = w.virt;
+            w.pads[v] = Some(Reading::default());
+        }
+        if w.intruder && w.plugged {
+            w.noise += 1;
+            let x = [0.004, 0.004, 0.008, 0.006, 0.008][w.noise as usize / 3 % 5];
+            w.pads[2] = pad(x, 0.0, w.noise).map(|mut r| {
+                r.state.buttons = 0;
+                r
+            });
+        }
         w.pads[s as usize]
     }
     fn info(&mut self, slot: u32) -> Option<SlotInfo> {
@@ -51,20 +76,28 @@ impl Input for FakeIn {
 }
 /// Comme ViGEmBus : la manette virtuelle occupe le premier emplacement libre et y est lisible.
 impl Output for FakeOut {
-    fn connect(&mut self) -> Result<Option<u32>, OutputError> {
+    fn connect(&mut self) -> Result<(), OutputError> {
         let ms = self.0.lock().unwrap_or_else(|e| e.into_inner()).connect_ms;
         std::thread::sleep(Duration::from_millis(ms));
         let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(e) = w.connect_error {
             return Err(e);
         }
-        let s = w.pads.iter().position(Option::is_none).unwrap();
-        if !w.late {
-            w.pads[s] = Some(Reading::default());
-        }
         w.plugged = true;
+        w.plugged_at = Some(Instant::now());
         w.connects += 1;
-        Ok((!w.hide_slot).then_some(s as u32))
+        if w.steals {
+            w.pads[1] = w.pads[0].take();
+            w.virt = 0;
+        }
+        Ok(())
+    }
+    fn slot(&mut self) -> Result<u32, String> {
+        let w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if w.hide_slot {
+            return Err("user index out of range".into());
+        }
+        Ok(w.lie.unwrap_or(w.virt as u32))
     }
     fn send(&mut self, s: &PadState) -> Result<(), OutputError> {
         let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -74,7 +107,8 @@ impl Output for FakeOut {
         w.sent.push(*s);
         if w.plugged {
             // La doublure range toujours la virtuelle en 1 (la physique est en 0).
-            if let Some(r) = w.pads[1].as_mut() {
+            let i = w.virt;
+            if let Some(r) = w.pads[i].as_mut() {
                 r.state = *s;
                 r.packet += 1;
             }
@@ -85,7 +119,9 @@ impl Output for FakeOut {
         let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if w.plugged {
             w.plugged = false;
-            w.pads[1] = None;
+            w.plugged_at = None;
+            let v = w.virt;
+            w.pads[v] = None;
         }
     }
 }
@@ -103,6 +139,7 @@ fn pad(x: f64, y: f64, packet: u32) -> Option<Reading> {
 fn setup(pads: [Option<Reading>; 4], id: &str) -> (W, Engine) {
     let w: W = Arc::new(Mutex::new(World {
         pads,
+        virt: 1,
         ..Default::default()
     }));
     let p = builtin_profiles().into_iter().find(|p| p.id == id).unwrap();
@@ -180,6 +217,105 @@ fn emplacement_virtuel_deduit_si_inconnu() {
     w.lock().unwrap().hide_slot = true;
     e.set_mode(Mode::Output).unwrap();
     assert_eq!(frame(&e).virtual_slot, Some(1));
+}
+
+/// Problème signalé sur un PC : l'index du pilote et l'emplacement Windows arrivent en retard.
+#[test]
+fn emplacement_attribue_en_retard() {
+    let (w, e) = setup([pad(0.1, 0.0, 1), None, None, None], "native");
+    {
+        let mut w = w.lock().unwrap();
+        (w.hide_slot, w.appear_ms) = (true, 3000);
+    }
+    e.set_mode(Mode::Output).unwrap();
+    assert_eq!(frame(&e).virtual_slot, Some(1));
+    // L'attente n'est pas prise pour une veille.
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(e.mode(), Mode::Output);
+    let a = e.activation().unwrap();
+    assert!(a.elapsed_ms >= 2900 && a.found == Some(1) && a.error.is_none());
+    assert_eq!(a.driver[0].1, "user index out of range");
+}
+
+/// Après un essai manqué, l'emplacement précédent peut rester occupé : rien de « nouveau » n'apparaît.
+#[test]
+fn emplacement_deja_occupe_reconnu_par_signature() {
+    let (w, e) = setup(
+        [pad(0.1, 0.0, 1), pad(0.0, 0.0, 7), pad(0.0, 0.0, 3), None],
+        "native",
+    );
+    w.lock().unwrap().hide_slot = true;
+    e.set_mode(Mode::Output).unwrap();
+    let a = e.activation().unwrap();
+    assert_eq!((a.found, a.found_by), (Some(1), Some("signature")));
+    let w = w.lock().unwrap();
+    // Jamais plus de 1 %, aucun bouton, et retour au neutre avant le premier état réel.
+    let first = w
+        .sent
+        .iter()
+        .position(|s| s.buttons != 0)
+        .unwrap_or(w.sent.len());
+    assert!(first >= 3 && w.sent[..first].iter().all(|s| s.left.x < 0.01));
+    assert_eq!(w.sent[first - 1], PadState::default());
+}
+
+#[test]
+fn pilote_qui_designe_la_manette_lue_n_est_pas_cru() {
+    let (w, e) = setup([pad(0.1, 0.0, 1), None, None, None], "native");
+    w.lock().unwrap().lie = Some(0);
+    e.set_mode(Mode::Output).unwrap();
+    let a = e.activation().unwrap();
+    assert_eq!((a.found, a.found_by), (Some(1), Some("signature")));
+}
+
+/// Une manette branchée pendant l'attente occupe elle aussi un emplacement nouveau.
+#[test]
+fn autre_manette_branchee_pendant_l_activation() {
+    let (w, e) = setup([pad(0.1, 0.0, 1), None, None, None], "native");
+    {
+        let mut w = w.lock().unwrap();
+        (w.hide_slot, w.appear_ms, w.intruder) = (true, 1500, true);
+    }
+    e.set_mode(Mode::Output).unwrap();
+    let a = e.activation().unwrap();
+    assert!(a.after[2]);
+    assert_eq!((a.found, a.found_by), (Some(1), Some("signature")));
+}
+
+#[test]
+fn place_de_la_manette_prise_refusee_et_expliquee() {
+    let (w, e) = setup([pad(0.1, 0.0, 1), None, None, None], "native");
+    {
+        let mut w = w.lock().unwrap();
+        w.steals = true;
+    }
+    assert!(e
+        .set_mode(Mode::Output)
+        .unwrap_err()
+        .contains("la place de la vôtre"));
+    assert_ne!(e.mode(), Mode::Output);
+    let w = w.lock().unwrap();
+    assert!(!w.plugged && *w.sent.last().unwrap() == PadState::default());
+}
+
+#[test]
+fn arret_d_urgence_pendant_la_recherche() {
+    let (w, e) = setup([pad(0.1, 0.0, 1), None, None, None], "native");
+    {
+        let mut w = w.lock().unwrap();
+        (w.hide_slot, w.late) = (true, true);
+    }
+    let stop = e.emergency_handle();
+    let t = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(900));
+        stop();
+    });
+    let start = Instant::now();
+    assert!(e.set_mode(Mode::Output).unwrap_err().contains("urgence"));
+    assert!(start.elapsed() < Duration::from_secs(2));
+    t.join().unwrap();
+    let w = w.lock().unwrap();
+    assert!(!w.plugged && *w.sent.last().unwrap() == PadState::default());
 }
 
 #[test]
@@ -404,6 +540,12 @@ fn sortie_refusee_si_son_emplacement_reste_inconnu() {
         .set_mode(Mode::Output)
         .unwrap_err()
         .contains("introuvable"));
+    let a = e.activation().unwrap();
+    assert!(a.found.is_none() && a.error.unwrap().contains("introuvable"));
+    assert_eq!(a.after, [true, false, false, false]);
+    // Un échec lent n'est pas une veille : la manette reste lue.
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(!e.notices(0).iter().any(|n| n.text.contains("interruption")));
     assert!(!w.lock().unwrap().plugged);
     assert_ne!(e.mode(), Mode::Output);
 }

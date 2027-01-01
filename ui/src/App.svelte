@@ -194,7 +194,7 @@
   .toasts { position: fixed; left: 50%; translate: -50% 0; bottom: 92px; z-index: 80; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); }
   @media (max-height: 560px) { .toasts { bottom: 12px; max-height: calc(100vh - 24px); overflow: auto; } }
   .toast { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; box-shadow: 0 8px 24px #0008; font-size: 13.5px; white-space: pre-line; animation: tin var(--t3) var(--ease); }
-  .toast span { flex: 1; }
+  .toast span { flex: 1; min-width: 0; max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
   .toast button { display: grid; padding: 2px; border: 0; background: none; color: var(--text2); cursor: pointer; }
   .toast > :global(svg) { flex: none; margin-top: 2px; }
   .toast.ok > :global(svg) { color: var(--ok); }

@@ -8,6 +8,7 @@ pub struct XInput;
 
 impl Input for XInput {
     fn read(&mut self, slot: u32) -> Option<Reading> {
+        // SAFETY: structure C faite d'entiers seulement ; zéro est une valeur valable.
         let mut s: XINPUT_STATE = unsafe { std::mem::zeroed() };
         // SAFETY : structure valide et initialisée, appartenant à cette pile.
         if unsafe { XInputGetState(slot, &mut s) } != 0 {
@@ -29,6 +30,7 @@ impl Input for XInput {
     }
 
     fn info(&mut self, slot: u32) -> Option<SlotInfo> {
+        // SAFETY: structure C faite d'entiers seulement ; zéro est une valeur valable.
         let mut c: XINPUT_CAPABILITIES = unsafe { std::mem::zeroed() };
         // SAFETY : idem.
         if unsafe { XInputGetCapabilities(slot, 0, &mut c) } != 0 {

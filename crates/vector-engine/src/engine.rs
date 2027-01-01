@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use vector_core::calib::{self, Recorder, Step};
 use vector_core::measure::{self, Timed, MAX_CAPTURE};
 use vector_core::pipeline::{PadPipeline, PadTrace};
+use vector_core::presses::{Press, Presses};
 use vector_core::sim::{self, Signal};
 use vector_core::stats::{Ring, Summary};
 use vector_core::{PadState, Profile, StickConfig, Vec2};
@@ -125,6 +126,7 @@ struct Live {
     observed: Option<PadState>,
     trail: Ring<TrailPoint>,
     density: Box<[[u32; GRID * GRID]; 4]>,
+    presses: Presses,
     loops: Ring<f64>,
     packets: Ring<f64>,
     compute: Ring<f64>,
@@ -175,6 +177,7 @@ impl Live {
         for d in self.density.iter_mut() {
             d.fill(0);
         }
+        self.presses.clear();
         self.clear_timing();
     }
     /// Nouvelle manette ou nouvelle cadence : mélangées aux anciennes, les durées ne décriraient ni l'une ni l'autre.
@@ -275,6 +278,7 @@ impl Engine {
             observed: None,
             trail: Ring::new(TRAIL),
             density: Box::new([[0; GRID * GRID]; 4]),
+            presses: Presses::default(),
             loops: Ring::new(TIMINGS),
             packets: Ring::new(TIMINGS),
             compute: Ring::new(TIMINGS),
@@ -514,6 +518,13 @@ impl Engine {
             seconds_ago: at.elapsed().as_secs(),
             ..c.clone()
         })
+    }
+    /// Appuis des boutons physiques, dans l'ordre de `button::ALL`.
+    pub fn presses(&self) -> [Press; 14] {
+        lock(&self.live).presses.keys()
+    }
+    pub fn reset_presses(&self) {
+        lock(&self.live).presses.clear();
     }
     pub fn reset_stats(&self) {
         lock(&self.live).clear_stats();
@@ -1078,6 +1089,7 @@ impl Worker {
                 right: [f32::NAN; 4],
             });
         }
+        l.presses.pause();
         l.connected = self.mode == Mode::Simulation;
         l.slot = None;
         l.aside = None;
@@ -1142,6 +1154,7 @@ impl Worker {
                 l.slot = Some(s);
                 l.aside = None;
                 if !brief {
+                    l.presses.clear();
                     l.clear_timing();
                     l.notice(
                         "ok",
@@ -1249,6 +1262,7 @@ impl Worker {
         l.t = t;
         l.raw = r.state;
         l.trace = trace;
+        l.presses.push(t, r.state.buttons);
         l.reads += 1;
         // Pendant une veille, la boucle ne tournait pas : ce n'est pas un intervalle entre deux lectures.
         if gap <= RESUME_GAP && !fresh {

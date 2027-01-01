@@ -5,6 +5,7 @@
 | « Aucune manette détectée » | Câble qui transmet les données, pas seulement la charge. Mode PC, voyant vert : le mode HID (violet) n'est pas lu. Avec HidHide, ajoutez `VECTOR.exe` dans son onglet « Applications ». |
 | « Manette illisible » | La manette est branchée dans un autre mode que Xbox (XInput). Changez son mode, puis rebranchez-la. |
 | « Aucune manette sur l'emplacement… » | Cliquez **Chercher partout** : VECTOR ne surveillait qu'un seul emplacement. |
+| Un bouton s'appuie deux fois tout seul | Page **Boutons**, **Recompter depuis zéro**, puis vingt appuis un à un : la colonne **Appuis** doit dire vingt. Un réappui moins de 30 ms après un relâchement est signalé. VECTOR ne voit pas un rebond plus court que l'envoi de la manette. |
 | M1 à M6 ne réagissent pas | Normal, Windows ne les distingue pas. Associez-les à un bouton standard dans Synapse. |
 | Mes réglages n'ont aucun effet en jeu | Normal sans la sortie. Voir [Sortie vers les jeux](sortie.md). |
 | La sortie s'est arrêtée seule | Normal après une veille, un changement d'utilisateur ou un bureau à distance fermé. **Sortie coupée : pourquoi ?**, en haut à droite, donne la raison. Réactivez-la si besoin. |

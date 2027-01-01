@@ -282,6 +282,9 @@ try {
     await a.until('page', "return !!document.querySelector('[aria-label=\"A devient\"]')");
     await select('[aria-label="A devient"]', '1');
     await a.until('avertissement', "return document.querySelector('.note.warn')?.innerText.includes('Plus aucun bouton')");
+    // Le signal de test appuie sur les boutons l'un après l'autre.
+    await a.until('appuis', "return [...document.querySelectorAll('tbody td.mono')].some(c=>Number(c.innerText)>0)", 15000);
+    assert.ok((await a.inv('presses')).every((k) => k.quick === 0), 'aucun rebond dans le signal de test');
     await shot('boutons');
   });
   await test('enregistrement, historique et comparaison', async () => {

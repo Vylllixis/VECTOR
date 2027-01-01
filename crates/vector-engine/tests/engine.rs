@@ -494,6 +494,34 @@ fn paquets_manques_et_statistiques() {
 }
 
 #[test]
+fn appuis_comptes_sans_la_coupure() {
+    let (w, e) = setup([pad(0.0, 0.0, 1), None, None, None], "native");
+    let set = |held: u16, n: u32| {
+        let mut r = pad(0.0, 0.0, n).unwrap();
+        r.state.buttons = held;
+        w.lock().unwrap().pads[0] = Some(r);
+        until("état lu", || frame(&e).raw.buttons == held);
+    };
+    until("connexion", || frame(&e).connected);
+    set(0, 2);
+    assert_eq!(e.presses()[0].count, 0, "déjà enfoncé au branchement");
+    set(button::A, 3);
+    set(0, 4);
+    set(button::A, 5);
+    let a = e.presses()[0];
+    assert_eq!(a.count, 2);
+    assert!(a.shortest_ms.is_some_and(|ms| ms > 0.0));
+    // Débranchée enfoncée, revenue enfoncée : rien de nouveau n'a été appuyé.
+    w.lock().unwrap().pads[0] = None;
+    until("perte", || !frame(&e).connected);
+    w.lock().unwrap().pads[0] = pad(0.0, 0.0, 9);
+    until("retour", || frame(&e).raw.buttons == button::A);
+    assert!(e.presses()[0].count <= 2);
+    e.reset_presses();
+    assert!(e.presses().iter().all(|k| k.count == 0));
+}
+
+#[test]
 fn mesures_sans_attente_ni_geste_de_l_autre_stick() {
     let (w, e) = setup([None, None, None, None], "native");
     std::thread::sleep(Duration::from_millis(30));

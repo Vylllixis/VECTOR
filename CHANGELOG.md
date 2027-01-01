@@ -7,6 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ### Ajouté
 - Partager un profil par un code à coller dans une conversation : page Profils, **Partager**. **Importer un profil** accepte ce code, même au milieu d'un message,
   ou un fichier.
+- Page Boutons : les appuis sont comptés, et un bouton qui se réappuie moins de 30 ms après un relâchement est signalé. Utile pour repérer un contact usé.
 
 ## [0.10.0] - 2027-01-01
 

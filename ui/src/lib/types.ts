@@ -53,6 +53,8 @@ export interface Frame {
 export interface Notice { id: number; level: 'info' | 'ok' | 'warn' | 'error'; text: string; stopped: boolean }
 export interface Summary { count: number; mean: number; min: number; max: number; median: number; stdDev: number; p95: number; p99: number }
 export interface EngineStats { elapsedS: number; reads: number; newPackets: number; missed: number; overruns: number; loopUs: Summary | null; packetUs: Summary | null; computeUs: Summary | null; sendUs: Summary | null }
+/** Appuis d'un bouton. `quick` : revenus moins de 30 ms après un relâchement. */
+export interface Press { count: number; quick: number; shortestMs: number | null }
 export interface ReportStats { active: boolean; messages: number; reports: number; elapsedS: number; intervalUs: Summary | null }
 export type Pt = [number, number];
 export interface StickPreview { contours: { inner: Pt[]; limit: Pt[]; target: Pt[] }; curve: Pt[]; corner: Vec2; errors: string[]; warnings: string[] }

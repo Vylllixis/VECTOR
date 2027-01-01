@@ -63,5 +63,8 @@ Après un arrêt anormal en sortie active, VECTOR redémarre en lecture seule et
 « Emplacement de la manette virtuelle introuvable. La sortie reste inactive pour éviter une boucle. »
 
 Windows attribue un emplacement à chaque manette. Si VECTOR ne sait pas lequel est le sien, il pourrait relire sa propre sortie
-comme si c'était votre geste : il préfère ne pas démarrer. Le cas a été vu sur un PC avec ViGEmBus 1.22.0 et sans HidHide. Il n'est
-pas résolu. Un [signalement](https://github.com/Vylllixis/VECTOR/issues/new/choose) avec votre `diagnostic.json` aide à le comprendre.
+comme si c'était votre geste : il préfère ne pas démarrer. Le cas a été vu sur un PC avec ViGEmBus 1.22.0 et sans HidHide.
+
+Depuis la 0.3.0, VECTOR attend jusqu'à 5 secondes, redemande l'emplacement au pilote et, en dernier recours, envoie deux positions
+minuscules du stick (moins de 1 %) pour reconnaître sa manette. Ces cas passent en simulation, mais l'effet sur le PC concerné n'est
+pas vérifié sur matériel réel. Le diagnostic exporté détaille désormais chaque essai. Un [signalement](https://github.com/Vylllixis/VECTOR/issues/new/choose) avec votre `diagnostic.json` aide à le comprendre.

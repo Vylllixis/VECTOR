@@ -7,6 +7,23 @@ use vigem_client::{Client, Error, TargetId, XButtons, XGamepad, Xbox360Wired};
 #[derive(Default)]
 pub struct Vigem {
     target: Option<Xbox360Wired<Client>>,
+    last_error: Option<Error>,
+}
+
+impl Vigem {
+    /// Traduit une erreur pour l'utilisateur et garde l'originale pour le diagnostic.
+    fn keep(&mut self, e: Error) -> OutputError {
+        self.last_error = Some(e);
+        map(e)
+    }
+
+    fn plug() -> Result<Xbox360Wired<Client>, Error> {
+        let mut t = Xbox360Wired::new(Client::connect()?, TargetId::XBOX360_WIRED);
+        t.plugin()?;
+        t.wait_ready()?;
+        t.update(&XGamepad::default())?;
+        Ok(t)
+    }
 }
 
 fn map(e: Error) -> OutputError {
@@ -19,14 +36,20 @@ fn map(e: Error) -> OutputError {
 }
 
 impl Output for Vigem {
-    fn connect(&mut self) -> Result<Option<u32>, OutputError> {
-        let mut t = Xbox360Wired::new(Client::connect().map_err(map)?, TargetId::XBOX360_WIRED);
-        t.plugin().map_err(map)?;
-        t.wait_ready().map_err(map)?;
-        t.update(&XGamepad::default()).map_err(map)?;
-        let slot = t.get_user_index().ok();
+    fn connect(&mut self) -> Result<(), OutputError> {
+        self.last_error = None;
+        let t = Self::plug().map_err(|e| self.keep(e))?;
         self.target = Some(t);
-        Ok(slot)
+        Ok(())
+    }
+
+    fn slot(&mut self) -> Result<u32, String> {
+        let t = self.target.as_mut().ok_or("manette virtuelle absente")?;
+        t.get_user_index().map_err(|e| e.to_string())
+    }
+
+    fn detail(&self) -> Option<String> {
+        self.last_error.map(|e| e.to_string())
     }
 
     fn send(&mut self, s: &PadState) -> Result<(), OutputError> {
@@ -39,11 +62,8 @@ impl Output for Vigem {
             thumb_rx: axis_to_i16(s.right.x),
             thumb_ry: axis_to_i16(s.right.y),
         };
-        self.target
-            .as_mut()
-            .ok_or(OutputError::Failed)?
-            .update(&g)
-            .map_err(map)
+        let t = self.target.as_mut().ok_or(OutputError::Failed)?;
+        t.update(&g).map_err(|e| self.keep(e))
     }
 
     fn disconnect(&mut self) {

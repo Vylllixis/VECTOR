@@ -49,7 +49,7 @@ Le fond du graphique montre l'effet réel du réglage : il est calculé par le m
 Page **Gâchettes**, choisissez LT ou RT. Chacune a sa course, sa courbe et son mode numérique, qui répond tout ou rien.
 
 Votre manette a des butées qui raccourcissent la gâchette, ou une gâchette usée ? **Régler sur ma gâchette** la mesure au repos, puis
-enfoncée à fond et tenue une seconde, et règle les deux zones mortes : la sortie va alors de 0 à 100 % sur la course qui reste.
+enfoncée à fond et tenue une seconde, et règle les deux zones mortes : la sortie utilise alors toute sa plage sur la course qui reste.
 Refaites la mesure après avoir changé une butée. `Ctrl+Z` revient en arrière.
 
 ## 5. Enregistrer

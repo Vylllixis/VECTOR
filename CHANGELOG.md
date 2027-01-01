@@ -6,6 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Ajouté
 - Page Gâchettes, **Régler sur ma gâchette** : mesure la course réelle et règle les zones mortes, pour atteindre 100 % même avec des butées.
+- Activation automatique : les programmes ouverts sont proposés dans le champ. Certains jeux du Microsoft Store restent à taper.
 
 ### Corrigé
 - Page Boutons : plus rien ne dépasse à droite avec un zoom de 200 %.

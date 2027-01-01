@@ -30,14 +30,32 @@ describe('course d’une gâchette', () => {
     expect(outer).toBe(0);
   });
   it('reste dans les limites acceptées par un profil', () => {
-    const { inner, outer } = play([0.4, 1300], [0.52, 1200]).zones;
+    const { inner, outer } = play([0.19, 1300], [0.3, 1200]).zones;
     expect(inner + outer).toBeLessThanOrEqual(0.95);
     expect(outer).toBeGreaterThan(0);
   });
   it('refuse une gâchette tenue, en mouvement ou jamais enfoncée', () => {
-    expect(play([0.8, 100]).step).toBe('held');
+    for (const v of [0.8, 0.3]) expect(play([v, 100]).step).toBe('held');
     expect(play([(k) => k * 0.3, 1000]).step).toBe('moving');
     expect(play([0, 1300], [0.05, 16000]).step).toBe('none');
+  });
+  it('ne dépend pas de la vitesse de la pression', () => {
+    // Pression en S, comme une main : lente à la fin. Départ décalé, sur 256 niveaux.
+    const press = (top: number) => (k: number) => Math.round(top * k * k * (3 - 2 * k) * 255) / 255;
+    for (let ms = 200; ms <= 3000; ms += 37) {
+      expect(play([0, 1300], [press(1), ms], [1, 1300]).zones, `${ms} ms`).toEqual({ inner: 0, outer: 0 });
+      expect(play([0, 1300], [press(0.45), ms], [press(0.45)(1), 1300]).zones.outer, `${ms} ms`).toBe(0.555);
+    }
+  });
+  it('accepte un doigt qui tremble un peu', () => {
+    const m = play([0, 1300], [(k) => k, 300], [(k) => 0.97 + 0.02 * Math.sin(k * 60), 2500]);
+    expect(m.step).toBe('done');
+    expect(m.zones.outer).toBeLessThan(0.065);
+  });
+  it('ne prend pas un trou dans les lectures pour une tenue', () => {
+    const m = play([0, 1300], [0.3, 200]);
+    m.push(0.3, 60_000);
+    expect(m.step).toBe('press');
   });
   it('attend la tenue : une pression relâchée ne suffit pas', () => {
     const m = play([0, 1300], [1, 500], [0, 800]);

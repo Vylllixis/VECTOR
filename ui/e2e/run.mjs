@@ -1,6 +1,6 @@
 // Test d'intégration : parcours complet dans la vraie application. Usage : node e2e/run.mjs <vector.exe> [dossier de captures]
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -284,7 +284,7 @@ try {
     await a.until('gâchette simulée', "return document.querySelector('.bars .mono').innerText.startsWith('2')");
     await a.click('Régler sur ma gâchette');
     await shot('gachette-mesure');
-    await a.until('mesurée', "return document.querySelector('.toasts').innerText.includes('réglée sur sa course réelle')", 12000);
+    await a.until('mesurée', "return /course réelle, de 2\\s%\\sà 45\\s%/.test(document.querySelector('.toasts').innerText)", 12000);
     await a.ev('window.fetch=window.realFetch;delete window.realFetch');
     await reads('Zone morte basse', '3,0');
     await reads('Zone morte haute', '55,5');
@@ -465,6 +465,14 @@ try {
     await sleep(400);
     const list = (await a.inv('boot')).profiles;
     assert.equal(list.length, before + 1);
+    // Programme ouvert, proposé dans le champ. VECTOR ne se propose pas lui-même.
+    const pad = spawn('notepad.exe', { stdio: 'ignore' });
+    try {
+      await a.until('programme proposé', "document.querySelector('[list=programmes]').dispatchEvent(new Event('pointerenter'));await new Promise(r=>setTimeout(r,300));return [...document.querySelectorAll('#programmes option')].some(o=>/^notepad\\.exe$/i.test(o.value))", 15000);
+      assert.ok(!(await a.inv('programs')).some((x) => /^(vector|explorer)\.exe$/i.test(x)));
+    } finally {
+      pad.kill();
+    }
     for (const x of ['un.exe', 'deux.exe']) {
       await a.ev(`const e=document.querySelector('[aria-label="Nom de l’exécutable"]');e.value='${x}';e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit();e.form.requestSubmit()`);
       await a.until(x, `return !!document.querySelector('[aria-label="Supprimer la règle ${x}"]')`);

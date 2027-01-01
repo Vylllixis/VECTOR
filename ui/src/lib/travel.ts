@@ -4,9 +4,13 @@ const REST_MS = 1200;
 const HOLD_MS = 1000;
 const GIVE_UP_MS = 15000;
 /** Écart toléré pendant la tenue : le doigt n'est jamais parfaitement immobile. */
-const WOBBLE = 0.03;
+const WOBBLE = 0.06;
 /** En dessous, rien n'a vraiment été enfoncé, et la plage restante serait trop étroite. */
 const MIN_TRAVEL = 0.1;
+/** Au-delà, un doigt est posé dessus : même usée, une gâchette revient plus bas. */
+const RESTED = 0.2;
+/** Lectures interrompues (fenêtre réduite, PC figé) : rien ne dit ce que la gâchette a fait entre-temps. */
+const GAP_MS = 250;
 /** Un niveau XInput. */
 const LEVEL = 1 / 255;
 
@@ -19,23 +23,36 @@ export class Travel {
   private top = 0;
   private from = -1;
   private since = -1;
+  private last = -1;
+
+  /** Gâchette enfoncée pendant la seconde étape, pour montrer la valeur en cours. */
+  get now(): number | null {
+    return this.step === 'press' && this.top - this.rest >= MIN_TRAVEL ? this.top : null;
+  }
 
   /** `v` de 0 à 1, `t` en millisecondes. Renvoie vrai si l'étape a changé. */
   push(v: number, t: number): boolean {
     const before = this.step;
     if (this.from < 0) this.from = t;
+    if (this.last >= 0 && t - this.last > GAP_MS) {
+      this.from = t;
+      this.since = -1;
+      if (this.step === 'rest') [this.rest, this.low] = [0, 1];
+    }
+    this.last = t;
     if (this.step === 'rest') {
       this.rest = Math.max(this.rest, v);
       this.low = Math.min(this.low, v);
-      if (this.rest > 0.5) this.step = 'held';
+      if (this.rest > RESTED) this.step = 'held';
       else if (this.rest - this.low > 0.05) this.step = 'moving';
       else if (t - this.from >= REST_MS) {
         this.step = 'press';
         this.from = t;
       }
     } else if (this.step === 'press') {
-      if (v > this.top + WOBBLE || v < this.top - WOBBLE || this.since < 0) {
-        // Encore en mouvement : la tenue recommence d'ici.
+      if (v > this.top || v < this.top - WOBBLE || this.since < 0) {
+        // Encore en mouvement : la tenue recommence d'ici. Tout nouveau maximum compte, sinon la fin d'une pression
+        // lente passerait pour la tenue, et une gâchette saine recevrait une zone morte.
         this.top = v;
         this.full = v;
         this.since = t;

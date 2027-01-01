@@ -48,7 +48,9 @@ Lire un code demande VECTOR 0.11.0 ou plus récent ; le fichier marche avec les 
 
 En bas de la page, activez **Suivre les programmes lancés**, puis associez un nom d'exécutable, par exemple `jeu.exe`, à un profil. Il s'active au lancement du programme,
 sauf si des réglages ne sont pas enregistrés : VECTOR le signale et garde le profil en cours.
-VECTOR lit seulement la liste des noms, sans ouvrir aucun programme. La sortie ne s'active jamais toute seule.
+Ouvrez d'abord le jeu : son nom est alors proposé dans le champ. Un jeu du Microsoft Store n'y apparaît
+pas toujours : tapez alors son nom, lu dans l'onglet Détails du Gestionnaire des tâches. VECTOR regarde les noms des programmes et lesquels
+ont une fenêtre, sans ouvrir aucun programme ni lire un titre. La sortie ne s'active jamais toute seule.
 
 ## Un profil a disparu ?
 

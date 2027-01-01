@@ -36,7 +36,7 @@
     <p><Ext to="releases">Voir les nouveautés</Ext></p>
     {#if why}<div class="note warn"><Icon name="warn" /><span>{why}</span></div>{/if}
     {#if busy}
-      <div class="bar"><span><span role="status">{phase}</span>{#if phase.startsWith('T')}<span aria-hidden="true"> : {app.updateProgress} %</span>{/if}</span><progress aria-label="Avancement" max="100" value={app.updateProgress}></progress></div>
+      <div class="bar"><span><span role="status">{phase}</span>{#if phase.startsWith('T')}<span aria-hidden="true">{` : ${app.updateProgress} %`}</span>{/if}</span><progress aria-label="Avancement" max="100" value={app.updateProgress}></progress></div>
     {/if}
     <div class="row end"><button class="btn" aria-disabled={cancelling || app.updateProgress === 100 || undefined} onclick={() => !cancelling && app.updateProgress !== 100 && cancel()}>{busy ? 'Annuler' : 'Plus tard'}</button><Act kind="primary" why={why || (busy && 'La mise à jour est en cours.')} onclick={() => void go()}>Mettre à jour</Act></div>
   {/if}

@@ -48,6 +48,9 @@ pub struct Settings {
     pub hide_pad: bool,
     /// Demander à GitHub, au démarrage, s'il existe une version plus récente.
     pub updates: bool,
+    /// Dernière version dont les nouveautés ont été vues. Vide dans un fichier écrit avant la 0.10 : VECTOR vient d'être mis à jour.
+    #[serde(default)]
+    pub seen_version: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,6 +77,7 @@ impl Default for Settings {
             pad_3d: false,
             hide_pad: true,
             updates: true,
+            seen_version: env!("CARGO_PKG_VERSION").into(),
         }
     }
 }
@@ -85,6 +89,9 @@ impl Settings {
             && self.accent[1..].bytes().all(|b| b.is_ascii_hexdigit());
         if !hex {
             return Err("Couleur d’accent invalide.".into());
+        }
+        if self.seen_version.len() > 20 {
+            return Err("Version vue invalide.".into());
         }
         if !THEMES.contains(&self.theme.as_str()) {
             return Err("Thème inconnu.".into());

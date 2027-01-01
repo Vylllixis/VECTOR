@@ -9,6 +9,8 @@ const REPO: &str = "Vylllixis/VECTOR";
 /// L'installateur fait moins de 10 Mo : au-delà de cette borne, ce n'est pas lui.
 const MAX_SETUP: u64 = 100 << 20;
 const MAX_ANSWER: usize = 1 << 20;
+/// Caractères gardés des nouveautés : la fenêtre renvoie vers la page pour le reste.
+const MAX_NOTES: usize = 8000;
 
 /// Où chercher. L'adresse n'est jamais fournie par l'interface.
 #[derive(Clone, Copy, Debug)]
@@ -34,6 +36,8 @@ impl Source {
 pub struct Release {
     pub version: String,
     pub size: u64,
+    /// Nouveautés, en texte : l'interface n'en affiche jamais le contenu comme une page.
+    pub notes: String,
     #[serde(skip)]
     sha256: String,
 }
@@ -66,6 +70,12 @@ pub fn read_answer(text: &str, current: &str) -> Result<Option<Release>, String>
     let mut r = Release {
         version: version.into(),
         size: 0,
+        notes: v["body"]
+            .as_str()
+            .unwrap_or("")
+            .chars()
+            .take(MAX_NOTES)
+            .collect(),
         sha256: String::new(),
     };
     let name = r.file();
@@ -190,6 +200,7 @@ mod tests {
         let r = Release {
             version: "9.0.0".into(),
             size: good.len() as u64,
+            notes: String::new(),
             sha256: sha256(&good),
         };
         assert!(download(&from, &r, &dir, &mut |_| true).is_err());
@@ -221,6 +232,20 @@ mod tests {
             let t = answer("v1.0.0", 1, &d).replace(from, to);
             assert_eq!(read_answer(&t, "0.9.2"), Ok(None));
         }
+    }
+
+    #[test]
+    fn nouveautes_gardees_sans_exces() {
+        let d = digest(b"x");
+        let notes = |body: serde_json::Value| {
+            let mut v: serde_json::Value = serde_json::from_str(&answer("v1.0.0", 1, &d)).unwrap();
+            v["body"] = body;
+            read_answer(&v.to_string(), "0.9.0").unwrap().unwrap().notes
+        };
+        assert_eq!(notes("### Ajouté\n- é".into()), "### Ajouté\n- é");
+        assert_eq!(notes("é".repeat(20_000).into()).chars().count(), MAX_NOTES);
+        assert_eq!(notes(serde_json::Value::Null), "");
+        assert_eq!(notes(3.into()), "");
     }
 
     #[test]

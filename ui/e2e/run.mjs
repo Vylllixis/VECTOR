@@ -14,7 +14,7 @@ const server = createServer(async (q, r) => {
   github.asked.push(q.url);
   const name = `VECTOR-Setup-${github.tag.slice(1)}.exe`;
   const digest = `sha256:${createHash('sha256').update(github.file).digest('hex')}`;
-  if (q.url.endsWith('/releases/latest')) return r.end(JSON.stringify({ tag_name: github.tag, draft: false, prerelease: false, assets: [{ name, size: github.file.length, digest }] }));
+  if (q.url.endsWith('/releases/latest')) return r.end(JSON.stringify({ tag_name: github.tag, body: '### Ajouté\r\n- **Essai** de `nouveautés` <img src=x>\r\n\r\n## Installer\r\nNon', draft: false, prerelease: false, assets: [{ name, size: github.file.length, digest }] }));
   const body = github.bad ? Buffer.alloc(github.file.length, 8) : github.file;
   r.setHeader('Content-Length', body.length);
   if (!github.slow) return r.end(body);
@@ -546,6 +546,8 @@ try {
     github.tag = 'v99.0.0';
     await a.click('Vérifier maintenant');
     await a.until('dialogue', "return document.querySelector('dialog')?.innerText.includes('VECTOR 99.0.0 est disponible')");
+    assert.match(await dialog(), /Nouveautés\s+Ajouté\s+Essai de nouveautés <img src=x>/);
+    assert.doesNotMatch(await dialog(), /Installer/);
     await shot('mise-a-jour');
     const go = () => a.ev("[...document.querySelectorAll('dialog button')].find(b=>b.innerText==='Mettre à jour').click()");
     github.bad = true;
@@ -576,6 +578,20 @@ try {
     await assert.rejects(a.inv('install_update'), /réglages en cours/);
     await a.inv('apply_draft', { profile: b.profiles.find((x) => x.id === p.id), dirty: false });
     github.tag = 'v0.0.1';
+    // Première ouverture après une mise à jour : les nouveautés se proposent, une fois.
+    const now = await a.inv('boot');
+    assert.equal(now.settings.seenVersion, now.version, 'installation neuve prise pour une mise à jour');
+    await a.inv('save_settings', { settings: { ...now.settings, seenVersion: '' } });
+    await a.inv('check_update');
+    await a.ev('location.reload()').catch(() => {});
+    await sleep(1500);
+    await a.until('nouveautés', "return [...document.querySelectorAll('nav button')].some(b=>b.innerText==='Nouveautés')", 20000);
+    await a.ev("[...document.querySelectorAll('nav button')].find(b=>b.innerText==='Nouveautés').click()");
+    await a.until('journal', `return document.querySelector('dialog details[open]')?.innerText.includes('votre version')`);
+    await shot('nouveautes');
+    await closeDialog();
+    await a.until('vues', "return ![...document.querySelectorAll('nav button')].some(b=>b.innerText==='Nouveautés')");
+    assert.equal((await a.inv('boot')).settings.seenVersion, now.version);
     // Recherche au démarrage coupée : plus aucune demande, et le bouton disparaît.
     const s = (await a.inv('boot')).settings;
     await a.inv('save_settings', { settings: { ...s, updates: false } });

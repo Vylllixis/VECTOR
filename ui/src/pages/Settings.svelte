@@ -11,6 +11,7 @@
   import { SYSTEM, THEMES } from '../lib/theme';
   import type { Settings, Signal } from '../lib/types';
   const accents = [['#54D6FF', 'Cyan'], ['#7AA2FF', 'Bleu'], ['#4FE3C1', 'Turquoise'], ['#B8E986', 'Vert tendre'], ['#FFA86B', 'Orange'], ['#F1F5F9', 'Blanc']] as const;
+  import NewsDialog from '../lib/NewsDialog.svelte';
   import UpdateDialog from '../lib/UpdateDialog.svelte';
   const own = $derived(!accents.some(([c]) => c === app.settings.accent.toUpperCase()));
   const [dark, light] = [THEMES.find((t) => t.id === 'vector'), THEMES.find((t) => t.id === 'light')];
@@ -20,6 +21,7 @@
   let checking = $state(false);
   let checked = $state('');
   let asking = $state(false);
+  let news = $state(false);
   async function check(): Promise<void> {
     checking = true;
     checked = '';
@@ -57,6 +59,7 @@
       <Toggle label="Chercher au démarrage" checked={app.settings.updates} hint="VECTOR demande à GitHub le numéro de la dernière version. Rien ne s’installe sans votre accord." onchange={(v) => void app.saveSettings({ updates: v })} />
       <div class="line"><span>Version {app.version}<br /><span class="dim small" role="status">{checking ? 'Recherche en cours…' : app.update ? `VECTOR ${app.update.version} est disponible.` : checked}</span></span>
         {#if app.update}<button class="btn primary" onclick={() => (asking = true)}>Mettre à jour…</button>{:else}<button class="btn" disabled={checking} onclick={check}>Vérifier maintenant</button>{/if}</div>
+      <p><button class="link" onclick={() => (news = true)}>Nouveautés de chaque version</button></p>
     </section>
     <section class="section">
       <h2>Confidentialité</h2>
@@ -80,6 +83,7 @@
   </div>
 </div>
 
+{#if news}<NewsDialog onclose={() => (news = false)} />{/if}
 {#if asking}<UpdateDialog onclose={() => (asking = false)} />{/if}
 
 <style>

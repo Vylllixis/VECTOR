@@ -433,12 +433,15 @@ fn check_update(app: A) -> R<Option<Release>> {
 
 /// Une mise à jour ferme VECTOR : jamais pendant une partie, ni avec des réglages à perdre.
 fn may_update(app: &App) -> R<()> {
-    if app.engine.mode() == Mode::Output {
+    update_allowed(app.engine.mode(), app.dirty.load(Ordering::Relaxed))
+}
+fn update_allowed(mode: Mode, dirty: bool) -> R<()> {
+    if mode == Mode::Output {
         return Err(
             "Arrêtez d’abord la sortie vers les jeux : la mise à jour ferme VECTOR.".into(),
         );
     }
-    if app.dirty.load(Ordering::Relaxed) {
+    if dirty {
         return Err(
             "Enregistrez ou annulez d’abord vos réglages en cours : la mise à jour ferme VECTOR."
                 .into(),
@@ -447,15 +450,25 @@ fn may_update(app: &App) -> R<()> {
     Ok(())
 }
 
+/// L'installateur vise l'installation enregistrée, pas une copie lancée d'ailleurs.
+fn installed() -> bool {
+    std::env::current_exe().is_ok_and(|p| p.with_file_name("uninstall.exe").exists())
+}
+
 /// Télécharge, vérifie, lance l'installateur puis ferme VECTOR. L'installateur le relance.
+/// Vrai si VECTOR se ferme ; faux pendant un essai, qui n'installe rien.
 #[tauri::command(async)]
-fn install_update(app: A, handle: tauri::AppHandle) -> R<()> {
+fn install_update(app: A, handle: tauri::AppHandle) -> R<bool> {
+    let trial = std::env::var_os("VECTOR_DATA").is_some();
     let u = &app.update;
     let found = u.found.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let (Some(from), Some(release)) = (&u.source, found) else {
         return Err("Aucune mise à jour n’a été trouvée.".into());
     };
     may_update(&app)?;
+    if !trial && !installed() {
+        return Err("Cette copie de VECTOR n’est pas celle qui est installée : passez par la page des versions.".into());
+    }
     if u.running.swap(true, Ordering::AcqRel) {
         return Err("La mise à jour est déjà en cours.".into());
     }
@@ -471,8 +484,11 @@ fn install_update(app: A, handle: tauri::AppHandle) -> R<()> {
     // La situation a pu changer pendant le téléchargement.
     .and_then(|f| may_update(&app).map(|()| f))
     .and_then(|f| {
-        if std::env::var_os("VECTOR_DATA").is_some() {
-            return Ok(()); // un essai n'installe rien
+        if u.cancelled.load(Ordering::Acquire) {
+            return Err("Mise à jour annulée.".into());
+        }
+        if trial {
+            return Ok(false);
         }
         // /P : sans question ; /UPDATE : garde raccourcis et données ; /R : relance VECTOR.
         std::process::Command::new(&f)
@@ -483,9 +499,12 @@ fn install_update(app: A, handle: tauri::AppHandle) -> R<()> {
         app.store()
             .log(&format!("mise à jour vers {}", release.version));
         handle.exit(0);
-        Ok(())
+        Ok(true)
     });
-    u.running.store(false, Ordering::Release);
+    // VECTOR se ferme : un second clic ne doit rien relancer.
+    if r != Ok(true) {
+        u.running.store(false, Ordering::Release);
+    }
     r
 }
 #[tauri::command]
@@ -601,4 +620,18 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         measure_end,
         vibrate
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mise_a_jour_jamais_en_partie_ni_avec_des_reglages_en_cours() {
+        for m in [Mode::Analysis, Mode::Preview, Mode::Simulation] {
+            assert!(update_allowed(m, false).is_ok());
+            assert!(update_allowed(m, true).is_err());
+        }
+        assert!(update_allowed(Mode::Output, false).is_err());
+    }
 }

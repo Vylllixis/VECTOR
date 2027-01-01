@@ -253,7 +253,17 @@ fn main() {
     }
     let messages = MessageThread::start(engine.emergency_handle());
     store.log("démarrage");
-    maj::clean(&dir.join("maj"));
+    // VECTOR est relancé par l'installateur, qui occupe encore son fichier un instant.
+    let old = dir.join("maj");
+    std::thread::spawn(move || {
+        for _ in 0..10 {
+            maj::clean(&old);
+            if !old.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
     let app = Arc::new(App {
         engine,
         copy: Mutex::new(Box::new(store.draft_writer())),

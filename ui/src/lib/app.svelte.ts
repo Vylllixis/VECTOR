@@ -155,9 +155,11 @@ class AppState {
     return this.update !== null;
   }
   async installUpdate(): Promise<void> {
+    // Un échec précédent, affiché dans le dialogue, ne concerne plus cet essai.
+    for (const t of this.toasts.filter((t) => t.level === 'error')) this.dismiss(t.id);
     this.updateProgress = 0;
     try {
-      await api.installUpdate();
+      if (await api.installUpdate()) return; // VECTOR se ferme
     } catch (e) {
       const text = errorText(e);
       this.toast(text.startsWith('Mise à jour annulée') ? 'info' : 'error', text);

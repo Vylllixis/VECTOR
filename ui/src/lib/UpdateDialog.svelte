@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from './app.svelte';
+  import Act from './Act.svelte';
   import { num } from './format';
   import Ext from './Ext.svelte';
   import Icon from './Icon.svelte';
@@ -11,10 +12,22 @@
     app.mode === 'output' ? 'Arrêtez d’abord la sortie vers les jeux.' : app.dirty ? 'Enregistrez ou annulez d’abord vos réglages en cours.' : '',
   );
   let busy = $derived(app.updateProgress !== null);
+  let cancelling = $state(false);
   function shut(): void {
     if (busy) void app.cancelUpdate();
     onclose();
   }
+  async function go(): Promise<void> {
+    cancelling = false;
+    await app.installUpdate();
+    if (cancelling) onclose();
+  }
+  function cancel(): void {
+    if (!busy) return onclose();
+    cancelling = true;
+    void app.cancelUpdate();
+  }
+  let phase = $derived(cancelling ? 'Annulation…' : app.updateProgress === 100 ? 'Vérification et installation…' : 'Téléchargement en cours');
 </script>
 
 <Modal title={u ? `VECTOR ${u.version} est disponible` : 'Mise à jour'} onclose={shut}>
@@ -23,9 +36,9 @@
     <p><Ext to="releases">Voir les nouveautés</Ext></p>
     {#if why}<div class="note warn"><Icon name="warn" /><span>{why}</span></div>{/if}
     {#if busy}
-      <label class="bar"><span>{app.updateProgress === 100 ? 'Vérification et installation…' : `Téléchargement : ${app.updateProgress} %`}</span><progress max="100" value={app.updateProgress}></progress></label>
+      <div class="bar"><span><span role="status">{phase}</span>{#if phase.startsWith('T')}<span aria-hidden="true"> : {app.updateProgress} %</span>{/if}</span><progress aria-label="Avancement" max="100" value={app.updateProgress}></progress></div>
     {/if}
-    <div class="row end"><button class="btn" onclick={shut}>{busy ? 'Annuler' : 'Plus tard'}</button><button class="btn primary" disabled={busy || !!why} onclick={() => void app.installUpdate()}>Mettre à jour</button></div>
+    <div class="row end"><button class="btn" aria-disabled={cancelling || app.updateProgress === 100 || undefined} onclick={() => !cancelling && app.updateProgress !== 100 && cancel()}>{busy ? 'Annuler' : 'Plus tard'}</button><Act kind="primary" why={why || (busy && 'La mise à jour est en cours.')} onclick={() => void go()}>Mettre à jour</Act></div>
   {/if}
 </Modal>
 

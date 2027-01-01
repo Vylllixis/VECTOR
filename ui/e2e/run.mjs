@@ -568,7 +568,7 @@ try {
     await a.until('téléchargement fini', "return !document.querySelector('dialog progress')", 15000);
     assert.ok(readFileSync(join(maj, 'VECTOR-Setup-99.0.0.exe')).equals(github.file), await dialog());
     await closeDialog();
-    // Une sortie active ou des réglages en cours l'interdisent, même sans passer par l'interface.
+    // Des réglages en cours l'interdisent, même sans passer par l'interface. Sortie active : test Rust.
     const b = await a.inv('boot');
     const p = structuredClone(b.profiles.find((x) => x.id === b.settings.activeProfile));
     p.left.curve.strength = 0.123;
@@ -576,7 +576,18 @@ try {
     await assert.rejects(a.inv('install_update'), /réglages en cours/);
     await a.inv('apply_draft', { profile: b.profiles.find((x) => x.id === p.id), dirty: false });
     github.tag = 'v0.0.1';
-    await a.click('Vérifier maintenant').catch(() => a.inv('check_update'));
+    // Recherche au démarrage coupée : plus aucune demande, et le bouton disparaît.
+    const s = (await a.inv('boot')).settings;
+    await a.inv('save_settings', { settings: { ...s, updates: false } });
+    await a.inv('check_update');
+    const asked = github.asked.length;
+    await a.ev('location.reload()').catch(() => {});
+    await sleep(3000);
+    await a.until('interface rechargée', "return !!document.querySelector('nav')", 20000);
+    await sleep(1500);
+    assert.equal(github.asked.length, asked, 'recherche malgré le réglage');
+    assert.ok(!(await text('nav')).includes('Mettre à jour'));
+    await a.inv('save_settings', { settings: s });
     await a.click('Diagnostic');
   });
   await test('message de secours : caché au démarrage, puis visible si rien ne s’affiche', async () => {

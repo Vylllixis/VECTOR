@@ -52,7 +52,7 @@
     <section class="section">
       <h2>Confidentialité</h2>
       <Toggle label="Journal local" checked={app.settings.logging} hint="Démarrages, arrêts, changements de mode et coupures non demandées de la sortie. 1 Mo au maximum, dans le dossier de données." onchange={(v) => void app.saveSettings({ logging: v })} />
-      <p class="dim">VECTOR n’a ni compte, ni télémétrie, et fonctionne hors ligne. Sa seule connexion est la recherche de mise à jour ci-dessus : GitHub voit alors votre adresse IP et la version de VECTOR, comme pour une page visitée. L’affichage repose sur WebView2, un composant de Microsoft : ses services en ligne facultatifs sont coupés.</p>
+      <p class="dim">VECTOR n’a ni compte, ni télémétrie, et fonctionne hors ligne. Ses seules connexions sont la recherche et le téléchargement des mises à jour ci-dessus : GitHub voit alors votre adresse IP et la version de VECTOR, comme pour une page visitée. L’affichage repose sur WebView2, un composant de Microsoft : ses services en ligne facultatifs sont coupés.</p>
       <p><Ext to="data">Ouvrir le dossier des données</Ext></p>
     </section>
     <section class="section">

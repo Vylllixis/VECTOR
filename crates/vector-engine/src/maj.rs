@@ -158,16 +158,46 @@ mod tests {
                     head.extend_from_slice(&b[..n]);
                 }
                 asked.push(String::from_utf8(head).unwrap());
-                let len = body.len();
+                // 302 : le corps est l'adresse suivante. 206 : connexion coupée avant la fin annoncée.
+                let len = body.len() + if code == 206 { 5000 } else { 0 };
+                let to = match code {
+                    302 => format!("Location: {}\r\n", String::from_utf8_lossy(&body)),
+                    _ => String::new(),
+                };
+                let code = if code == 206 { 200 } else { code };
                 let _ = write!(
                     s,
-                    "HTTP/1.1 {code} X\r\nContent-Length: {len}\r\nConnection: close\r\n\r\n"
+                    "HTTP/1.1 {code} X\r\n{to}Content-Length: {len}\r\nConnection: close\r\n\r\n"
                 );
                 let _ = s.write_all(&body);
             }
             asked
         });
         (from, t)
+    }
+
+    /// GitHub renvoie vers un autre serveur ; une connexion coupée ne laisse rien.
+    #[test]
+    fn redirection_suivie_et_coupure_refusee() {
+        let dir = std::env::temp_dir().join(format!("vector-maj-r-{}", std::process::id()));
+        clean(&dir);
+        let good = vec![9u8; 20_000];
+        let (from, t) = serve(vec![
+            (206, good[..15_000].to_vec()),
+            (302, b"/ailleurs".to_vec()),
+            (200, good.clone()),
+        ]);
+        let r = Release {
+            version: "9.0.0".into(),
+            size: good.len() as u64,
+            sha256: sha256(&good),
+        };
+        assert!(download(&from, &r, &dir, &mut |_| true).is_err());
+        assert!(!dir.exists());
+        let f = download(&from, &r, &dir, &mut |_| true).unwrap();
+        assert_eq!(fs::read(f).unwrap(), good);
+        assert!(t.join().unwrap()[2].starts_with("GET /ailleurs "));
+        clean(&dir);
     }
 
     #[test]

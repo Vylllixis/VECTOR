@@ -177,32 +177,7 @@ impl StickPipeline {
         };
         t.curved = f;
 
-        let reach = self.reach(dx, dy);
-        let adz = &c.anti_deadzone;
-        let ramp = |m: f64| {
-            if adz.ramp > 0.0 {
-                smoothstep(m / adz.ramp)
-            } else {
-                1.0
-            }
-        };
-        let shaped = if adz.axial {
-            let base = Vec2::new(dx * reach * f, dy * reach * f);
-            Vec2::new(
-                // Rampe selon la course de chaque axe, avant la courbe : stick à fond à droite, un bruit
-                // vertical d'une unité ne fait pas sauter l'autre axe.
-                axial_anti(base.x, adz.x * ramp(m * dx.abs())),
-                axial_anti(base.y, adz.y * ramp(m * dy.abs())),
-            )
-        } else {
-            let a = self.anti_radius(dx, dy) * ramp(m);
-            let out = if a > 0.0 {
-                a + (reach - a) * f
-            } else {
-                reach * f
-            };
-            Vec2::new(dx * out, dy * out)
-        };
+        let shaped = self.shape(dx, dy, m, f);
         t.shaped = shaped;
 
         let s = &c.sensitivity;
@@ -218,6 +193,37 @@ impl StickPipeline {
         }
         t.output = o.sanitized();
         t
+    }
+
+    /// Sortie avant sensibilité : direction, course utile `m` et courbe déjà évaluée `f`.
+    fn shape(&self, dx: f64, dy: f64, m: f64, f: f64) -> Vec2 {
+        let c = &self.cfg;
+        let reach = self.reach(dx, dy);
+        let adz = &c.anti_deadzone;
+        let ramp = |m: f64| {
+            if adz.ramp > 0.0 {
+                smoothstep(m / adz.ramp)
+            } else {
+                1.0
+            }
+        };
+        if adz.axial {
+            let base = Vec2::new(dx * reach * f, dy * reach * f);
+            Vec2::new(
+                // Rampe selon la course de chaque axe, avant la courbe : stick à fond à droite, un bruit
+                // vertical d'une unité ne fait pas sauter l'autre axe.
+                axial_anti(base.x, adz.x * ramp(m * dx.abs())),
+                axial_anti(base.y, adz.y * ramp(m * dy.abs())),
+            )
+        } else {
+            let a = self.anti_radius(dx, dy) * ramp(m);
+            let out = if a > 0.0 {
+                a + (reach - a) * f
+            } else {
+                reach * f
+            };
+            Vec2::new(dx * out, dy * out)
+        }
     }
 
     /// Rotation, puis aimant d'angle.
@@ -316,6 +322,7 @@ impl StickPipeline {
     pub fn contours(&self, n: usize) -> Contours {
         let c = &self.cfg;
         let d = &c.deadzone;
+        let full = self.curve.eval(1.0);
         let mut out = Contours::default();
         for i in 0..=n {
             let (s, co) = (i as f64 / n as f64 * std::f64::consts::TAU).sin_cos();
@@ -339,11 +346,12 @@ impl StickPipeline {
                 let (a, b) = self.zone(co, s);
                 (Vec2::new(co * a, s * a), Vec2::new(co * b, s * b))
             };
-            let reach = self.reach(co, s);
+            // Stick à fond : le même calcul que la sortie, courbe et anti-zone morte comprises.
+            let end = self.shape(co, s, 1.0, full);
             let mut o = self
                 .limit_output(Vec2::new(
-                    co * reach * c.sensitivity.x * c.sensitivity.global,
-                    s * reach * c.sensitivity.y * c.sensitivity.global,
+                    end.x * c.sensitivity.x * c.sensitivity.global,
+                    end.y * c.sensitivity.y * c.sensitivity.global,
                 ))
                 .0;
             if c.invert_x {

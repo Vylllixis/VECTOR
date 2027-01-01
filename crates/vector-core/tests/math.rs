@@ -556,6 +556,33 @@ fn contours_dans_le_repere_de_l_entree() {
     }
 }
 
+#[test]
+fn contour_cible_atteint_par_la_sortie() {
+    // Le contour dessiné est la sortie du stick à fond, dans chaque direction et pour chaque réglage.
+    let end = |y: f64| vec![Point { x: 0.0, y: 0.0 }, Point { x: 1.0, y }];
+    for (axial, last) in [(false, 1.0), (true, 1.0), (false, 0.8), (true, 0.8)] {
+        let c = cfg(|c| {
+            c.output.kind = ShapeKind::Circle;
+            (c.anti_deadzone.x, c.anti_deadzone.y) = (0.3, 0.2);
+            c.anti_deadzone.axial = axial;
+            c.curve.kind = CurveKind::Points;
+            c.curve.points = end(last);
+            c.sensitivity.x = 0.9;
+        });
+        for (i, q) in StickPipeline::new(&c)
+            .contours(72)
+            .target
+            .iter()
+            .enumerate()
+        {
+            let (s, co) = (i as f64 / 72.0 * TAU).sin_cos();
+            let o = run(&c, co, s).output;
+            close(o.x, q[0], 1e-9);
+            close(o.y, q[1], 1e-9);
+        }
+    }
+}
+
 fn angle(v: Vec2) -> f64 {
     v.y.atan2(v.x).to_degrees()
 }

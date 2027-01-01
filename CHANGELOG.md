@@ -10,8 +10,8 @@ Entrée plus fiable, interface plus lisible. Les corrections d'entrée sont vér
 vraie manette.
 
 ### Modifié
-- Dialogues : bouton Fermer partout, refus affichés dedans, et le focus du clavier revient au bouton d'origine.
-- Les messages restent plus longtemps, trente secondes pour une erreur, et attendent tant qu'ils sont survolés.
+- Dialogues : bouton Fermer partout, refus affichés dedans, et le focus du clavier revient au bouton d'origine. Les messages
+  restent plus longtemps, trente secondes pour une erreur, et attendent tant qu'ils sont survolés.
 - Le contraste élevé de Windows, le lecteur d'écran et les forts zooms sont mieux pris en compte. Lecteur d'écran non
   essayé réellement.
 - Historique du Stick Lab : entrée en tirets, sortie en trait épais. La zone plafonnée a un contour visible.

@@ -508,7 +508,7 @@ try {
     await sleep(2400);
     await a.click('Terminer et analyser');
     await a.until('résultat', "return document.querySelector('.page').innerText.includes('Rayon maximal par secteur')");
-    assert.match(await text('.page'), /En butée, il va (le moins loin|aussi loin)/);
+    assert.match(await text('.page'), /En butée, il (va )?(le moins loin|aussi loin|atteint le maximum)/);
     await shot('diagnostic');
     // Choisir l'autre stick ne renomme pas un résultat déjà obtenu.
     await a.click('Droit');
@@ -520,13 +520,16 @@ try {
     await a.click('Calibration');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Calibration'");
     await a.click('Commencer');
-    const signals = ['drift', 'rotation', 'rotation', 'rotation', 'drift'];
+    const signals = ['drift', 'rotation', 'rotation', 'rotation', 'rotation'];
     for (const [i, s] of signals.entries()) {
       await a.until(`étape ${i + 1}`, `return document.querySelectorAll('.steps .done').length===${i}`, 12000);
       await a.inv('set_signal', { signal: s, seed: 1 });
       await sleep(60);
       await a.click('Démarrer la capture');
     }
+    // Dernière étape : poussé au début, puis lâché. Sans poussée, elle est refusée.
+    await sleep(800);
+    await a.inv('set_signal', { signal: 'drift', seed: 1 });
     await a.until('résultats', "return document.querySelector('.page').innerText.includes('Centre au repos')", 12000);
     // Une valeur à reporter dans un jeu ne sort jamais de données simulées.
     const said = await text('.page');

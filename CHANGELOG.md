@@ -7,6 +7,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
 
 ### Corrigé
+- Calibration : une capture douteuse est refusée ou signalée, au lieu de proposer une correction fausse. Sont concernés un stick lâché trop tard, jamais poussé ou effleuré au repos, et un tour mal appuyé.
+- Diagnostic : plus de cadence de manette en simulation, ni d'attente de la manette comptée comme un intervalle. Un stick décalé mais immobile est reconnu comme au repos, et les relâchements rapprochés sont tous comptés.
+- Historique : le tracé s'interrompt quand la manette est débranchée, au lieu de prolonger la dernière valeur.
 - Un réglage refusé bloque tout le profil : VECTOR le dit maintenant sur toutes les pages, et `Ctrl+S` explique pourquoi il n'enregistre pas.
 - Gâchettes : les curseurs ne mènent plus à un réglage refusé. Ceux que le mode numérique ignore sont grisés.
 - Zones mortes différentes en horizontal et en vertical : les deux restent visibles, et un curseur n'en écrase plus une.

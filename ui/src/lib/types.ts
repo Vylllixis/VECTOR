@@ -40,7 +40,8 @@ export interface Boot { version: string; settings: Settings; profiles: Profile[]
 export interface Pad { left: Vec2; right: Vec2; lt: number; rt: number; buttons: number }
 export interface StickTrace { raw: Vec2; centered: Vec2; filtered: Vec2; rotated: Vec2; snapped: Vec2; magnitude: number; curved: number; shaped: Vec2; scaled: Vec2; output: Vec2; saturated: boolean }
 export interface PadTrace { left: StickTrace; right: StickTrace; output: Pad }
-export type TrailPoint = [number, number, number, number, number];
+/** Instant, entrée X et Y, sortie X et Y. `null` : manette perdue, le tracé s'interrompt. */
+export type TrailPoint = [number, ...([number, number, number, number] | [null, null, null, null])];
 export interface Frame {
   seq: number; t: number; mode: Mode; connected: boolean; slot: number | null; virtualSlot: number | null; aside: number | null;
   raw: Pad; trace: PadTrace; observed: Pad | null; trail: TrailPoint[]; skipped: number; recorded: number; recording: boolean; noticeId: number;
@@ -55,11 +56,11 @@ export type ServiceState = 'absent' | 'stopped' | 'running';
 export interface SystemInfo { slots: { slot: number; wireless: boolean; vibration: boolean }[]; devices: { vid: number; pid: number; name: string; xinput: boolean }[]; vigem: ServiceState; hidhide: ServiceState; hotkey: boolean }
 export type Signal = 'rotation' | 'diagonals' | 'ramp' | 'release' | 'noise' | 'drift' | 'extremes' | 'tour';
 export type CalibStep = 'rest' | 'rotation' | 'cardinals' | 'diagonals' | 'release';
-export interface CalibReport { center: Vec2; rest: Summary; sectors: number[]; coverage: number; circularityError: number; cardinals: number[]; diagonals: number[]; releaseError: number; proposal: StickConfig; notes: string[] }
+export interface CalibReport { center: Vec2; rest: Summary; sectors: number[]; dips: number[]; coverage: number; circularityError: number; cardinals: number[]; diagonals: number[]; releaseError: number; proposal: StickConfig; notes: string[] }
 export interface Measures {
   samples: number; durationS: number;
   rest: { mean: Vec2; noise: Vec2; distance: Summary; wander: number } | null;
-  circularity: { sectors: number[]; coverage: number; radius: Summary; unitError: number; axisMax: number[] } | null;
+  circularity: { sectors: number[]; dips: number[]; coverage: number; radius: Summary; unitError: number; axisMax: number[] } | null;
   returns: { events: number; settleMs: Summary | null; overshoot: Summary | null; residual: Summary | null } | null;
 }
 /** Cibles que Windows peut ouvrir, même liste que `Target` côté Rust. */

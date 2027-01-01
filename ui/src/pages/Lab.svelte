@@ -50,7 +50,7 @@
     { id: 'output', label: 'Sortie', hint: 'Position calculée par VECTOR' },
     { id: 'history', label: 'Historique', hint: 'X et Y sur 5 secondes' },
     { id: 'pad3d', label: 'Manette 3D', hint: 'Votre Wolverine en volume, avec le graphique en médaillon' },
-    { id: 'density', label: 'Densité', hint: 'Zones les plus parcourues depuis la remise à zéro' },
+    { id: 'density', label: 'Densité', hint: 'Zones les plus parcourues depuis la remise à zéro. Échelle logarithmique : un endroit peu visité reste visible' },
   ];
   const chooseSide = (s: Side): void => {
     app.side = s;

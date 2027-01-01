@@ -28,7 +28,11 @@
       .then((p) => {
         if (gone) return p.dispose();
         pad = p;
+        let last = 0;
         off = onFrame((now) => {
+          // Derrière un jeu, environ dix images par seconde : la 3D occupe la même carte graphique que lui.
+          if (!document.hasFocus() && now - last < 85) return;
+          last = now;
           const f = live.frame;
           if (f) p.pose(output && f.mode !== 'analysis' ? f.trace.output : f.raw);
           p.render(now);

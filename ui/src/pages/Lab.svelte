@@ -5,6 +5,7 @@
   import { angle, num, pct, signed } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import { SIDE_LABEL } from '../lib/labels';
+  import NoPad from '../lib/NoPad.svelte';
   import PadView from '../lib/PadView.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import StickPlot, { type View } from '../lib/StickPlot.svelte';
@@ -83,7 +84,7 @@
       <div class="which"><Segmented label="Mouvement affiché" value={shown} options={[{ id: 'input', label: 'Entrée', hint: 'Les sticks suivent votre main' }, { id: 'output', label: 'Sortie', hint: 'Les sticks suivent la sortie calculée' }]} onchange={(x) => (shown = x)} /></div>
     {:else}<StickPlot {view} {polar} {trails} {frozen} />{/if}
     {#if view === 'pad3d' && status}<span class="badge {status.kind}">{status.text}</span>{/if}
-    {#if !v?.connected}<div class="empty"><Icon name="plug" size={26} /><p>{app.unread ? 'Manette branchée, mais dans un mode que VECTOR ne lit pas.' : 'Aucune manette détectée.'}</p><button class="btn" onclick={() => app.setMode('simulation')}>Lancer la simulation</button></div>{/if}
+    {#if !v?.connected}<div class="empty"><Icon name="plug" size={26} /><p><NoPad /></p><button class="btn" onclick={() => app.setMode('simulation')}>Lancer la simulation</button></div>{/if}
     </div>
     {#if view !== 'pad3d'}<ul class="legend" class:line={view === 'history'} aria-label="Légende">
       {#if view !== 'history' && view !== 'density'}<li class="now {status?.kind ?? ''}">{status?.text ?? '—'}</li>{:else if frozen}<li class="now">Affichage figé</li>{/if}

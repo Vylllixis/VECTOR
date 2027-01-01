@@ -60,7 +60,36 @@ class AppState {
   compare = $derived(this.profiles.find((p) => p.id === this.settings.compareProfile) ?? null);
   dirty = $derived(!!this.draft && !!this.active && JSON.stringify(this.draft) !== JSON.stringify(this.active));
   /** Manette branchée que XInput ne voit pas : elle n'est pas lisible, mais elle n'est pas absente. */
-  unread = $derived(this.view?.connected || this.system?.slots.length ? undefined : this.system?.devices.find((d) => !d.xinput));
+  unread = $derived(this.view?.connected || this.system?.slots.some((s) => s.slot !== this.view?.virtualSlot) ? undefined : this.system?.devices.find((d) => !d.xinput));
+  /** XInput ne relie pas un emplacement à un appareil : le nom n'est affiché que s'il est sans ambiguïté. */
+  padName = $derived.by(() => {
+    const d = this.system?.devices.filter((x) => x.xinput) ?? [];
+    return d.length === 1 && d[0] ? d[0].name : 'Manette XInput';
+  });
+  /** Pourquoi aucune manette n'est lue, avec l'action qui débloque la situation. */
+  absent = $derived.by((): { title: string; text: string; act?: { label: string; slot: number } } | null => {
+    if (!this.view || this.view.connected) return null;
+    if (this.unread) return { title: 'Manette illisible', text: 'Manette branchée, mais dans un mode que VECTOR ne lit pas : il faut le mode Xbox (XInput).' };
+    const other = this.system?.slots.find((s) => s.slot !== this.view?.virtualSlot && s.slot !== this.slot);
+    if (this.slot >= 0)
+      return {
+        title: 'Aucune manette',
+        text: `Aucune manette sur l’emplacement ${this.slot + 1}, le seul que VECTOR surveille.${other ? ` Une manette est branchée sur l’emplacement ${other.slot + 1}.` : ''}`,
+        act: { label: 'Chercher partout', slot: -1 },
+      };
+    // Pendant la sortie, le moteur ne change pas de manette seul.
+    const aside = this.view.aside;
+    if (aside !== null)
+      return {
+        title: 'Autre manette branchée',
+        text: `Votre manette n’est plus là, et une autre est visible sur l’emplacement ${aside + 1} : ce peut être celle d’un autre outil (Steam Input, DS4Windows). Si vous la choisissez, VECTOR ne lira plus que cet emplacement.`,
+        act: { label: 'Utiliser celle-ci', slot: aside },
+      };
+    if (other && this.mode !== 'output') return { title: 'Manette détectée', text: 'Manette détectée, connexion en cours.' };
+    return { title: 'Aucune manette', text: 'Aucune manette détectée : branchez-la, VECTOR la trouvera seul.' };
+  });
+  /** Raison de la dernière coupure de la sortie, jusqu'à la prochaine activation. */
+  stopped = $state('');
   locked = $derived(this.draft?.id === 'native');
   canUndo = $derived(this.undoStack.length > 0);
   canRedo = $derived(this.redoStack.length > 0);
@@ -107,7 +136,13 @@ class AppState {
     const id = ++this.toastId;
     // Un message répété remplace le précédent au lieu de s'empiler.
     this.toasts = [...this.toasts.filter((t) => t.text !== text).slice(-3), { id, level, text }];
-    setTimeout(() => this.expire(id), Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
+    this.expireAfter(id, Math.max(level === 'error' ? 30000 : level === 'warn' ? 9000 : 5000, Math.min(text.length * 75, 30000)));
+  }
+  /** Le délai recommence au retour dans VECTOR : un message arrivé pendant un jeu n'a pas été lu. */
+  private expireAfter(id: number, ms: number): void {
+    const later = (): void => addEventListener('focus', () => this.expireAfter(id, ms), { once: true });
+    if (!document.hasFocus()) return later();
+    setTimeout(() => (document.hasFocus() ? this.expire(id) : later()), ms);
   }
   /** Un message survolé, ou parcouru au clavier, attend la fin de sa lecture. */
   private expire(id: number): void {
@@ -294,9 +329,15 @@ class AppState {
     await this.run(() => api.selectSlot(v < 0 ? null : v));
   }
 
-  async setMode(m: Mode): Promise<void> {
-    await this.run(() => api.setMode(m));
+  /** Vrai si le moteur a changé de mode. `quiet` tait l'échec d'une activation que la personne vient d'annuler. */
+  async setMode(m: Mode, quiet = (): boolean => false): Promise<boolean> {
+    const ok = await api.setMode(m).then(() => true, (e: unknown) => {
+      if (!quiet()) this.toast('error', errorText(e));
+      return false;
+    });
+    if (ok && m === 'output') this.stopped = '';
     void this.refreshSystem();
+    return ok;
   }
   async stop(): Promise<void> {
     await this.run(() => api.emergencyStop());
@@ -365,7 +406,10 @@ async function pull(): Promise<void> {
     if (f.noticeId > lastNotice) {
       const list = await api.notices(lastNotice);
       lastNotice = f.noticeId;
-      for (const n of list) app.toast(n.level, n.text);
+      for (const n of list) {
+        app.toast(n.level, n.text);
+        if (n.stopped) app.stopped = n.text;
+      }
     }
   } finally {
     busy = false;
@@ -380,30 +424,51 @@ const IDLE_PERIOD_MS = 33;
 export function startLoop(): void {
   let active = performance.now();
   let lastSeq = -1;
-  let last = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let image = 0;
+  /** Une seule image en attente, quoi qu'il arrive : jamais deux boucles. */
+  const schedule = (ms: number): void => {
+    clearTimeout(timer);
+    cancelAnimationFrame(image);
+    timer = undefined;
+    if (ms) timer = setTimeout(() => schedule(0), ms);
+    else image = requestAnimationFrame(step);
+  };
   const step = (now: number): void => {
     if (app.minimized) return;
     if (live.frame && live.frame.seq !== lastSeq) {
       lastSeq = live.frame.seq;
       active = now;
     }
-    // Un jeu au premier plan passe avant l'affichage de VECTOR.
-    if ((now - active < IDLE_AFTER_MS && document.hasFocus()) || now - last >= IDLE_PERIOD_MS) {
-      last = now;
-      if (!busy) pull().catch((e: unknown) => console.error(e));
-      for (const p of painters) p(now);
+    // Un mouvement arrivé pendant le ralenti s'affiche dès l'image suivante.
+    const fresh = (): void => {
+      if (timer && !app.minimized && document.hasFocus() && live.frame?.seq !== lastSeq) schedule(0);
+    };
+    if (!busy) pull().then(fresh, (e: unknown) => console.error(e));
+    for (const p of painters) {
+      try {
+        p(now);
+      } catch (e) {
+        console.error(e); // un dessin en échec n'arrête pas les autres
+      }
     }
-    requestAnimationFrame(step);
+    // Un jeu au premier plan passe avant l'affichage de VECTOR : même l'écran n'est plus suivi entre deux images.
+    schedule(now - active < IDLE_AFTER_MS && document.hasFocus() ? 0 : IDLE_PERIOD_MS - 8);
   };
-  const wake = (): void => void (active = performance.now());
-  for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'resize']) addEventListener(e, wake, { passive: true });
+  const wake = (): void => {
+    active = performance.now();
+    if (timer && !app.minimized && document.hasFocus()) schedule(0);
+  };
+  for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'resize', 'focus']) addEventListener(e, wake, { passive: true });
   void listen<boolean>('minimized', (e) => {
-    if (app.minimized && !e.payload) requestAnimationFrame(step);
     app.minimized = e.payload;
+    if (!e.payload) schedule(0);
   });
   // Sans manette lue, Windows est interrogé régulièrement : un branchement doit se voir.
   setInterval(() => {
-    if (app.ready && !app.minimized && (!app.view?.connected || app.mode === 'simulation')) void app.watchSystem();
+    // Cette relecture passe par le fil qui lit la manette : ni pendant la sortie, ni sur Diagnostic, qui le mesure.
+    const listed = app.page === 'settings' && app.mode !== 'output';
+    if (app.ready && !app.minimized && (!app.view?.connected || app.mode === 'simulation' || listed)) void app.watchSystem();
   }, 3000);
-  requestAnimationFrame(step);
+  schedule(0);
 }

@@ -7,6 +7,11 @@ on:
   pull_request:
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   workflow_dispatch:
+    inputs:
+      mesures:
+        description: Mesurer aussi la cadence sous charge et le coût de l'affichage
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,7 +23,7 @@ concurrency:
 jobs:
   tests:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -43,7 +48,7 @@ jobs:
       - name: vector-verify
         working-directory: tools/vector-verify
         shell: bash
-        run: cargo fmt --check && cargo test --locked
+        run: cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
       # WebView2 ignore ses variables d'environnement quand le programme est administrateur, comme ici :
       # le port de débogage passe par une stratégie de cette machine jetable.
       - name: Parcours complet dans l'application
@@ -60,6 +65,16 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           # Images de la documentation, à recopier dans docs/images quand l'interface change.
           node ui/e2e/captures.mjs target/debug/vector.exe "$env:RUNNER_TEMP/captures/docs"
+      # Machine virtuelle sans carte graphique : ces chiffres se comparent entre eux, pas à un PC de jeu.
+      - name: Mesures
+        if: inputs.mesures
+        shell: bash
+        env:
+          VECTOR_PORT: 9333
+        run: |
+          cargo run --release --locked -p vector-engine --example cadence
+          cargo build --release --locked -p vector
+          node ui/e2e/mesures.mjs target/release/vector.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

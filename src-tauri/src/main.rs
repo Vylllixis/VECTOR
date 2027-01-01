@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+#![deny(clippy::undocumented_unsafe_blocks)]
 //! Application de bureau : relie l'interface au moteur. Aucune logique de calcul ici.
 mod commands;
 
@@ -123,13 +124,20 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 /// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
 fn background(handle: tauri::AppHandle) {
     let mut last: Option<(String, String)> = None;
-    let mut blocked = false;
+    let mut seen = 0;
     loop {
         std::thread::sleep(Duration::from_secs(2));
         let app = handle.state::<Arc<App>>();
         app.flush_draft();
         for w in std::mem::take(&mut app.store().warnings) {
             app.engine.notify("warn", w);
+        }
+        // Une sortie coupée sans que la personne l'ait demandé se retrouve dans le journal, s'il est actif.
+        for n in app.engine.notices(seen) {
+            seen = n.id;
+            if n.stopped {
+                app.store().log(&format!("sortie coupée : {}", n.text));
+            }
         }
         let (on, rules) = {
             let s = app.store();
@@ -150,10 +158,9 @@ fn background(handle: tauri::AppHandle) {
         }
         if let Some((exe, id)) = &hit {
             if app.dirty.load(Ordering::Relaxed) || app.current_draft().is_some() {
-                if !blocked {
-                    app.engine.notify("warn", format!("{exe} détecté : profil inchangé car des réglages ne sont pas enregistrés."));
-                    blocked = true;
-                }
+                // Pas de changement différé : il surprendrait en pleine partie, juste après un enregistrement.
+                app.engine.notify("warn", format!("{exe} détecté : profil inchangé, car des réglages ne sont pas enregistrés. Choisissez son profil en haut de la fenêtre si besoin."));
+                last = hit;
                 continue;
             }
             match commands::activate_profile(&app, id) {
@@ -168,7 +175,6 @@ fn background(handle: tauri::AppHandle) {
                 ),
             }
         }
-        blocked = false;
         last = hit;
     }
 }

@@ -107,21 +107,26 @@ try {
     assert.ok(hits > 50 && hits < t.length - 50, `échantillons calés : ${hits} sur ${t.length}`);
     assert.deepEqual(wrong.slice(0, 3), [], `${wrong.length} écarts : ${JSON.stringify(wrong.slice(0, 3))}`);
   };
+  /** Hors du test : un échec ne doit pas laisser ses réglages au suivant. */
+  const abandon = () => test('réglages d’essai abandonnés', async () => {
+    await a.click('Abandonner les modifications');
+    await a.until('propre', "return !document.querySelector('.dirty')");
+  });
   await test('croix axiale : direction calée jusqu’au bord', async () => {
     await a.ev("const e=[...document.querySelectorAll('aside select')][1];e.value='axial';e.dispatchEvent(new Event('change',{bubbles:true}))");
     await type('Intérieure, valeur exacte', '10');
     await locked((x, y) => Math.min(Math.abs(x), Math.abs(y)) <= 0.1);
-    assert.match(await text('.lab'), /Direction calée/);
+    // La légende suit la carte, recalculée après le moteur.
+    await a.until('légende', "return document.querySelector('.lab').innerText.includes('Direction calée')");
     await shot('lab-croix');
-    await a.click('Abandonner les modifications');
   });
+  await abandon();
   await test('aimant d’angle : 8° autour de chaque axe', async () => {
     await a.click('Caler le stick sur les axes');
     await locked((x, y) => (Math.atan2(Math.min(Math.abs(x), Math.abs(y)), Math.max(Math.abs(x), Math.abs(y))) * 180) / Math.PI <= 8);
     await shot('lab-aimant');
-    await a.click('Abandonner les modifications');
-    await a.until('propre', "return !document.querySelector('.dirty')");
   });
+  await abandon();
   for (const [label, n] of [['Côte à côte', 'split'], ['Historique', 'historique'], ['Densité', 'densite']]) {
     await test(`affichage ${label}`, async () => { await a.click(label); await sleep(600); await shot(`lab-${n}`); });
   }
@@ -230,6 +235,11 @@ try {
     await a.click('Terminer et analyser');
     await a.until('résultat', "return document.querySelector('.page').innerText.includes('Rayon maximal par secteur')");
     await shot('diagnostic');
+    // Choisir l'autre stick ne renomme pas un résultat déjà obtenu.
+    await a.click('Droit');
+    await a.until('autre stick', "return [...document.querySelectorAll('.page button')].some(b=>b.innerText==='Droit'&&(b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true'))");
+    assert.match(await text('.page'), /Stick gauche : \d/);
+    await a.click('Gauche');
   });
   await test('calibration guidée jusqu’à la correction', async () => {
     await a.click('Calibration');
@@ -248,6 +258,25 @@ try {
     await a.until('brouillon modifié', "return !!document.querySelector('.dirty')");
     await a.key('z', 'KeyZ', CTRL);
     await a.until('annulé', "return !document.querySelector('.dirty')");
+    // Profil changé entre l'analyse et l'application : seuls le centre et les zones mortes changent.
+    await select('.prof select', 'native');
+    const active = async (id) => {
+      const end = Date.now() + 6000;
+      while ((await a.inv('boot')).settings.activeProfile !== id) {
+        assert.ok(Date.now() < end, `profil ${id} jamais activé`);
+        await sleep(50);
+      }
+      await sleep(200); // le brouillon suit la réponse du moteur
+    };
+    await active('native');
+    await a.click('Appliquer au brouillon');
+    await a.until('correction', "return !!document.querySelector('.dirty')");
+    await a.click('Stick Lab');
+    await a.until('forme du nouveau profil', "return document.querySelector('aside select')?.value==='native'");
+    await a.key('z', 'KeyZ', CTRL);
+    await a.until('annulé', "return !document.querySelector('.dirty')");
+    await select('.prof select', 'mon-r-glage');
+    await active('mon-r-glage');
   });
   await test('dialogue de sortie : prérequis affichés, activation bloquée', async () => {
     await a.click('Sortie inactive');

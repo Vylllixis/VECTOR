@@ -30,6 +30,8 @@
   let mouse: { x: number; y: number } | null = null;
   /** Position sondée au clavier, en coordonnées du stick. */
   let aim = $state.raw<Vec2 | null>(null);
+  /** Densité reçue, comptée pour redessiner. */
+  let densId = 0;
   const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
   const still = $derived(view === 'density' || view === 'history');
   const spoken = $derived.by(() => {
@@ -86,9 +88,11 @@
     const frame = snap ? snap.frame : live.frame;
     const pts = snap ? snap.trail : live.trail;
     const lastT = frame?.t ?? 0;
+    // Une trajectoire finit de s'effacer après le dernier point ; ensuite, le temps ne change plus l'image.
+    const moving = (trails || view === 'history') && lastT - (pts.at(-1)?.[0] ?? -Infinity) < (view === 'history' ? 5 : seconds) + 0.1;
     // Rien n'a changé : aucun dessin, donc aucun coût graphique.
-    const key = [view, polar, trails, seconds, canvas.clientWidth, canvas.clientHeight, devicePixelRatio, app.settings.accent, now - t0 < 260, trails || view === 'history' ? lastT : frame?.seq, frame?.raw.left.x, frame?.raw.left.y, frame?.raw.right.x, frame?.raw.right.y, frame?.mode, app.comparePreview ? 1 : 0, artId, mouse?.x, mouse?.y, aim?.x, aim?.y, dens ? dens[0].length : 0].join();
-    if (key === last && view !== 'density') return;
+    const key = [view, polar, trails, seconds, canvas.clientWidth, canvas.clientHeight, devicePixelRatio, app.settings.accent, now - t0 < 260 ? now : 0, frame?.connected, moving ? lastT : `s${frame?.seq}`, frame?.raw.left.x, frame?.raw.left.y, frame?.raw.right.x, frame?.raw.right.y, frame?.mode, app.comparePreview ? 1 : 0, artId, mouse?.x, mouse?.y, aim?.x, aim?.y, view === 'density' ? densId : 0].join();
+    if (key === last) return;
     last = key;
     const f = fit(canvas);
     if (!f) return;
@@ -188,7 +192,7 @@
   onMount(() => {
     const off = onFrame(paint);
     const id = setInterval(() => {
-      if (view === 'density' && !frozen && !app.minimized) api.density(app.side).then((d) => (dens = d)).catch(() => {});
+      if (view === 'density' && !frozen && !app.minimized) api.density(app.side).then((d) => ((dens = d), densId++)).catch(() => {});
     }, 250);
     return () => {
       off();

@@ -25,12 +25,12 @@ pub fn wide(s: &str) -> Vec<u16> {
 pub struct Ticker {
     timer: HANDLE,
 }
-// SAFETY : le handle est utilisé par un seul fil à la fois, propriétaire de la structure.
+// SAFETY: le handle est utilisé par un seul fil à la fois, propriétaire de la structure.
 unsafe impl Send for Ticker {}
 
 impl Default for Ticker {
     fn default() -> Self {
-        // SAFETY : paramètres nuls autorisés par la documentation.
+        // SAFETY: paramètres nuls autorisés par la documentation.
         let timer = unsafe {
             CreateWaitableTimerExW(
                 std::ptr::null(),
@@ -50,7 +50,7 @@ impl Ticker {
         }
         if !self.timer.is_null() {
             let due = -((d.as_nanos() / 100).max(1) as i64);
-            // SAFETY : handle valide tant que self existe ; l'attente est bornée à 1 s.
+            // SAFETY: handle valide tant que self existe ; l'attente est bornée à 1 s.
             unsafe {
                 if SetWaitableTimer(self.timer, &due, 0, None, std::ptr::null(), 0) != 0
                     && WaitForSingleObject(self.timer, 1000) == WAIT_OBJECT_0
@@ -66,16 +66,42 @@ impl Ticker {
 impl Drop for Ticker {
     fn drop(&mut self) {
         if !self.timer.is_null() {
-            // SAFETY : handle créé par cette structure.
+            // SAFETY: handle créé par cette structure.
             unsafe { CloseHandle(self.timer) };
         }
     }
 }
 
-/// Priorité légèrement relevée pour le seul fil appelant.
+/// Priorité relevée pour le seul fil appelant, qui dort presque tout le temps (docs/mesures.md), et refus de
+/// l'économie d'énergie que Windows 11 applique aux programmes cachés ou réduits : VECTOR l'est justement pendant
+/// un jeu. Sans effet sur un Windows ancien.
 pub fn raise_thread_priority() {
-    // SAFETY : pseudo-handle du fil courant.
-    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
+    let fast = THREAD_POWER_THROTTLING_STATE {
+        Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: 0,
+    };
+    let timer = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        StateMask: 0,
+    };
+    // SAFETY: pseudo-handles du fil et du processus courants ; structures locales de la taille annoncée.
+    unsafe {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+        SetThreadInformation(
+            GetCurrentThread(),
+            ThreadPowerThrottling,
+            (&raw const fast).cast(),
+            size_of_val(&fast) as u32,
+        );
+        SetProcessInformation(
+            GetCurrentProcess(),
+            ProcessPowerThrottling,
+            (&raw const timer).cast(),
+            size_of_val(&timer) as u32,
+        );
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -89,7 +115,7 @@ pub enum ServiceState {
 /// État d'un service ou pilote, en lecture seule.
 pub fn service_state(name: &str) -> ServiceState {
     let name = wide(name);
-    // SAFETY : tous les handles ouverts sont refermés ; droits de consultation uniquement.
+    // SAFETY: tous les handles ouverts sont refermés ; droits de consultation uniquement.
     unsafe {
         let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
         if scm.is_null() {
@@ -159,7 +185,7 @@ pub fn parse_ids(path: &str) -> Option<(u16, u16, bool)> {
 pub fn game_devices() -> Vec<GameDevice> {
     let size = std::mem::size_of::<RAWINPUTDEVICELIST>() as u32;
     let mut out = Vec::new();
-    // SAFETY : appels en deux temps documentés, tampons dimensionnés par l'API.
+    // SAFETY: appels en deux temps documentés ; tampons dimensionnés par l'API, ou fixe avec sa capacité pour le nom.
     unsafe {
         let mut n = 0;
         if GetRawInputDeviceList(std::ptr::null_mut(), &mut n, size) == u32::MAX || n == 0 {
@@ -216,7 +242,7 @@ pub fn game_devices() -> Vec<GameDevice> {
 /// Noms des exécutables en cours, sans ouvrir aucun processus.
 pub fn running_executables() -> Vec<String> {
     let mut out = Vec::new();
-    // SAFETY : instantané refermé en fin de parcours, structure dimensionnée.
+    // SAFETY: instantané refermé en fin de parcours, structure dimensionnée.
     unsafe {
         let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if snap == INVALID_HANDLE_VALUE {
@@ -251,6 +277,7 @@ pub struct ReportStats {
     pub interval_us: Option<Summary>,
 }
 
+#[derive(Clone)]
 struct Observed {
     ring: Ring<f64>,
     last: Option<Instant>,
@@ -315,13 +342,14 @@ impl MessageThread {
         self.active.store(on, Ordering::Relaxed);
         let id = self.id.load(Ordering::Acquire);
         if id != 0 {
-            // SAFETY : envoi d'un message applicatif à notre propre fil.
+            // SAFETY: envoi d'un message applicatif à notre propre fil.
             unsafe { PostThreadMessageW(id, MSG_OBSERVE, usize::from(on), 0) };
         }
     }
 
     pub fn stats(&self) -> ReportStats {
-        let d = self.data.lock().unwrap_or_else(|e| e.into_inner());
+        // Copie sous verrou, tri après : le fil des messages daterait les rapports en retard.
+        let d = self.data.lock().unwrap_or_else(|e| e.into_inner()).clone();
         ReportStats {
             active: self.active.load(Ordering::Relaxed),
             messages: d.messages,
@@ -338,7 +366,7 @@ impl MessageThread {
 impl Drop for MessageThread {
     fn drop(&mut self) {
         let id = self.id.load(Ordering::Acquire);
-        // SAFETY : WM_QUIT à notre propre fil, attendu ensuite s'il a bien été posté.
+        // SAFETY: WM_QUIT à notre propre fil, attendu ensuite s'il a bien été posté.
         if id != 0 && unsafe { PostThreadMessageW(id, WM_QUIT, 0, 0) } != 0 {
             if let Some(j) = self.join.take() {
                 let _ = j.join();
@@ -359,7 +387,7 @@ fn register_reports(hwnd: HWND, on: bool) {
         dwFlags: flags,
         hwndTarget: target,
     });
-    // SAFETY : tableau local lu pendant l'appel ; usages manette uniquement.
+    // SAFETY: tableau local lu pendant l'appel ; usages manette uniquement.
     unsafe {
         RegisterRawInputDevices(
             devs.as_ptr(),
@@ -378,7 +406,8 @@ fn message_loop(
     let class = wide("STATIC");
     // Tampon aligné : RAWINPUT exige un alignement de 8 octets.
     let mut buf = vec![0u64; 512];
-    // SAFETY : fenêtre de messages créée, utilisée et détruite dans ce seul fil.
+    // SAFETY: fenêtre de messages créée, utilisée et détruite dans ce seul fil. `buf`, aligné sur 8 octets et plus
+    // grand que RAWINPUT, n'est relu qu'après contrôle de la taille reçue.
     unsafe {
         let hwnd = CreateWindowExW(
             0,
@@ -454,7 +483,7 @@ fn message_loop(
 /// Message d'erreur système, pour les échecs survenus avant que la fenêtre existe.
 pub fn error_box(title: &str, text: &str) {
     let (title, text) = (wide(title), wide(text));
-    // SAFETY : chaînes terminées par zéro, vivantes pendant l'appel ; aucune fenêtre parente.
+    // SAFETY: chaînes terminées par zéro, vivantes pendant l'appel ; aucune fenêtre parente.
     unsafe {
         MessageBoxW(
             std::ptr::null_mut(),
@@ -469,7 +498,7 @@ pub fn error_box(title: &str, text: &str) {
 /// lui-même aucune connexion. L'appelant ne transmet que des cibles connues à l'avance.
 pub fn open_in_windows(target: &str) -> Result<(), String> {
     let (verb, target) = (wide("open"), wide(target));
-    // SAFETY : chaînes terminées par zéro, vivantes pendant l'appel ; paramètres facultatifs nuls.
+    // SAFETY: chaînes terminées par zéro, vivantes pendant l'appel ; paramètres facultatifs nuls.
     let code = unsafe {
         ShellExecuteW(
             std::ptr::null_mut(),
@@ -496,8 +525,9 @@ pub const WINDOW_CLASS: &str = "VectorFenetre";
 
 /// Empêche deux VECTOR simultanés. Renvoie None si une instance existe déjà (elle est mise au premier plan).
 pub struct SingleInstance(HANDLE);
-// SAFETY : le handle n'est que fermé, une seule fois, à l'abandon.
+// SAFETY: le handle n'est que fermé, une seule fois, à l'abandon.
 unsafe impl Send for SingleInstance {}
+// SAFETY: aucune méthode ne touche au handle par référence partagée.
 unsafe impl Sync for SingleInstance {}
 
 impl SingleInstance {
@@ -508,7 +538,7 @@ impl SingleInstance {
         } else {
             "Local\\VECTOR-Advanced-Controller-Studio"
         });
-        // SAFETY : chaînes terminées par zéro, handle fermé sur tous les chemins.
+        // SAFETY: chaînes terminées par zéro ; handle fermé ici si une instance existe, sinon par `Drop`.
         unsafe {
             let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
             if !h.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
@@ -527,7 +557,7 @@ impl SingleInstance {
 impl Drop for SingleInstance {
     fn drop(&mut self) {
         if !self.0.is_null() {
-            // SAFETY : handle créé par cette structure.
+            // SAFETY: handle créé par cette structure.
             unsafe { CloseHandle(self.0) };
         }
     }

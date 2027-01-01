@@ -32,6 +32,7 @@ struct World {
     /// Autre manette branchée au même instant en 3, au stick qui tremble comme la signature.
     intruder: bool,
     noise: u32,
+    infos: u32,
     connect_ms: u64,
     panic: bool,
     /// Prochaine lecture figée, comme pendant une veille, puis manette absente au réveil.
@@ -66,6 +67,7 @@ impl Input for FakeIn {
         w.pads[s as usize]
     }
     fn info(&mut self, slot: u32) -> Option<SlotInfo> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).infos += 1;
         self.read(slot).map(|_| SlotInfo {
             slot,
             wireless: false,
@@ -372,7 +374,7 @@ fn arret_urgence() {
     assert!(e
         .notices(0)
         .iter()
-        .any(|n| n.text.contains("Arrêt d’urgence")));
+        .any(|n| n.text.contains("Arrêt d’urgence") && !n.stopped)); // demandé, donc rien à expliquer
 }
 
 #[test]
@@ -389,6 +391,7 @@ fn erreurs_de_sortie_explicites() {
     w.lock().unwrap().pads[0] = pad(0.4, 0.0, 2);
     until("repli", || e.mode() == Mode::Analysis);
     assert!(!w.lock().unwrap().plugged);
+    until("raison gardée", || e.notices(0).iter().any(|n| n.stopped));
 }
 
 #[test]
@@ -673,4 +676,42 @@ fn manette_qui_clignote_ne_noie_pas_les_messages() {
     until("annonce", || {
         e.notices(0).last().unwrap().text.contains("déconnectée")
     });
+}
+
+#[test]
+fn inventaire_garde_un_moment_sortie_active() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
+    let count = || w.lock().unwrap().infos;
+    e.slots().unwrap();
+    e.slots().unwrap();
+    assert_eq!(count(), 8);
+    e.set_mode(Mode::Output).unwrap();
+    let first = e.slots().unwrap().len();
+    assert_eq!(e.slots().unwrap().len(), first);
+    assert_eq!(count(), 12);
+    // Manette perdue : l'inventaire est refait, même sortie active.
+    w.lock().unwrap().pads[0] = None;
+    until("perte", || !frame(&e).connected);
+    assert_eq!(e.slots().unwrap().len(), first - 1);
+    assert_eq!(count(), 16);
+    e.set_mode(Mode::Analysis).unwrap();
+    e.slots().unwrap();
+    assert_eq!(count(), 20);
+}
+
+#[test]
+fn autre_manette_ecartee_est_signalee_puis_reprise_si_rebranchee() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, pad(0.2, 0.0, 1)], "native");
+    e.set_mode(Mode::Output).unwrap();
+    until("lecture", || frame(&e).slot == Some(0));
+    assert_eq!(frame(&e).aside, None);
+    w.lock().unwrap().pads[0] = None;
+    until("manette écartée", || frame(&e).aside == Some(3));
+    assert!(!frame(&e).connected);
+    // Débranchée : plus rien à proposer. Rebranchée : c'est un choix, elle est reprise.
+    w.lock().unwrap().pads[3] = None;
+    until("plus rien", || frame(&e).aside.is_none());
+    w.lock().unwrap().pads[3] = pad(0.2, 0.0, 2);
+    until("reprise", || frame(&e).slot == Some(3));
+    assert_eq!(frame(&e).aside, None);
 }

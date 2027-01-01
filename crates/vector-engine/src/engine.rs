@@ -1,7 +1,7 @@
 //! Boucle de traitement, indépendante de l'affichage.
 //!
 //! Un fil dédié lit, transforme et transmet. L'interface consulte le dernier état publié :
-//! elle ne peut ni ralentir ni bloquer une entrée au-delà d'un verrou de quelques dizaines de ns.
+//! le verrou partagé est court, et pris après l'envoi.
 use crate::io::{Input, Output, OutputError, Reading, SlotInfo, SLOTS};
 use crate::win::{raise_thread_priority, Ticker};
 use serde::{Deserialize, Serialize};
@@ -55,6 +55,8 @@ const RETRY_FOR: Duration = Duration::from_secs(2);
 /// En deçà, la coupure est brève : un seul message par période, pour ne pas chasser les autres.
 const BRIEF: Duration = Duration::from_millis(200);
 const BRIEF_EVERY: Duration = Duration::from_secs(10);
+/// Durée de l'inventaire des emplacements, sortie active et manette toujours là.
+const SLOTS_FOR: Duration = Duration::from_secs(5);
 const OBSERVE_EVERY: Duration = Duration::from_millis(8);
 /// Au-delà, on considère que le système sort de veille ou a été suspendu.
 const RESUME_GAP: Duration = Duration::from_secs(2);
@@ -80,6 +82,8 @@ pub struct Notice {
     pub id: u64,
     pub level: &'static str,
     pub text: String,
+    /// La sortie vient d'être coupée pour cette raison, sans que la personne l'ait demandé.
+    pub stopped: bool,
 }
 
 /// Déroulé de la dernière activation de la sortie, pour comprendre un échec à distance.
@@ -102,6 +106,7 @@ struct Live {
     mode: Mode,
     slot: Option<u32>,
     virtual_slot: Option<u32>,
+    aside: Option<u32>,
     connected: bool,
     raw: PadState,
     trace: PadTrace,
@@ -134,6 +139,9 @@ enum Recording {
 
 impl Live {
     fn notice(&mut self, level: &'static str, text: impl Into<String>) {
+        self.push_notice(level, text, false);
+    }
+    fn push_notice(&mut self, level: &'static str, text: impl Into<String>, stopped: bool) {
         self.notice_id += 1;
         if self.notices.len() >= 20 {
             self.notices.remove(0);
@@ -142,6 +150,7 @@ impl Live {
             id: self.notice_id,
             level,
             text: text.into(),
+            stopped,
         });
     }
     fn clear_stats(&mut self) {
@@ -167,6 +176,8 @@ pub struct Frame {
     pub connected: bool,
     pub slot: Option<u32>,
     pub virtual_slot: Option<u32>,
+    /// Autre manette déjà là quand la lue a disparu, sortie active : elle n'est pas reprise d'office.
+    pub aside: Option<u32>,
     pub raw: PadState,
     pub trace: PadTrace,
     pub observed: Option<PadState>,
@@ -233,6 +244,7 @@ impl Engine {
             mode: Mode::Analysis,
             slot: None,
             virtual_slot: None,
+            aside: None,
             connected: false,
             raw: PadState::default(),
             trace: PadTrace::default(),
@@ -275,6 +287,7 @@ impl Engine {
             next_scan: now,
             retry: None,
             announce: None,
+            slots: None,
             brief_after: now,
             next_observe: now,
             last_packet: None,
@@ -365,12 +378,13 @@ impl Engine {
     }
 
     pub fn frame(&self, side: Side, since: u64, max: usize) -> Frame {
+        let mut trail = Vec::with_capacity(max.min(256)); // avant le verrou, que le fil de lecture attend
         let l = lock(&self.live);
         let total = l.trail.total();
         let since = if since > total { 0 } else { since }; // statistiques remises à zéro
         let n = (total - since).min(l.trail.len() as u64) as usize;
         let step = n.div_ceil(max.clamp(1, 2000)).max(1);
-        let trail: Vec<[f64; 5]> = l
+        let points = l
             .trail
             .since(since)
             .enumerate()
@@ -384,8 +398,8 @@ impl Engine {
                     f64::from(v[2]),
                     f64::from(v[3]),
                 ]
-            })
-            .collect();
+            });
+        trail.extend(points);
         let recorded = match l.recording {
             Some(Recording::Calib(_, s)) => l.recorder.count(s),
             _ => l.capture.len(),
@@ -397,6 +411,7 @@ impl Engine {
             connected: l.connected,
             slot: l.slot,
             virtual_slot: l.virtual_slot,
+            aside: l.aside,
             raw: l.raw,
             trace: l.trace,
             observed: l.observed,
@@ -536,6 +551,8 @@ struct Worker {
     retry: Option<(u32, Instant)>,
     /// Perte pas encore annoncée, et moment de le faire.
     announce: Option<Instant>,
+    /// Dernier inventaire, réutilisé quelques secondes quand la sortie est active.
+    slots: Option<(Instant, Vec<SlotInfo>)>,
     /// Prochaine coupure brève annoncée.
     brief_after: Instant,
     next_observe: Instant,
@@ -561,6 +578,7 @@ impl Worker {
         let ticker = Ticker::default();
         let mut previous = Instant::now();
         let mut deadline = previous;
+        let mut late = 0u32;
         while !self.stop.load(Ordering::Acquire) {
             if self.emergency.swap(false, Ordering::AcqRel) {
                 self.emergency();
@@ -582,7 +600,7 @@ impl Worker {
                     // Windows peut réattribuer les emplacements : ne pas risquer de relire la sortie.
                     self.release_output();
                     self.enter(Mode::Analysis);
-                    self.say(
+                    self.say_stopped(
                         "warn",
                         "Sortie arrêtée après une veille ou une suspension. Réactivez-la si besoin.",
                     );
@@ -616,8 +634,15 @@ impl Worker {
             if deadline <= after {
                 deadline = after;
                 lock(&self.live).overruns += 1;
-                std::thread::yield_now();
+                // Trop lent pour la cadence demandée : céder la place, sans tourner à vide.
+                late += 1;
+                if late.is_multiple_of(20) {
+                    ticker.wait(Duration::from_micros(500));
+                } else {
+                    std::thread::yield_now();
+                }
             } else {
+                late = 0;
                 ticker.wait((deadline - after).min(period));
             }
         }
@@ -631,11 +656,16 @@ impl Worker {
         lock(&self.live).notice(level, text);
     }
 
+    /// Message d'une sortie coupée : l'interface le garde affiché jusqu'à la prochaine activation.
+    fn say_stopped(&self, level: &'static str, text: impl Into<String>) {
+        lock(&self.live).push_notice(level, text, true);
+    }
+
     fn crashed(&mut self) {
         self.release_output();
         self.current = None;
         self.enter(Mode::Analysis);
-        self.say(
+        self.say_stopped(
             "error",
             "Le moteur s’est arrêté sur une erreur interne. La sortie est coupée : redémarrez VECTOR.",
         );
@@ -657,7 +687,7 @@ impl Worker {
 
     fn enter(&mut self, m: Mode) {
         self.mode = m;
-        (self.retry, self.announce) = (None, None);
+        (self.retry, self.announce, self.slots) = (None, None, None);
         self.next_observe = Instant::now();
         self.pipe.reset();
         self.last_seen = None;
@@ -886,7 +916,18 @@ impl Worker {
                 let _ = tx.send(ok);
             }
             Cmd::Slots(tx) => {
-                let v = (0..SLOTS).filter_map(|s| self.input.info(s)).collect();
+                // Sortie active : pas d'interrogations rapprochées. Un emplacement vide peut répondre lentement,
+                // sur le fil même qui lit la manette.
+                let now = Instant::now();
+                let known = self
+                    .slots
+                    .take()
+                    .filter(|(t, _)| self.mode == Mode::Output && now - *t < SLOTS_FOR);
+                let (t, v) = known.unwrap_or_else(|| {
+                    let v = (0..SLOTS).filter_map(|s| self.input.info(s)).collect();
+                    (now, v)
+                });
+                self.slots = Some((t, v.clone()));
                 let _ = tx.send(v);
             }
         }
@@ -905,6 +946,8 @@ impl Worker {
                 found = Some(s);
             }
         }
+        let aside = (0..SLOTS).find(|&s| self.avoid[s as usize] && Some(s) != self.virtual_slot);
+        lock(&self.live).aside = aside.filter(|_| found.is_none());
         found
     }
 
@@ -913,6 +956,7 @@ impl Worker {
         self.current = None;
         self.retry = None;
         self.announce = None;
+        self.slots = None;
         self.last_packet = None;
         self.last_seen = None;
         self.pipe.reset();
@@ -922,6 +966,7 @@ impl Worker {
         let mut l = lock(&self.live);
         l.connected = self.mode == Mode::Simulation;
         l.slot = None;
+        l.aside = None;
         l.raw = PadState::default();
         l.trace = PadTrace::default();
         l.recording = None;
@@ -972,6 +1017,7 @@ impl Worker {
             }
             if let Some(s) = self.current {
                 self.retry = None;
+                self.slots = None;
                 self.last_packet_at = now;
                 let brief = self.announce.take().is_some();
                 let quiet = brief && now < self.brief_after;
@@ -980,6 +1026,7 @@ impl Worker {
                 }
                 let mut l = lock(&self.live);
                 l.slot = Some(s);
+                l.aside = None;
                 if !brief {
                     l.notice(
                         "ok",
@@ -1013,7 +1060,7 @@ impl Worker {
             Err(e) => {
                 self.release_output();
                 self.enter(Mode::Analysis);
-                self.say("error", format!("{} Retour en lecture seule.", e.message()));
+                self.say_stopped("error", format!("{} Retour en lecture seule.", e.message()));
                 None
             }
         }

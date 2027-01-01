@@ -4,13 +4,13 @@
   import Ext from '../lib/Ext.svelte';
   import Icon from '../lib/Icon.svelte';
   import { MODE_LABEL, SHAPES, CURVES } from '../lib/labels';
+  import NoPad from '../lib/NoPad.svelte';
   import Pad from '../lib/Pad.svelte';
   import PadView from '../lib/PadView.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import { pct } from '../lib/format';
 
   let v = $derived(app.view);
-  let dev = $derived(app.system?.devices.find((d) => d.xinput) ?? app.system?.devices[0]);
   let l = $derived(app.draft.left);
   let r = $derived(app.draft.right);
   const sum = (s: typeof l): string => {
@@ -26,11 +26,11 @@
     <div class="dim3"><Segmented label="Vue de la manette" value={app.settings.pad3d ? '3d' : '2d'} options={[{ id: '2d', label: '2D' }, { id: '3d', label: '3D', hint: 'Wolverine V4 Pro en volume. Utilise davantage la carte graphique.' }]} onchange={(v) => void app.saveSettings({ pad3d: v === '3d' })} /></div>
   </div>
   <div class="info">
-    <h1>{app.mode === 'simulation' ? 'Simulation' : v?.connected ? (dev?.name ?? 'Manette XInput') : app.unread ? 'Manette branchée, mais illisible' : 'Branchez une manette'}</h1>
+    <h1>{app.mode === 'simulation' ? 'Simulation' : v?.connected ? app.padName : app.unread ? 'Manette branchée, mais illisible' : app.absent && app.absent.title !== 'Aucune manette' ? app.absent.title : 'Branchez une manette'}</h1>
     <p class="dim">
       {#if app.mode === 'simulation'}{app.system?.slots.length ? 'Une manette est branchée. Quittez la simulation pour l’utiliser.' : 'Mouvements de démonstration : aucune manette n’est lue et rien n’est transmis.'}
       {:else if v?.connected}Emplacement {(v.slot ?? 0) + 1}, mode {MODE_LABEL[app.mode].toLowerCase()}. Cliquez sur une zone de la manette pour la régler.
-      {:else if app.slot >= 0}La recherche est limitée à l’emplacement {app.slot + 1}. <button class="link" onclick={() => app.chooseSlot(-1)}>Chercher partout</button>
+      {:else if app.absent?.act}<NoPad />
       {:else if app.unread}Windows voit « {app.unread.name} », dans un mode que VECTOR ne lit pas. Il faut une manette compatible Xbox (XInput). Sur la Wolverine, choisissez le mode PC XInput, voyant vert. <Ext to="troubleshooting">Dépannage</Ext>
       {:else}VECTOR détecte automatiquement les manettes compatibles Xbox (XInput). La Wolverine doit être en mode PC XInput, voyant vert.{/if}
     </p>

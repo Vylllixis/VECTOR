@@ -41,7 +41,7 @@ npm run installateur
 Pour le parcours complet, débranchez les manettes et n'utilisez pas un terminal administrateur : WebView2 y ferme le port
 de débogage.
 
-`tools/vector-verify` est un projet séparé : ses tests se lancent dans son dossier.
+`tools/vector-verify` est un projet séparé : ses tests et `cargo clippy --all-targets -- -D warnings` se lancent dans son dossier.
 
 ## Règles du projet
 

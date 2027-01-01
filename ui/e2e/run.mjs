@@ -281,7 +281,7 @@ try {
     await reads('Zone morte haute', '0,0');
     // Gâchette raccourcie par une butée, jouée à la place du moteur : 2 % au repos, 45 % à fond.
     await a.ev("const real=window.fetch,t0=performance.now();window.realFetch=real;window.fetch=async(u,...r)=>{const got=await real.call(window,u,...r);if(!String(u).endsWith('/frame')||!got.ok)return got;const f=await got.json();f.raw.lt=performance.now()-t0<4000?0.02:0.45;return new Response(JSON.stringify(f),{status:got.status,headers:got.headers})}");
-    await a.until('gâchette simulée', "return document.querySelector('.bars .mono').innerText.startsWith('2')");
+    await a.until('gâchette simulée', "return /^2\\s*%/.test(document.querySelector('.bars .mono').innerText)");
     await a.click('Régler sur ma gâchette');
     await shot('gachette-mesure');
     await a.until('mesurée', "return /course réelle, de 2\\s%\\sà 45\\s%/.test(document.querySelector('.toasts').innerText)", 12000);

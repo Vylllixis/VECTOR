@@ -84,7 +84,7 @@ Sortie nulle sous 10⁻¹² ; dénominateurs bornés ; NaN et infinis remplacés
 
 - Centre : médiane par axe. Zone morte proposée : max(P99 du bruit, erreur de retour) × 1,25.
 - Circularité : écart-type / moyenne des rayons maximaux sur 36 secteurs de 10°. Au moins 90 % doivent être parcourus.
-- Un passage plus court de 15 % que ses deux bords (20 % au-delà de 20° de large) est signalé comme un creux, s'il fait 40° au plus, et n'entre pas dans la zone morte extérieure proposée.
+- Un passage plus court de 15 % que ses deux bords (20 % au-delà de 20° de large) est signalé comme un creux, s'il tient dans quatre secteurs entiers (40 à 60° selon sa position). Il n'entre pas dans la zone morte extérieure proposée, mais ses bords en pente y entrent. Plus large, il compte comme la butée, avec un message.
 - Erreur de retour : médiane du dernier quart de la capture. Une capture encore en mouvement, ou sans poussée, est refusée.
 - Écart-type de population ; percentiles par interpolation linéaire.
 - « États non lus » : sauts du compteur XInput. Ce compteur n'avance que si l'état change.

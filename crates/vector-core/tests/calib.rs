@@ -73,6 +73,26 @@ fn creux_seuils() {
         .map(|r| if *r == 1.0 { 1.2 } else { *r })
         .collect();
     assert!(dips(&v).is_empty());
+    // Même collé au creux.
+    let mut v = ring(7, 1, 0.7);
+    v[8] = 0.0;
+    assert_eq!(dips(&v), [7]);
+    // Bords en pente, puis fond irrégulier : un creux étroit est trouvé en entier, un large jamais à moitié.
+    let shape = |low: &[f64]| {
+        let mut v = vec![1.0; SECTORS];
+        v[10..10 + low.len()].copy_from_slice(low);
+        dips(&v)
+    };
+    assert_eq!(shape(&[0.8, 0.7, 0.8]), [10, 11, 12]);
+    assert_eq!(shape(&[0.84, 0.6, 0.82]), [10, 11, 12]);
+    assert_eq!(shape(&[0.8, 0.7, 0.7, 0.8]), [11, 12]);
+    for last in [0.7, 0.7133, 0.7147, 0.72, 0.75] {
+        assert!(shape(&[0.7, 0.7, 0.7, 0.7, last]).is_empty(), "{last}");
+        assert!(
+            shape(&[last, 0.7, 0.7, 0.7, 0.7, last]).is_empty(),
+            "{last}"
+        );
+    }
     // Bords en pente : le fond reste trouvé.
     let mut v = ring(7, 2, 0.7);
     (v[6], v[9]) = (0.9, 0.9);
@@ -172,6 +192,33 @@ fn directions_mesurees_et_nommees_une_a_une() {
             let e = with(Vec2::ZERO, step, push(k)).unwrap_err();
             assert!(e.contains(&format!("vers {}", names[k])), "{e}");
         }
+    }
+}
+
+/// Un creux de 50° aux bords décalés ne remplit que quatre secteurs ; à 70°, il compte toujours comme la butée.
+#[test]
+fn creux_selon_sa_position_reelle() {
+    let turn = |from: f64, to: f64| {
+        let v = (0..7200u32).map(move |i| {
+            let deg = f64::from(i) * 0.05 + 0.025;
+            polar(
+                Vec2::ZERO,
+                if deg > from && deg < to { 0.7 } else { 1.0 },
+                deg,
+            )
+        });
+        with(Vec2::ZERO, Step::Rotation, v).unwrap()
+    };
+    assert_eq!(turn(43.0, 93.0).dips, [5, 6, 7, 8]);
+    for shift in 0..10 {
+        let from = 40.0 + f64::from(shift);
+        let r = turn(from, from + 70.0);
+        assert!(r.dips.is_empty() && r.proposal.deadzone.outer_x == 0.3);
+        assert!(
+            r.notes.iter().any(|n| n.contains("large zone : 70 %")),
+            "{:?}",
+            r.notes
+        );
     }
 }
 

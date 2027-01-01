@@ -115,7 +115,9 @@ fn bezier_toujours_croissante() {
         for y1 in steps {
             for x2 in steps {
                 for y2 in steps {
-                    let c = CompiledCurve::new(&bezier([x1, y1, x2, y2]));
+                    let b = bezier([x1, y1, x2, y2]);
+                    assert!(b.warnings().is_empty());
+                    let c = CompiledCurve::new(&b);
                     let mut last = 0.0;
                     for i in 0..=200 {
                         let y = c.eval(f64::from(i) / 200.0);

@@ -104,7 +104,7 @@ fn way(sector: usize) -> &'static str {
     WAYS[((sector as f64 + 0.5) / SECTORS as f64 * 8.0).round() as usize % 8]
 }
 
-/// Creux de 40° au plus, nettement plus courts que la butée des deux côtés. Une butée, même usée ou carrée, varie
+/// Creux de quatre secteurs entiers au plus (40 à 60° selon sa position), nettement plus courts que la butée des deux côtés. Une butée, même usée ou carrée, varie
 /// progressivement : un tel creux vient presque toujours d'un tour mal appuyé. Près de 1, rien n'est douteux.
 pub fn dips(sectors: &[f64]) -> Vec<usize> {
     let n = sectors.len();
@@ -114,10 +114,11 @@ pub fn dips(sectors: &[f64]) -> Vec<usize> {
         for w in 1..=4 {
             let run = || (i..i + w).map(at);
             let top = run().fold(0.0, f64::max);
-            // Le voisin peut être un bord en pente : le suivant compte alors aussi. Resté au fond, il
-            // fait partie d'un creux plus large, jugé dans une autre fenêtre.
+            // Le voisin peut être un bord en pente, ou ne pas avoir été parcouru : le suivant compte alors aussi.
+            // Resté près du fond, il fait partie d'un creux plus large, jugé dans une autre fenêtre.
+            let bottom = run().fold(f64::MAX, f64::min);
             let side = |near: f64, far: f64| {
-                if near > 1.02 * top {
+                if near == 0.0 || near > 1.1 * bottom {
                     near.max(far)
                 } else {
                     near
@@ -283,10 +284,14 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     {
         notes.push(format!("Vers {}, le stick est allé nettement moins loin que juste à côté : {:.0} %. Ce creux n’est pas compté dans la correction. Recommencez en gardant le stick appuyé contre le bord ; s’il revient, la butée est abîmée à cet endroit.", way(i), sectors[i] * 100.0));
     }
-    let weakest = (0..SECTORS)
+    let (short, weakest) = (0..SECTORS)
         .filter(|i| reach[*i] > 0.0 && !low.contains(i))
-        .map(|i| reach[i])
-        .fold(f64::MAX, f64::min);
+        .map(|i| (i, reach[i]))
+        .fold((0, f64::MAX), |m, v| if v.1 < m.1 { v } else { m });
+    // Trop large pour être écarté, mais rien ne distingue une usure d'un stick mal appuyé : la personne, elle, le sait.
+    if weakest < 0.85 * s.median {
+        notes.push(format!("Vers {}, le stick va nettement moins loin sur une large zone : {:.0} %. Si vous ne l’y appuyiez pas contre le bord, refaites la rotation avant d’appliquer.", way(short), weakest * 100.0));
+    }
     if weakest < 0.995 {
         let o = ((1.0 - weakest + 0.005) * 1000.0).ceil() / 1000.0;
         proposal.deadzone.outer_x = o.min(0.3);

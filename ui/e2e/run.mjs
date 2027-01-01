@@ -263,6 +263,38 @@ try {
     }
     await a.size(1360, 860);
   });
+  await test('Ctrl+S : valeur tapée comprise, réglage modifié pendant l’écriture conservé', async () => {
+    await a.click('Stick Lab');
+    if (!(await a.ev("return !!document.querySelector('aside select')"))) await a.click('Panneau de réglages');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    const saved = async () => (await a.inv('profiles')).find((p) => p.id === 'mon-r-glage').left;
+    await a.ev("const e=document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]');e.focus();e.select()");
+    await a.cmd('Input.insertText', { text: '7,5' });
+    await a.key('s', 'KeyS', CTRL); // sans Entrée ni Tab
+    await a.until('enregistré', "return !document.querySelector('.dirty')");
+    assert.equal((await saved()).deadzone.innerX, 0.075);
+    // Un second réglage part dans le même instant que l'enregistrement.
+    await select('aside select', 'circle');
+    await a.until('modifié', "return !!document.querySelector('.dirty')");
+    await a.ev("dispatchEvent(new KeyboardEvent('keydown',{key:'s',code:'KeyS',ctrlKey:true}));const e=document.querySelector('aside select');e.value='diamond';e.dispatchEvent(new Event('change',{bubbles:true}))");
+    await sleep(600);
+    assert.equal((await saved()).output.kind, 'circle');
+    assert.equal(await a.ev("return document.querySelector('aside select').value"), 'diamond');
+    assert.equal(await a.ev("return !!document.querySelector('.dirty')"), true);
+    await a.key('s', 'KeyS', CTRL);
+    await a.until('tout est enregistré', "return !document.querySelector('.dirty')");
+    assert.equal((await saved()).output.kind, 'diamond');
+  });
+  await test('erreur visible dans un dialogue ouvert', async () => {
+    await a.click('Profils');
+    await a.until('profils', "return document.querySelector('h1')?.innerText==='Profils'");
+    await a.ev("[...document.querySelectorAll('.list button')].filter(b=>b.textContent.trim()==='Dupliquer').at(-1).click()");
+    await a.until('dialogue', "return !!document.querySelector('dialog input')");
+    await a.ev("const e=document.querySelector('dialog input');e.value='   ';e.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog form').requestSubmit()");
+    await a.until('erreur', "return !!document.querySelector('dialog [role=alert]')?.innerText");
+    await shot('dialogue-erreur');
+    await closeDialog();
+  });
   await test('animations réduites et accent', async () => {
     const s = (await a.inv('boot')).settings;
     await a.click('Paramètres');

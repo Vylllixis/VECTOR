@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const target = 'x86_64-pc-windows-gnu';
+const target = 'x86_64-pc-windows-msvc';
 const meta = (cwd) => JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--locked', '--filter-platform', target], { cwd, maxBuffer: 1e9 }));
 const comps = new Map();
 for (const dir of [root, join(root, 'tools', 'vector-verify')]) {

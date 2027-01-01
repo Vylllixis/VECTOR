@@ -32,6 +32,8 @@ Un réglage non enregistré n'est pas perdu si VECTOR ou Windows s'arrête bruta
 **Partager** donne un code à copier dans une conversation, sur Discord par exemple. Votre ami le colle dans **Importer un profil**, page Profils :
 il peut coller le message entier, VECTOR y trouve le code. Un code incomplet ou invalide est refusé, et un profil existant n'est jamais remplacé.
 
+<img src="images/partager.png" width="760" alt="Fenêtre de partage : le code du profil et le bouton Copier le code.">
+
 **Créer un fichier**, au même endroit, range le profil en `.vector.json` dans `%LOCALAPPDATA%\VECTOR\exports` : le lien **Ouvrir le dossier des exports**
 vous y mène. Utile comme sauvegarde, ou si le code est trop long pour un message. Il s'importe avec **Choisir un fichier…**.
 

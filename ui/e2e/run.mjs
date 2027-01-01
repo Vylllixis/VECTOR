@@ -282,6 +282,9 @@ try {
     await a.until('page', "return !!document.querySelector('[aria-label=\"A devient\"]')");
     await select('[aria-label="A devient"]', '1');
     await a.until('avertissement', "return document.querySelector('.note.warn')?.innerText.includes('Plus aucun bouton')");
+    // Le signal de test appuie sur les boutons l'un après l'autre.
+    await a.until('appuis', "return [...document.querySelectorAll('tbody td.mono')].some(c=>Number(c.innerText)>0)", 15000);
+    assert.ok((await a.inv('presses')).every((k) => k.quick === 0), 'aucun rebond dans le signal de test');
     await shot('boutons');
   });
   await test('enregistrement, historique et comparaison', async () => {
@@ -601,6 +604,7 @@ try {
     await now(b.id, 'native');
     press();
     await now('native', b.id);
+    await a.until('un seul message', "return [...document.querySelectorAll('.toast')].filter(t=>t.innerText.includes('Profil actif')).map(t=>t.innerText.includes('Native')).join()==='true'");
     const p = structuredClone((await a.inv('boot')).profiles.find((x) => x.id === 'native'));
     p.left.curve.strength = 0.321;
     await a.inv('apply_draft', { profile: p, dirty: true });

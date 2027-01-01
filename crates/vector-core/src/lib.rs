@@ -6,6 +6,7 @@ pub mod calib;
 pub mod curve;
 pub mod measure;
 pub mod pipeline;
+pub mod presses;
 pub mod profile;
 pub mod shape;
 pub mod sim;

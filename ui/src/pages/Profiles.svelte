@@ -7,6 +7,7 @@
   import { date, pct } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
+  import Shapes from '../lib/Shapes.svelte';
   import Toggle from '../lib/Toggle.svelte';
   import type { Profile, Rule } from '../lib/types';
 
@@ -153,7 +154,7 @@
 
 {#snippet table(a: Profile, b: Profile, title: string)}
   {@const rows = diff(a, b)}
-  {#if rows.length}<table><thead><tr><th>Réglage</th><th>Actuel</th><th>{title}</th></tr></thead><tbody>{#each rows as r (r.path)}<tr><td>{r.path}</td><td class="mono">{r.a}</td><td class="mono">{r.b}</td></tr>{/each}</tbody></table>
+  {#if rows.length}<Shapes {a} {b} {title} /><table><thead><tr><th>Réglage</th><th>Actuel</th><th>{title}</th></tr></thead><tbody>{#each rows as r (r.path)}<tr><td>{r.path}</td><td class="mono">{r.a}</td><td class="mono">{r.b}</td></tr>{/each}</tbody></table>
   {:else}<p class="dim">Les réglages sont identiques.</p>{/if}
 {/snippet}
 

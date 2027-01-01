@@ -200,6 +200,10 @@ try {
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
     await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Comparer').click()");
     await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
+    // Les deux contours sont tracés, et diffèrent : carré enregistré contre profil Precision.
+    await a.until('dessins', "return document.querySelectorAll('dialog figure path.a').length>=2");
+    assert.equal(await a.ev("const f=document.querySelector('dialog figure');return f.querySelector('path.a').getAttribute('d')!==f.querySelector('path.b').getAttribute('d')"), true);
+    assert.match(await text('dialog figure'), /vise 1,00 actuellement, 0,\d\d avec/);
     await shot('profils-comparaison');
     await closeDialog();
     // Une version de l'historique montre ce qu'elle changerait, sans rien restaurer.

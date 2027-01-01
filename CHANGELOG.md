@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.10.0] - 2027-01-01
+
+Des thèmes, les nouveautés lisibles dans VECTOR, et un raccourci pour comparer deux profils en jeu.
+Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
+
 ### Ajouté
 - Thèmes : VECTOR, Noir, Graphite, Nuit violette, Clair, Sable, ou selon Windows. Les graphiques et la barre de titre suivent.
 - Couleur d'accent au choix, en plus des six proposées. Elle est ajustée à l'écran si elle se lit mal sur le thème.

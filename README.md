@@ -38,6 +38,8 @@ Pas de manette sous la main ? Le mode **Simulation** permet de tout essayer.
 |---|---|
 | <img src="docs/images/accueil.png" alt="Accueil : la manette en 3D suit vos gestes."> | <img src="docs/images/courbes.png" alt="Éditeur de courbe à points libres."> |
 | La manette en 3D suit vos gestes | La courbe se dessine point par point |
+| <img src="docs/images/themes.png" alt="Choix du thème et de la couleur d'accent, en Nuit violette."> | <img src="docs/images/stick-lab-clair.png" alt="Le Stick Lab avec le thème Clair."> |
+| Six thèmes, et la couleur de votre choix | Le même Stick Lab, en clair |
 
 ## À savoir
 

@@ -2,6 +2,8 @@
 
 **Paramètres**, **Apparence**. Chaque choix s'applique tout de suite, graphiques et barre de titre compris, et reste d'une fois sur l'autre.
 
+<img src="images/themes.png" width="760" alt="Page Paramètres : le choix du thème et de la couleur d'accent, ici en Nuit violette.">
+
 ## Thèmes
 
 | Thème | Fond |
@@ -15,6 +17,8 @@
 | **Selon Windows** | VECTOR ou Clair, d'après le mode des applications choisi dans Windows |
 
 Avec un **thème de contraste** de Windows, ce sont les couleurs de Windows qui s'affichent, sauf dans les graphiques.
+
+<img src="images/stick-lab-clair.png" width="760" alt="Le Stick Lab avec le thème Clair.">
 
 ## Couleur d'accent
 

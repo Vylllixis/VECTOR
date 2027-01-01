@@ -1,10 +1,11 @@
 ﻿<#
 .SYNOPSIS
   Essaie l'installateur de bout en bout : installation, lancement, mise à jour, désinstallation.
+  -Ancien : installateur de la dernière version publiée, point de départ de la mise à jour.
 .DESCRIPTION
   Installe réellement VECTOR et efface ses données : réservé à une machine jetable, comme un exécuteur GitHub.
 #>
-param([Parameter(Mandatory)][string]$Setup, [string]$Captures)
+param([Parameter(Mandatory)][string]$Setup, [string]$Captures, [string]$Ancien)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Cet essai modifie la session Windows : il ne tourne que sur un exécuteur GitHub.' }
 
@@ -23,8 +24,8 @@ function Wait-Until([scriptblock]$Test, [int]$Seconds = 30) {
     while (-not (& $Test)) { if ((Get-Date) -gt $end) { return $false }; Start-Sleep -Milliseconds 250 }
     $true
 }
-function Install([string[]]$More = @()) {
-    $p = Start-Process $Setup -ArgumentList (@('/S') + $More) -PassThru
+function Install([string[]]$More = @(), [string]$File = $Setup) {
+    $p = Start-Process $File -ArgumentList (@('/S') + $More) -PassThru
     if (-not $p.WaitForExit(180000)) { throw 'Installateur bloqué' }
     Assert ($p.ExitCode -eq 0) "installateur terminé, code $($p.ExitCode)"
 }
@@ -79,6 +80,14 @@ Write-Host 'ok   parcours complet'
 
 Remove-Item $policy -Recurse
 
+$new = (Get-ItemProperty $key).DisplayVersion
+if ($Ancien) {
+    Write-Host '--- Retour à la dernière version publiée'
+    Uninstall
+    Install -File $Ancien
+    $old = (Get-ItemProperty $key).DisplayVersion
+    Write-Host "     départ : $old, arrivée : $new"
+}
 Write-Host '--- Mise à jour, VECTOR ouvert'
 $p = Start-Process $exe -PassThru
 $null = $p.Handle # sans cette lecture, le code de sortie serait perdu
@@ -90,6 +99,13 @@ Install
 Assert ($p.HasExited) 'ancienne version fermée'
 Assert ($p.ExitCode -eq 0) "fermeture normale et non forcée, code $($p.ExitCode)"
 Assert ((Get-Print) -eq $before) 'données conservées après la mise à jour'
+Assert ((Get-ItemProperty $key).DisplayVersion -eq $new -and (Get-Item $exe).VersionInfo.ProductVersion -eq $new) "version $new en place"
+$p = Start-Process $exe -PassThru
+Assert (Wait-Until { $p.Refresh(); $p.MainWindowHandle -ne 0 }) 'nouvelle version ouverte avec les données de l’ancienne'
+Start-Sleep 3
+$null = $p.CloseMainWindow()
+Assert ($p.WaitForExit(15000)) 'nouvelle version refermée'
+Assert (-not (Get-ChildItem $data -Recurse -File | Where-Object Name -Match 'illisible|ecarte')) 'aucune donnée mise à l’écart'
 
 Write-Host '--- Désinstallation'
 Uninstall

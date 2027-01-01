@@ -20,7 +20,16 @@
   let trails = $state(true);
   let frozen = $state(false);
   let panel = $state(innerWidth >= 1000);
-  let wide = innerWidth >= 1000;
+  let wide = $state(innerWidth >= 1000);
+  let toggle: HTMLButtonElement;
+  /** Fenêtre étroite : le panneau couvre le graphique, Échap le referme. Dans un champ, Échap annule d'abord la frappe. */
+  const closable = (el: HTMLElement): void =>
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || wide || e.defaultPrevented || (e.target as HTMLElement).dataset.draft === 'true') return;
+      e.preventDefault();
+      panel = false;
+      toggle.focus();
+    });
   let chain = $state(false);
   let v = $derived(app.view);
   let t = $derived(v?.trace[app.side]);
@@ -73,7 +82,7 @@
     <button class="btn icon" aria-pressed={trails} aria-label="Trajectoire récente" use:tip={'Trajectoire de la dernière seconde'} onclick={() => (trails = !trails)}><Icon name="curves" /></button>
     <button class="btn icon" aria-pressed={frozen} aria-label="Figer le graphique" use:tip={'Figer l’affichage. Le moteur continue.'} onclick={() => (frozen = !frozen)}><Icon name={frozen ? 'play' : 'pause'} /></button>
     <button class="btn icon" aria-label="Effacer les tracés et mesures" use:tip={'Effacer trajectoire, densité et mesures'} onclick={() => { clearTrail(); void api.resetStats(); }}><Icon name="reset" /></button>
-    <button class="btn icon" aria-pressed={panel} aria-label="Panneau de réglages" use:tip={'Afficher ou masquer les réglages'} onclick={() => (panel = !panel)}><Icon name="panel" /></button>
+    <button class="btn icon" bind:this={toggle} aria-pressed={panel} aria-label="Panneau de réglages" use:tip={'Afficher ou masquer les réglages'} onclick={() => (panel = !panel)}><Icon name="panel" /></button>
   </div>
 
   <div class="plot">
@@ -105,12 +114,12 @@
     </ul>{/if}
   </div>
 
-  {#if panel}<aside aria-label="Réglages du {SIDE_LABEL[app.side].toLowerCase()}">
+  {#if panel}<aside use:closable aria-label="Réglages du {SIDE_LABEL[app.side].toLowerCase()}">
     {#if analysis}<div class="hintbar">Mode Analyse : les réglages ne sont pas appliqués. <button class="btn" onclick={() => app.setMode('preview')}>Prévisualiser</button></div>{/if}
     <StickSettings />
   </aside>{/if}
 
-  <div class="readout">
+  <div class="readout" inert={panel && !wide}>
     {#if t && v}
       <dl>
         <div class="in"><dt>Entrée X</dt><dd>{signed(t.raw.x)}</dd></div>

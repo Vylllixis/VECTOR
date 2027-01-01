@@ -66,7 +66,11 @@ export async function launch(exe, { port = 9333, data, extra = '' } = {}) {
     inv: (name, args = {}) => ev(`return await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(name)}, ${JSON.stringify(args)})`),
     /** Clique sur le premier élément interactif visible portant ce libellé. */
     click: (label) => ev(`const l=${JSON.stringify(label)};const e=[...document.querySelectorAll('button,summary,[role=button]')].find(b=>b.offsetParent!==null||b instanceof SVGElement?(b.getAttribute('aria-label')===l||b.textContent.trim()===l):false);if(!e)throw new Error('introuvable : '+l);e.dispatchEvent(new MouseEvent('click',{bubbles:true}));`),
-    key: async (key, code, modifiers = 0) => { for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key, code, modifiers, windowsVirtualKeyCode: key === 'Tab' ? 9 : key.toUpperCase().charCodeAt(0) }); },
+    /** Vraies touches : avec le bon code, le navigateur exécute aussi leur action par défaut. */
+    key: async (key, code, modifiers = 0) => {
+      const vk = { Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, F5: 116 }[key] ?? key.toUpperCase().charCodeAt(0);
+      for (const type of ['keyDown', 'keyUp']) await cmd('Input.dispatchKeyEvent', { type, key, code, modifiers, windowsVirtualKeyCode: vk, ...(key === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
+    },
     size: (width, height, scale = 1) => cmd('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false }),
     shot: async (file) => { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, Buffer.from((await cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64')); },
     /** Demande de fermeture normale, sans forcer. */

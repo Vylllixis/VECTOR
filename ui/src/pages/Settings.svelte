@@ -4,6 +4,7 @@
   import Segmented from '../lib/Segmented.svelte';
   import Toggle from '../lib/Toggle.svelte';
   import Ext from '../lib/Ext.svelte';
+  import { picker } from '../lib/picker';
   import { SIGNALS } from '../lib/labels';
   import type { Settings, Signal } from '../lib/types';
   const accents = [['#54D6FF', 'Cyan'], ['#7AA2FF', 'Bleu'], ['#4FE3C1', 'Turquoise'], ['#B8E986', 'Vert tendre'], ['#FFA86B', 'Orange'], ['#F1F5F9', 'Blanc']] as const;
@@ -18,7 +19,7 @@
     <section class="section" style="border-top:0;padding-top:0">
       <h2>Lecture</h2>
       <label class="line"><span>Manette à lire<br /><span class="dim small">Automatique suit la première manette détectée, jamais la sortie de VECTOR.</span></span>
-        <select class="select" value={app.slot} onchange={(e) => void app.chooseSlot(Number(e.currentTarget.value))}><option value={-1}>Automatique</option>{#if app.slot >= 0 && !slots.some((s) => s.slot === app.slot)}<option value={app.slot}>Emplacement {app.slot + 1} (vide)</option>{/if}{#each slots as s (s.slot)}<option value={s.slot} disabled={s.slot === app.view?.virtualSlot}>Emplacement {s.slot + 1}{s.slot === app.view?.virtualSlot ? ' (sortie VECTOR)' : ''}</option>{/each}</select></label>
+        <select class="select" use:picker value={app.slot} onchange={(e) => void app.chooseSlot(Number(e.currentTarget.value))}><option value={-1}>Automatique</option>{#if app.slot >= 0 && !slots.some((s) => s.slot === app.slot)}<option value={app.slot}>Emplacement {app.slot + 1} (vide)</option>{/if}{#each slots as s (s.slot)}<option value={s.slot} disabled={s.slot === app.view?.virtualSlot}>Emplacement {s.slot + 1}{s.slot === app.view?.virtualSlot ? ' (sortie VECTOR)' : ''}</option>{/each}</select></label>
       <label class="line"><span>Lectures par seconde<br /><span class="dim small">Plus élevé : moins d’états manqués, plus de processeur. 1 000 convient à la plupart des usages.</span></span>
         <select class="select" value={app.settings.rateHz} onchange={async (e) => { const list = e.currentTarget; if (!(await app.saveSettings({ rateHz: Number(list.value) }))) list.value = String(app.settings.rateHz); }}>{#each [250, 500, 1000, 2000] as r (r)}<option value={r}>{r} Hz</option>{/each}</select></label>
       <label class="line"><span>Signal de simulation<br /><span class="dim small">Même séquence à chaque lancement.</span></span>
@@ -43,6 +44,7 @@
         <tr><td><code>Ctrl+Z</code> <code>Ctrl+Y</code></td><td>Annuler, rétablir un réglage</td></tr>
         <tr><td><code>Ctrl+S</code></td><td>Enregistrer le profil</td></tr>
         <tr><td><code>Ctrl+plus</code> <code>Ctrl+moins</code> <code>Ctrl+0</code></td><td>Agrandir, réduire ou rétablir la taille de l’interface</td></tr>
+        <tr><td><code>Échap</code></td><td>Fermer le dernier message</td></tr>
         <tr><td><code>Ctrl+1</code> à <code>Ctrl+9</code></td><td>Changer de page</td></tr>
       </tbody></table>
       <p class="dim small" style="margin-top:14px">VECTOR {app.version} · <Ext to="help">Aide et documentation</Ext></p>

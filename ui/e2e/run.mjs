@@ -145,6 +145,9 @@ try {
     await a.until('rayon', "return document.querySelectorAll('aside circle.h')[2].getAttribute('aria-valuenow')==='0.8'");
     const v = await a.ev("return [...document.querySelectorAll('aside circle.h')].map(c=>c.getAttribute('aria-valuenow'))");
     for (const i of [2, 6, 10, 14]) assert.equal(v[i], '0.8');
+    // Un seul arrêt de tabulation ; gauche passe au point suivant, que règle le champ exact.
+    await a.key('ArrowLeft', 'ArrowLeft');
+    await a.until('point suivant', "const h=[...document.querySelectorAll('aside circle.h')];return h.indexOf(document.activeElement)===3&&h.filter(c=>c.getAttribute('tabindex')==='0').length===1&&!!document.querySelector('[aria-label=\"Rayon à 67,5°, valeur exacte\"]')");
     await shot('lab-libre');
   });
   await test('éditeur de courbe : points, clavier, suppression', async () => {
@@ -215,7 +218,9 @@ try {
   await test('fermeture avec brouillon : confirmation, puis rester', async () => {
     a.askClose();
     await a.until('confirmation', "return document.querySelector('dialog')?.innerText.includes('Quitter sans enregistrer')");
-    await a.click('Rester dans VECTOR');
+    // Alt+F4 puis Entrée par réflexe : le choix sans perte a le focus.
+    assert.equal(await a.ev('return document.activeElement.textContent.trim()'), 'Rester dans VECTOR');
+    await a.key('Enter', 'Enter');
     await a.until('fermé', "return !document.querySelector('dialog')");
     await a.click('Abandonner les modifications');
     await a.until('propre', "return !document.querySelector('.dirty')");
@@ -391,12 +396,35 @@ try {
     await a.key('Escape', 'Escape');
     await a.until('effacé', `return ${spoken}===''`);
   });
+  await test('clavier seul : rien ne change ni ne se perd par surprise', async () => {
+    await a.ev('window.__reste = 1');
+    await a.key('F5', 'F5');
+    await sleep(500);
+    assert.equal(await a.ev('return window.__reste'), 1, 'page rechargée');
+    // Une flèche sur la liste fermée l'ouvre, sans activer le profil voisin.
+    await a.ev("document.querySelector('.prof select').focus()");
+    await a.key('ArrowDown', 'ArrowDown');
+    await sleep(400);
+    await a.ev('document.activeElement.blur()');
+    assert.equal((await a.inv('boot')).settings.activeProfile, 'mon-r-glage');
+    const inner = '[aria-label="Intérieure, valeur exacte"]';
+    await a.ev(`const e=document.querySelector('${inner}');e.focus();e.select()`);
+    await a.cmd('Input.insertText', { text: '20' });
+    await a.key('ArrowUp', 'ArrowUp');
+    await a.until('ajustée depuis la valeur tapée', `return document.querySelector('${inner}').value==='20,1'`);
+    await a.key('z', 'KeyZ', CTRL);
+    await a.until('annulé sans quitter le champ', `return document.querySelector('${inner}').value==='7,5'&&!document.querySelector('.dirty')`);
+    await a.key('7', 'Digit7', CTRL);
+    await a.until('contenu prêt à défiler', "return document.querySelector('h1')?.innerText==='Diagnostic'&&document.activeElement.classList.contains('page')");
+  });
   await test('débutant : indisponibilités expliquées, sortie de la simulation proposée', async () => {
     const acts = ".list li:first-child .acts button";
     await a.click('Profils');
     await a.until('liste', `return !!document.querySelector('${acts}')`);
     await a.ev(`document.querySelector('${acts}[aria-label^=Supprimer]').click()`);
     await a.until('raison', "return document.querySelector('.toasts').innerText.includes('ne peut pas être supprimé')");
+    await a.key('Escape', 'Escape');
+    await a.until('message fermé', "return !document.querySelector('.toasts').innerText.includes('ne peut pas être supprimé')");
     assert.equal(await a.ev("return !!document.querySelector('dialog')"), false);
     await a.inv('set_signal', { signal: 'rotation', seed: 1 });
     await a.click('Calibration');

@@ -133,7 +133,7 @@
 <div class="page">
   <header>
     <div class="grow"><h1>Calibration</h1><p>Cinq captures puis une analyse. La correction est logicielle, facultative et annulable : la manette n’est pas modifiée.</p></div>
-    {#if step < 0 || step === 5}<Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => { app.side = s; report = null; step = -1; }} />{/if}
+    {#if step < 0}<Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => (app.side = s)} />{/if}
   </header>
 
   <ol class="steps">
@@ -170,7 +170,7 @@
         </tbody></table>
         <div style="height:210px"><Polar sectors={r.sectors} /></div>
         <ul class="notes">{#each r.notes as n (n)}<li>{n}</li>{/each}</ul>
-        <div class="row wrap"><button class="btn primary" onclick={apply}>Appliquer au brouillon</button><button class="btn" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" />Annuler</button><button class="btn ghost" onclick={() => (step = -1)}>Recommencer</button></div>
+        <div class="row wrap"><button class="btn primary" onclick={apply}>Appliquer au brouillon</button><button class="btn" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" />Annuler</button><button class="btn ghost" onclick={() => (step = -1)}>Recommencer</button><button class="btn ghost" onclick={() => { app.side = app.side === 'left' ? 'right' : 'left'; step = -1; }}>Calibrer l’autre stick</button></div>
         <p class="dim small">Ces valeurs portent sur les données fournies par Windows. Un réglage déjà actif dans Synapse, comme une zone morte, y est inclus.</p>
       {/if}
       {#if failure}<div class="note error" role="alert"><Icon name="error" /><span>{failure}</span></div>{/if}

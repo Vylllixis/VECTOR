@@ -8,6 +8,7 @@ pub mod maj;
 pub mod masquage;
 pub mod reprise;
 pub mod store;
+pub mod suivi;
 pub mod vigem;
 pub mod win;
 pub mod xinput;

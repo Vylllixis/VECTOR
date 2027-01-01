@@ -3,13 +3,14 @@
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
   import Act from '../lib/Act.svelte';
-  import { num, pct, signed } from '../lib/format';
+  import { date, num, pct, signed } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import { CALIB, SIDE_LABEL } from '../lib/labels';
   import Polar from '../lib/Polar.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import StickPlot from '../lib/StickPlot.svelte';
-  import type { CalibReport } from '../lib/types';
+  import { drift, same, trendWords } from '../lib/trend';
+  import type { CalibEntry, CalibReport } from '../lib/types';
   import { calibWords, gameWords } from '../lib/verdict';
 
   /** -1 : pas commencé. 0 à 4 : captures. 5 : résultats. */
@@ -25,6 +26,24 @@
   /** Change à chaque arrêt : une réponse tardive du moteur ne s'applique pas à la tentative suivante. */
   let attempt = 0;
   let cur = $derived(CALIB[step]);
+  /** Calibrations gardées, et pourquoi elles ne se lisent pas. */
+  let kept = $state.raw<CalibEntry[]>([]);
+  let keptError = $state('');
+  let erasing = $state(false);
+  let past = $derived(same(kept, app.side, app.padName));
+  const load = async (f: () => Promise<CalibEntry[]>): Promise<void> => {
+    try {
+      kept = await f();
+      keptError = '';
+    } catch (e) {
+      keptError = String(e);
+    }
+  };
+  void load(api.calibrations);
+  const erase = async (): Promise<void> => {
+    erasing = false;
+    await load(async () => (await api.clearCalibrations(), []));
+  };
 
   const stop = (): void => {
     clearInterval(timer);
@@ -89,6 +108,7 @@
       if (done === 4) {
         report = r;
         step = 5;
+        if (source !== 'simulation') void load(() => api.keepCalibration(app.side, app.padName));
         return;
       }
     } catch (e) {
@@ -133,6 +153,20 @@
   }
 </script>
 
+{#snippet history()}
+  {#if keptError}<div class="note warn"><Icon name="warn" /><span>{keptError}</span></div>{/if}
+  {#if past.length}
+    <h3>Suivi de ce stick</h3>
+    <p>{trendWords(past)}</p>
+    <table class="past"><thead><tr><th>Date</th><th>Écart du centre</th><th>Tremblement</th><th>Retour</th></tr></thead>
+      <tbody>{#each past.slice(0, 10) as e (e.at)}<tr><td>{date(e.at)}</td><td class="mono">{pct(drift(e))}</td><td class="mono">{pct(e.noise)}</td><td class="mono">{pct(e.release)}</td></tr>{/each}</tbody></table>
+    <p class="dim small">« {app.padName} », gardé sur ce PC seulement. Deux manettes du même modèle sont confondues, et un réglage changé dans Synapse fausse la comparaison.</p>
+  {/if}
+  {#if kept.length || keptError}
+    <div class="row wrap">{#if erasing}<span>Effacer toutes les mesures, des deux sticks et de toutes les manettes ?</span><button class="btn" onclick={erase}>Effacer</button><button class="btn ghost" onclick={() => (erasing = false)}>Garder</button>{:else}<button class="btn ghost" onclick={() => (erasing = true)}>Effacer le suivi</button>{/if}</div>
+  {/if}
+{/snippet}
+
 {#snippet fake(text: string)}<div class="note warn"><Icon name="warn" /><span>{text}</span></div>{/snippet}
 
 <div class="page">
@@ -153,6 +187,7 @@
         {#if app.mode === 'simulation'}{@render fake('Simulation en cours : vous pouvez découvrir les étapes, mais seule une vraie manette peut être calibrée.')}{/if}
         <p class="dim">Comptez environ une minute. Commencez manette posée, sans toucher le stick.</p>
         <Act kind="primary" why={app.errors.length > 0 && REFUSED} onclick={begin}>Commencer</Act>
+        {@render history()}
       {:else if cur}
         <div class="stack" aria-live="polite"><h2 tabindex="-1">{cur.title}</h2>
           <p class="big">{cur.text}</p></div>
@@ -179,6 +214,7 @@
         <ul class="notes">{#each r.notes as n (n)}<li>{n}</li>{/each}</ul>
         <div class="row wrap"><button class="btn primary" onclick={apply}>Appliquer au brouillon</button><button class="btn" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" />Annuler</button><button class="btn ghost" onclick={() => (step = -1)}>Recommencer</button><button class="btn ghost" onclick={() => { app.side = app.side === 'left' ? 'right' : 'left'; step = -1; }}>Calibrer l’autre stick</button></div>
         <p class="dim small">Ces valeurs portent sur les données fournies par Windows. Un réglage déjà actif dans Synapse, comme une zone morte, y est inclus.</p>
+        {#if source !== 'simulation'}{@render history()}{/if}
       {/if}
       {#if failure}<div class="note error" role="alert"><Icon name="error" /><span>{failure}</span></div>{/if}
     </div>

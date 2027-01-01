@@ -23,6 +23,9 @@
   let last = '';
   let art: MapArt | null = null;
   let artId = 0;
+  /** Fond déjà dessiné, et ce dont il dépend : il ne change qu'avec un réglage ou la taille du graphique. */
+  const back = document.createElement('canvas');
+  let backDeps: unknown[] = [];
   /** Souris au-dessus du graphique, en pixels du canevas. */
   let mouse: { x: number; y: number } | null = null;
 
@@ -80,38 +83,56 @@
     const split = view === 'split' || view === 'density';
     const panels: ('both' | 'input' | 'output')[] = split ? ['input', 'output'] : [view === 'input' ? 'input' : view === 'output' ? 'output' : 'both'];
     const stacked = split && h > w;
-    panels.forEach((kind, i) => {
+    const plots = panels.map((kind, i): [typeof kind, Plot] => {
       const pw = split && !stacked ? w / 2 : w;
       const ph = stacked ? h / 2 : h;
-      const p: Plot = { ctx, w: pw, h: ph, cx: (stacked ? 0 : i * pw) + pw / 2, cy: (stacked ? i * ph : 0) + ph / 2, r: Math.max(20, Math.min(pw, ph) / 2 - 26) };
+      return [kind, { ctx, w: pw, h: ph, cx: (stacked ? 0 : i * pw) + pw / 2, cy: (stacked ? i * ph : 0) + ph / 2, r: Math.max(20, Math.min(pw, ph) / 2 - 26) }];
+    });
+    const other = app.comparePreview;
+    const background = (kind: 'both' | 'input' | 'output', p: Plot): void => {
       grid(p, polar);
       if (art && shape && view !== 'density') {
         if (kind !== 'output') zones(p, art, shape.limit, kind === 'input');
         else mesh(p, art, cOut);
       }
-      const analysis = frame?.mode === 'analysis';
-      if (view === 'density') {
-        if (dens) heat(p, dens[kind === 'input' ? 0 : 1], kind === 'input' ? cIn : cOut);
-      }
+      if (view === 'density' && dens) heat(p, dens[kind === 'input' ? 0 : 1], kind === 'input' ? cIn : cOut);
       if (shape) {
         if (kind !== 'output') {
           contour(p, shape.limit, cIn, { dash: [4, 4], width: 1.25 });
         }
         if (kind !== 'input') {
           contour(p, shape.target, cOut, { width: 1.75 });
-          if (app.comparePreview) contour(p, app.comparePreview.contours.target, '#f1f5f9', { dash: [2, 5], width: 1.25 });
+          if (other) contour(p, other.contours.target, '#f1f5f9', { dash: [2, 5], width: 1.25 });
         }
       }
       if (split) {
+        const { ctx } = p;
         ctx.fillStyle = '#a0aec0';
         ctx.font = '12px "Segoe UI Variable Text", "Segoe UI", sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.fillText(kind === 'input' ? 'Entrée' : 'Sortie calculée', p.cx - pw / 2 + 12, p.cy - ph / 2 + 8);
+        ctx.fillText(kind === 'input' ? 'Entrée' : 'Sortie calculée', p.cx - p.w / 2 + 12, p.cy - p.h / 2 + 8);
       }
+    };
+    const deps = [view, polar, canvas.width, canvas.height, stacked, devicePixelRatio, cIn, cOut, art, shape, other, view === 'density' ? dens : null];
+    if (deps.some((d, i) => d !== backDeps[i])) {
+      backDeps = deps;
+      const b = back.getContext('2d');
+      if (!b) return;
+      back.width = canvas.width; // efface aussi
+      back.height = canvas.height;
+      b.setTransform(ctx.getTransform());
+      for (const [kind, p] of plots) background(kind, { ...p, ctx: b });
+    }
+    ctx.save();
+    ctx.resetTransform();
+    ctx.drawImage(back, 0, 0);
+    ctx.restore();
+    const analysis = frame?.mode === 'analysis';
+    for (const [kind, p] of plots) {
       if (!frame?.connected || view === 'density') {
         if (kind !== 'output') look(p, cIn, cOut);
-        return;
+        continue;
       }
       if (trails) {
         if (kind !== 'output') trail(p, pts, 1, cIn, lastT, seconds);
@@ -130,7 +151,7 @@
       if (kind !== 'output') marker(p, s.raw, 'ring', cIn);
       if (kind !== 'input' && frame.observed) marker(p, frame.observed[app.side], 'cross', color('--ok'));
       if (kind !== 'output') look(p, cIn, cOut);
-    });
+    }
   }
 
   /** Sonde : ce que donnerait le stick à l'endroit pointé, sans manette. */

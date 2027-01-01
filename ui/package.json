@@ -6,7 +6,8 @@
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --compiler-warnings class_directive_deprecated:ignore,action_deprecated:ignore,const_tag_deprecated:ignore",
     "build": "vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "installateur": "cd .. && tauri build --ci --config src-tauri/tauri.installateur.conf.json"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
@@ -14,6 +15,7 @@
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tauri-apps/cli": "2.13.1",
     "@types/three": "0.188.0",
     "svelte": "5.63.0",
     "svelte-check": "4.8.2",

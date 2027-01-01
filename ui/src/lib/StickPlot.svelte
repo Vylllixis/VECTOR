@@ -191,6 +191,9 @@
 
   onMount(() => {
     const off = onFrame(paint);
+    // Carte graphique redémarrée, après une veille par exemple : le fond gardé est vide, il faut le refaire.
+    const redo = (): void => void ((backDeps = []), (last = ''));
+    for (const c of [canvas, back]) c.addEventListener('contextrestored', redo);
     const id = setInterval(() => {
       if (view === 'density' && !frozen && !app.minimized) api.density(app.side).then((d) => ((dens = d), densId++)).catch(() => {});
     }, 250);

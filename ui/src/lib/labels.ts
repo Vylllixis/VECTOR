@@ -10,13 +10,13 @@ export const SIDE_LABEL: Record<Side, string> = { left: 'Stick gauche', right: '
 
 export const SHAPES: { id: ShapeKind; label: string; hint: string }[] = [
   { id: 'native', label: 'Native', hint: 'Garde le contour d’entrée' },
-  { id: 'circle', label: 'Cercle', hint: 'Norme limitée à 1' },
+  { id: 'circle', label: 'Cercle', hint: 'Même distance dans toutes les directions' },
   { id: 'hybrid', label: 'Cercle–carré', hint: 'Transition continue' },
   { id: 'square', label: 'Carré', hint: 'Diagonales jusqu’à (1 ; 1)' },
   { id: 'roundedSquare', label: 'Carré arrondi', hint: 'Coins au rayon réglable' },
   { id: 'octagon', label: 'Octogone', hint: 'Huit côtés' },
-  { id: 'diamond', label: 'Losange', hint: 'Diagonales réduites à 0,71' },
-  { id: 'ellipse', label: 'Ellipse', hint: 'Deux demi-axes' },
+  { id: 'diamond', label: 'Losange', hint: 'Diagonales réduites à 0,5 par axe' },
+  { id: 'ellipse', label: 'Ellipse', hint: 'Largeur et hauteur séparées' },
   { id: 'superellipse', label: 'Superellipse', hint: 'Exposant réglable' },
   { id: 'free', label: 'Forme libre', hint: 'Rayon par angle' },
 ];
@@ -29,7 +29,7 @@ export const CURVES: { id: CurveKind; label: string; hint: string }[] = [
   { id: 'cubic', label: 'Cubique', hint: 'Mélange avec x³' },
   { id: 'exponential', label: 'Exponentielle', hint: 'Départ très lent' },
   { id: 'logarithmic', label: 'Logarithmique', hint: 'Départ très rapide' },
-  { id: 'points', label: 'Points libres', hint: 'Interpolation monotone' },
+  { id: 'points', label: 'Points libres', hint: 'Votre courbe, point par point' },
   { id: 'bezier', label: 'Bézier', hint: 'Deux poignées' },
 ];
 export const DEADZONES: { id: DeadzoneMode; label: string; hint: string }[] = [

@@ -98,7 +98,7 @@
       <tr><td>Arrêt d’urgence Ctrl+Alt+F12</td><td>{sys?.hotkey ? 'Prêt, y compris en jeu' : 'Indisponible : raccourci pris par un autre logiciel. Utilisez le bouton Arrêter.'}</td></tr>
     </tbody></table>
     {#if app.mode === 'output' && slots > 1}
-      <div class="note warn"><Icon name="warn" /><span>VECTOR voit une autre manette en plus de sa propre sortie. Sans masquage, un jeu les voit aussi et peut réagir deux fois ou croire à deux joueurs. Avec HidHide, seul « vector-verify liste » montre ce que voit un jeu : il doit afficher une seule manette. <Ext to="outputGuide">Marche à suivre</Ext></span></div>
+      <div class="note warn"><Icon name="warn" /><span>VECTOR voit une autre manette en plus de sa propre sortie. Sans masquage, un jeu les voit aussi et peut réagir deux fois ou croire à deux joueurs. Avec HidHide, seul « .\vector-verify liste » montre ce que voit un jeu : il doit afficher une seule manette. <Ext to="outputGuide">Marche à suivre</Ext></span></div>
     {:else if slots > 1}
       <div class="note warn"><Icon name="warn" /><span>{slots} manettes XInput sont visibles. Si une seule est branchée, un autre outil (Steam Input, DS4Windows, reWASD) crée probablement une manette virtuelle.</span></div>
     {:else if ms360 && app.mode !== 'output'}
@@ -109,7 +109,7 @@
 
   <section class="section">
     <h2>Mesurer le stick</h2>
-    <p>Démarrez, puis laissez le stick au repos pour mesurer drift et bruit, tournez-le en butée pour la circularité, ou relâchez-le plusieurs fois pour le retour au centre. 60 000 lectures au maximum, soit une minute à 1 000 Hz.</p>
+    <p>Une mesure par question. Stick lâché, sans y toucher : décalage du centre (drift) et tremblement. Tours complets en butée : circularité. Relâchements répétés : retour au centre. 60 000 lectures au maximum, soit une minute à 1 000 Hz.</p>
     <div class="row wrap"><Segmented label="Stick" value={app.side} options={[{ id: 'left', label: 'Gauche' }, { id: 'right', label: 'Droit' }]} onchange={(s) => { if (!measuring) app.side = s; }} />
       <Act kind={measuring ? '' : 'primary'} why={!app.view?.connected && `${app.absent?.text ?? 'Aucune manette détectée.'} La simulation permet aussi d’essayer.`} onclick={toggleMeasure}>{measuring ? 'Terminer et analyser' : 'Démarrer la mesure'}</Act>
       {#if measuring}<span class="mono dim">{app.view?.recorded ?? 0} lectures</span>{/if}</div>

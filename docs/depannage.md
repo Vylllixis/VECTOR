@@ -6,6 +6,7 @@
 | M1 à M6 ne réagissent pas | Normal, Windows ne les distingue pas. Associez-les à un bouton standard dans Synapse. |
 | Mes réglages n'ont aucun effet en jeu | Normal sans la sortie. Voir [Sortie vers les jeux](sortie.md). |
 | Le jeu reçoit deux manettes | La vraie et la virtuelle sont visibles. Voir [le masquage](sortie.md#3-masquer-la-manette-aux-jeux). |
+| La sortie s'est arrêtée seule | Normal après une veille, un changement d'utilisateur ou un bureau à distance fermé. **Sortie coupée : pourquoi ?**, en haut à droite, donne la raison. Réactivez-la si besoin. |
 | Steam change la manette | Désactivez Steam Input pour ce jeu. VECTOR n'a pas besoin de Steam. |
 | La cadence de paquets semble faible | Windows ne compte que les changements : tournez le stick en continu. |
 | VECTOR ne s'ouvre pas | Un message indique la cause. Vérifiez que « Microsoft Edge WebView2 Runtime » est dans les applications installées. |
@@ -26,9 +27,9 @@ cd $env:LOCALAPPDATA\Programs\VECTOR
 .\vector-verify.exe liste
 ```
 
-[Toutes ses commandes](../tools/vector-verify/README.md)
+`.\vector-verify --aide` affiche toutes ses commandes. Pour un contrôle complet : [procédure détaillée](../tools/vector-verify/README.md).
 
 ## Revenir au fonctionnement d'origine
 
-VECTOR ne modifie jamais la manette. Appuyez sur `Ctrl+Alt+F12` ou fermez VECTOR : la manette virtuelle disparaît.
+VECTOR ne modifie jamais la manette. Cliquez **Arrêter la sortie**, appuyez sur `Ctrl+Alt+F12` ou fermez VECTOR : la manette virtuelle disparaît.
 Si la vraie manette reste invisible, c'est HidHide qui la masque : décochez « Enable device hiding », puis rebranchez-la.

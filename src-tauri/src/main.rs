@@ -13,9 +13,9 @@ use vector_core::Profile;
 use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
 use vector_engine::win::{
-    error_box, running_executables, MessageThread, SingleInstance, WINDOW_CLASS,
+    error_box, running_executables, session_on_screen, MessageThread, SingleInstance, WINDOW_CLASS,
 };
-use vector_engine::{vigem::Vigem, xinput::XInput, Engine};
+use vector_engine::{engine::Mode, vigem::Vigem, xinput::XInput, Engine};
 
 type DraftWriter = Box<dyn Fn(Option<&Profile>) -> Result<(), String> + Send>;
 
@@ -138,6 +138,9 @@ fn background(handle: tauri::AppHandle) {
     loop {
         std::thread::park_timeout(Duration::from_secs(2));
         app.flush_draft();
+        if app.engine.mode() == Mode::Output && !session_on_screen() {
+            app.engine.session_away();
+        }
         for w in std::mem::take(&mut app.store().warnings) {
             app.engine.notify("warn", w);
         }
@@ -260,11 +263,18 @@ fn main() {
             }
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 let app = w.state::<Arc<App>>();
+                app.store().log("fermeture demandée");
                 if app.dirty.load(Ordering::Relaxed) && !app.closing.swap(true, Ordering::Relaxed) {
                     api.prevent_close();
                     let _ = w.unminimize();
                     let _ = w.emit("confirm-close", ());
                 }
+            }
+            // Avant la destruction de l'affichage, qui peut traîner : aucune sortie sans fenêtre pour l'arrêter.
+            tauri::WindowEvent::Destroyed => {
+                let app = w.state::<Arc<App>>();
+                app.engine.shutdown();
+                app.store().log("fenêtre fermée, moteur arrêté");
             }
             _ => {}
         })

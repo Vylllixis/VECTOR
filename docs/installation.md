@@ -25,7 +25,12 @@ depuis cette page.
 
 ## Mettre à jour
 
-Ouvrez le nouvel installateur : il ferme VECTOR et remplace l'ancienne version. Vos données sont conservées.
+Ouvrez le nouvel installateur : il ferme VECTOR, qui demande d'abord quoi faire de réglages non enregistrés, et remplace l'ancienne version. Vos données sont conservées.
+Si VECTOR vous pose une question, répondez-y d'abord : après dix secondes, l'installateur propose de forcer la fermeture.
+
+Vers la 0.8.0 ou une version plus ancienne, l'installateur conseille « Désinstaller avant d'installer ». Choisissez **Ne pas désinstaller** :
+c'est suffisant. Si vous désinstallez quand même, ne cochez pas la suppression des données.
+
 VECTOR ne cherche jamais de mise à jour tout seul, puisqu'il n'utilise pas le réseau.
 
 ## Où sont mes données ?
@@ -41,7 +46,7 @@ même endroit que lui. Sinon, fermez VECTOR et copiez vous-même son contenu dan
 ## Désinstaller
 
 Dans Windows : **Paramètres**, **Applications installées**, **VECTOR**, **Désinstaller**. Vos profils restent sur le PC,
-sauf si vous cochez la suppression des données.
+sauf si vous cochez la suppression des données. Elle efface aussi l'historique et les exports : copiez ailleurs ceux à garder.
 
 ViGEmBus et HidHide sont indépendants. Si vous les avez installés, retirez-les au même endroit, après avoir désactivé
 le masquage de la manette dans HidHide.

@@ -17,11 +17,12 @@ Sans manette, choisissez **Simulation** en haut : un signal de test bouge à sa 
 
 ## 3. Régler le stick
 
-Passez en **Prévisualisation** et ouvrez **Stick Lab**. Le cercle bleu est votre geste, le losange violet la sortie.
+Passez en **Prévisualisation** et ouvrez **Stick Lab**. Sans manette, restez en **Simulation** : vos réglages y sont aussi appliqués. Le cercle bleu est votre geste, le losange violet la sortie.
 
 <img src="images/stick-lab.png" width="760" alt="Stick Lab : zone morte en orange au centre, directions calées en vert.">
 
-**Je veux…**, en haut des réglages, ouvre directement le bon endroit :
+**Je veux…**, en haut des réglages, se déplie et mène au bon endroit. En fenêtre étroite, affichez d'abord les réglages avec le dernier
+bouton en haut à droite du Stick Lab.
 
 | Vous voulez | Utilisez |
 |---|---|
@@ -30,6 +31,9 @@ Passez en **Prévisualisation** et ouvrez **Stick Lab**. Le cercle bleu est votr
 | Des diagonales qui vont plus loin | **Forme de sortie**, cercle-carré ou carré |
 | Aller parfaitement droit en visant presque droit | **Aimant d'angle** : près d'un axe, le stick se cale dessus |
 | Ignorer les petits écarts sur l'autre axe, même stick poussé à fond | **Zones mortes**, mode axial, puis intérieure |
+
+Après une **calibration**, cliquez **Appliquer au brouillon**, essayez, puis enregistrez. Si une zone morte est proposée, elle est radiale et
+remplace votre mode actuel.
 
 Vous jouez sans la sortie de VECTOR ? **Calibration** donne aussi une zone morte à essayer dans les réglages du jeu. C'est un point
 de départ calculé sur votre manette, pas une valeur vérifiée dans chaque jeu.
@@ -40,6 +44,19 @@ Le fond du graphique montre l'effet réel du réglage : il est calculé par le m
 
 `Ctrl+S`. Le profil **Native** est verrouillé et sert de référence : VECTOR vous propose un nouveau nom.
 
+## Les mots de VECTOR
+
+| Mot | Sens |
+|---|---|
+| Brouillon | Vos réglages en cours, pas encore enregistrés. Ils agissent déjà sur ce que VECTOR affiche. |
+| Zone morte | Petit mouvement ignoré autour du centre. Radiale : un rond. Axiale : chaque axe est traité seul. |
+| Drift | Stick lâché qui n'indique pas exactement le centre |
+| Norme | Distance au centre : 0 au repos, environ 1 en butée |
+| P99 | 99 % des mesures sont sous cette valeur |
+| Dispersion du rayon | De combien la butée varie selon la direction. 0 % : un cercle parfait |
+| XInput | La façon dont Windows présente une manette Xbox aux jeux |
+| Synapse | Le logiciel de Razer pour la Wolverine |
+
 ## Raccourcis
 
 | Touches | Action |
@@ -48,7 +65,7 @@ Le fond du graphique montre l'effet réel du réglage : il est calculé par le m
 | `Ctrl+S` | Enregistrer le profil |
 | `Ctrl+Z`, `Ctrl+Y` | Annuler, rétablir |
 | `Ctrl+1` à `Ctrl+9` | Changer de page |
-| `Échap` | Fermer le dernier message, ou le panneau de réglages en fenêtre étroite |
+| `Échap` | Fermer le dernier message, ou le panneau de réglages depuis celui-ci, en fenêtre étroite |
 | Flèches, sur le graphique du Stick Lab | Lire la sortie calculée en un point |
 | `Ctrl+molette`, `Ctrl++`, `Ctrl+-`, `Ctrl+0` | Agrandir, réduire, taille normale |
 

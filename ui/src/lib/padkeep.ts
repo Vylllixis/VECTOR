@@ -25,15 +25,22 @@ export function borrowPad(host: HTMLElement): Kept {
     kept = k;
   }
   host.prepend(kept.canvas);
+  void kept.pad.then((p) => p.resume(), () => {});
   return kept;
 }
 
-/** Rend la manette. `now` : la vue 3D vient d'être désactivée, rien n'est gardé. */
-export function returnPad(k: Kept, host: HTMLElement, now: boolean): void {
+/** La vue 3D vient d'être désactivée : rien n'est gardé, sauf si le Stick Lab l'affiche encore. */
+export function releasePad(): void {
+  if (!kept || kept.canvas.isConnected) return;
+  clearTimeout(timer);
+  drop(kept);
+}
+
+/** Rend la manette : elle attend un moment la page suivante. */
+export function returnPad(k: Kept, host: HTMLElement): void {
   if (kept !== k || k.canvas.parentElement !== host) return; // perdue, ou déjà affichée ailleurs
   k.canvas.remove();
-  if (now) return drop(k);
-  void k.pad.then((p) => p.look('front', true), () => {}); // la prochaine page la retrouve de face
+  void k.pad.then((p) => p.pause(), () => {});
   clearTimeout(timer);
   timer = window.setTimeout(() => drop(k), KEEP_MS);
 }

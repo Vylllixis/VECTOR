@@ -47,7 +47,7 @@
     return () => {
       ctl.abort();
       off();
-      returnPad(k, host, !app.settings.pad3d);
+      returnPad(k, host);
     };
   });
 

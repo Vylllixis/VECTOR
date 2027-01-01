@@ -573,6 +573,13 @@ try {
     await sleep(300);
     assert.ok(back.length > 60000 && (await pic()) !== back, 'manette figée ou vide au retour');
     assert.equal(loads(), 1, 'modèle rechargé');
+    // Désactivée, la 3D rend sa mémoire tout de suite : la réactiver recharge le modèle.
+    await a.click('2D');
+    await a.until('dessin 2D', "return !document.querySelector('.pad canvas')");
+    await sleep(300);
+    await a.click('3D');
+    await a.until('modèle rechargé', "return !!document.querySelector('.pad canvas.ready')", 15000);
+    assert.equal(loads(), 2, 'modèle gardé malgré la désactivation');
     assert.equal((await a.inv('boot')).settings.pad3d, true);
   });
   await test('aucune erreur JavaScript ni requête externe', () => {

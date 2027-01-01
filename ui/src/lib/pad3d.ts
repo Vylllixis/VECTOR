@@ -196,6 +196,16 @@ export class Pad3D {
     this.dirty = true;
   }
 
+  /** Hors de la page : une rotation commencée ne doit pas continuer sur un canevas sans taille. */
+  pause(): void {
+    this.ctl.disconnect();
+  }
+  resume(): void {
+    this.ctl.disconnect();
+    this.ctl.connect(this.canvas);
+    this.look('front', true);
+  }
+
   /** Positionne les pièces. Aucune interpolation : l'image montre l'état reçu. */
   pose(p: Pad): void {
     const k = `${p.left.x},${p.left.y},${p.right.x},${p.right.y},${p.lt},${p.rt},${p.buttons}`;

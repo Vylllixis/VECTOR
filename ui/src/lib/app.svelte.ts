@@ -1,5 +1,7 @@
 import { listen } from '@tauri-apps/api/event';
+import { tick } from 'svelte';
 import { api } from './api';
+import { releasePad } from './padkeep';
 import { ResponseMap } from './response';
 import type { Frame, Mode, Notice, Profile, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, TrailPoint, TriggerConfig } from './types';
 
@@ -396,6 +398,7 @@ class AppState {
     if (ok) {
       this.settings = { ...this.settings, ...change }; // le profil actif a pu changer pendant l'écriture
       this.applyLook();
+      if (change.pad3d === false) void tick().then(releasePad); // après le retrait de la vue
       if ('compareProfile' in change) await this.refreshCompare();
     }
     return !!ok;

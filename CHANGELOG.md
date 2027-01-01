@@ -9,6 +9,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
   reste visible en pointillés. Un profil B choisi garde la priorité.
 - Calibration et Diagnostic disent en phrases ce que fait le stick : où il s'arrête, de combien il rebondit, où il va le moins
   loin. La calibration donne aussi une zone morte à essayer dans le jeu, pour jouer sans la sortie de VECTOR.
+- Partage de profils : note modifiable, lien vers le dossier des exports, et avertissement si l'export laisse de côté des
+  réglages en cours. Un profil importé qui corrige le centre d'une autre manette peut être remis à zéro.
 - Historique d'un profil : « Différences » montre ce qu'une version changerait avant de la restaurer.
 
 ### Modifié

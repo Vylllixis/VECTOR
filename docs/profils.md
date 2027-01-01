@@ -29,6 +29,11 @@ Un réglage non enregistré n'est pas perdu si VECTOR ou Windows s'arrête bruta
 **Exporter** crée un fichier `.vector.json` dans `%LOCALAPPDATA%\VECTOR\exports`. Votre ami utilise le bouton d'import de la
 page Profils. Un fichier invalide est refusé, et un profil existant n'est jamais remplacé.
 
+- Seule la version **enregistrée** part dans le fichier. VECTOR le dit si des réglages sont encore en cours.
+- **Nom et note** permet d'expliquer un réglage : la note part avec le fichier.
+- Un profil calibré contient le centre corrigé de la manette de son auteur. À l'import, VECTOR propose de le remettre à zéro.
+  Faites ensuite votre propre **Calibration**.
+
 ## Changer de profil selon le jeu
 
 En bas de la page, activez **Suivre les programmes lancés**, puis associez un nom d'exécutable, par exemple `jeu.exe`, à un profil. Il s'active au lancement du programme.

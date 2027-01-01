@@ -182,7 +182,7 @@ try {
     assert.equal(readdirSync(join(a.dir, 'historique', 'mon-r-glage')).length >= 1, true);
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
-    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[1].click()");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Comparer').click()");
     await a.until('comparaison', "return document.querySelectorAll('dialog tbody tr').length>3");
     await shot('profils-comparaison');
     await closeDialog();
@@ -246,7 +246,7 @@ try {
   });
   await test('écoute du profil B, puis retour au brouillon', async () => {
     await a.inv('boot');
-    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[2].click()");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Essayer en B').click()");
     await a.until('profil B', "return document.querySelector('.list').innerText.includes('Profil B')");
     await a.click('Stick Lab');
     const ab = "[...document.querySelectorAll('.lab .btn[aria-pressed]')].find(b=>/^[AB]\\s*(Mon|Precision)/.test(b.innerText))";
@@ -255,7 +255,7 @@ try {
     await a.until('écoute de B', `return ${ab}.innerText.startsWith('B')`);
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
-    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[2].click()");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Essayer en B').click()");
     await a.until('profil B retiré', "return !document.querySelector('.list').innerText.includes('Profil B')");
   });
   await test('restaurer un autre profil garde le brouillon', async () => {
@@ -265,7 +265,7 @@ try {
     await a.until('modifié', "return !!document.querySelector('.dirty')");
     await a.click('Profils');
     await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
-    await a.ev("[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')[4].click()");
+    await a.ev("[...[...document.querySelectorAll('.list li')].find(l=>l.innerText.includes('Precision')).querySelectorAll('.acts button')].find(b=>b.innerText.trim()==='Historique').click()");
     await a.until('historique', "return document.querySelector('dialog')?.innerText.includes('Revenir à la version fournie')");
     await a.click('Revenir à la version fournie');
     await a.until('fermé', "return !document.querySelector('dialog')");
@@ -356,6 +356,49 @@ try {
     const rel = await a.inv('export_profile', { id: 'mon-r-glage' });
     const p = await a.inv('import_profile', { text: readFileSync(join(a.dir, rel), 'utf8') });
     assert.equal(p.id, 'mon-r-glage-2');
+  });
+  await test('partage : note, centre d’une autre manette, export incomplet signalé', async () => {
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
+    const own = (await a.inv('profiles')).find((x) => x.id === 'mon-r-glage-2');
+    const text = JSON.stringify({ ...own, name: 'Ami', description: 'Pour les aériens', left: { ...own.left, center: { x: 0.04, y: 0.03 } } });
+    // Vrai chemin : le fichier passe par le champ de la page.
+    const give = () => a.ev(`const d=new DataTransfer();d.items.add(new File([${JSON.stringify(text)}],'ami.vector.json'));const f=document.querySelector('input[type=file]');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
+    const friends = async () => (await a.inv('profiles')).filter((x) => x.name.startsWith('Ami'));
+    await give();
+    await a.until('question', "return document.querySelector('dialog')?.innerText.includes('5,0')");
+    await shot('profils-centre');
+    await a.click('Remettre à zéro');
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    const [first] = await friends();
+    assert.deepEqual(first.left.center, { x: 0, y: 0 });
+    assert.equal(first.left.output.kind, own.left.output.kind);
+    assert.equal(first.description, 'Pour les aériens');
+    await give();
+    await a.until('question', "return !!document.querySelector('dialog')");
+    await a.click('Garder ce centre');
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    assert.equal((await friends()).filter((x) => x.left.center.x === 0.04).length, 1);
+    // Note modifiée, puis relue dans le fichier exporté.
+    const row = (n) => `[...[...document.querySelectorAll('.list li')].find(l=>l.querySelector('b').innerText===${JSON.stringify('Ami')}).querySelectorAll('.acts button')].find(b=>b.innerText.trim()===${JSON.stringify(n)})`;
+    await a.ev(`${row('Nom et note')}.click()`);
+    await a.until('note', "return document.querySelector('dialog textarea')?.value==='Pour les aériens'");
+    await a.ev("const t=document.querySelector('dialog textarea');t.value='Essai 2';t.dispatchEvent(new Event('input',{bubbles:true}))");
+    await a.ev("document.querySelector('dialog form').requestSubmit()");
+    await a.until('liste', "return !document.querySelector('dialog')&&document.querySelector('.list').innerText.includes('Essai 2')");
+    assert.equal(JSON.parse(readFileSync(join(a.dir, await a.inv('export_profile', { id: first.id })), 'utf8')).description, 'Essai 2');
+    for (const x of await friends()) await a.inv('delete_profile', { id: x.id });
+    // Réglage en cours : l'export le laisse de côté, et le dit.
+    await a.click('Stick Lab');
+    await a.until('champ', "return !!document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]')");
+    await type('Intérieure, valeur exacte', '33');
+    await a.until('modifié', "return !!document.querySelector('.dirty')");
+    await a.click('Profils');
+    await a.until('page', "return document.querySelector('h1')?.innerText==='Profils'");
+    await a.ev("[...document.querySelectorAll('.list li.on .acts button')].find(b=>b.innerText.trim()==='Exporter').click()");
+    await a.until('avertissement', "return document.querySelector('.toasts').innerText.includes('sans vos modifications en cours')");
+    await a.click('Abandonner les modifications');
+    await a.until('propre', "return !document.querySelector('.dirty')");
   });
   await test('mesure du stick en simulation', async () => {
     await a.click('Diagnostic');

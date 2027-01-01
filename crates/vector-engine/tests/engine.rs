@@ -374,7 +374,7 @@ fn arret_urgence() {
     assert!(e
         .notices(0)
         .iter()
-        .any(|n| n.text.contains("Arrêt d’urgence")));
+        .any(|n| n.text.contains("Arrêt d’urgence") && !n.stopped)); // demandé, donc rien à expliquer
 }
 
 #[test]
@@ -391,6 +391,7 @@ fn erreurs_de_sortie_explicites() {
     w.lock().unwrap().pads[0] = pad(0.4, 0.0, 2);
     until("repli", || e.mode() == Mode::Analysis);
     assert!(!w.lock().unwrap().plugged);
+    until("raison gardée", || e.notices(0).iter().any(|n| n.stopped));
 }
 
 #[test]
@@ -696,4 +697,21 @@ fn inventaire_garde_un_moment_sortie_active() {
     e.set_mode(Mode::Analysis).unwrap();
     e.slots().unwrap();
     assert_eq!(count(), 20);
+}
+
+#[test]
+fn autre_manette_ecartee_est_signalee_puis_reprise_si_rebranchee() {
+    let (w, e) = setup([pad(0.9, 0.0, 1), None, None, pad(0.2, 0.0, 1)], "native");
+    e.set_mode(Mode::Output).unwrap();
+    until("lecture", || frame(&e).slot == Some(0));
+    assert_eq!(frame(&e).aside, None);
+    w.lock().unwrap().pads[0] = None;
+    until("manette écartée", || frame(&e).aside == Some(3));
+    assert!(!frame(&e).connected);
+    // Débranchée : plus rien à proposer. Rebranchée : c'est un choix, elle est reprise.
+    w.lock().unwrap().pads[3] = None;
+    until("plus rien", || frame(&e).aside.is_none());
+    w.lock().unwrap().pads[3] = pad(0.2, 0.0, 2);
+    until("reprise", || frame(&e).slot == Some(3));
+    assert_eq!(frame(&e).aside, None);
 }

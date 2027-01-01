@@ -82,6 +82,8 @@ pub struct Notice {
     pub id: u64,
     pub level: &'static str,
     pub text: String,
+    /// La sortie vient d'être coupée pour cette raison, sans que la personne l'ait demandé.
+    pub stopped: bool,
 }
 
 /// Déroulé de la dernière activation de la sortie, pour comprendre un échec à distance.
@@ -104,6 +106,7 @@ struct Live {
     mode: Mode,
     slot: Option<u32>,
     virtual_slot: Option<u32>,
+    aside: Option<u32>,
     connected: bool,
     raw: PadState,
     trace: PadTrace,
@@ -136,6 +139,9 @@ enum Recording {
 
 impl Live {
     fn notice(&mut self, level: &'static str, text: impl Into<String>) {
+        self.push_notice(level, text, false);
+    }
+    fn push_notice(&mut self, level: &'static str, text: impl Into<String>, stopped: bool) {
         self.notice_id += 1;
         if self.notices.len() >= 20 {
             self.notices.remove(0);
@@ -144,6 +150,7 @@ impl Live {
             id: self.notice_id,
             level,
             text: text.into(),
+            stopped,
         });
     }
     fn clear_stats(&mut self) {
@@ -169,6 +176,8 @@ pub struct Frame {
     pub connected: bool,
     pub slot: Option<u32>,
     pub virtual_slot: Option<u32>,
+    /// Autre manette déjà là quand la lue a disparu, sortie active : elle n'est pas reprise d'office.
+    pub aside: Option<u32>,
     pub raw: PadState,
     pub trace: PadTrace,
     pub observed: Option<PadState>,
@@ -235,6 +244,7 @@ impl Engine {
             mode: Mode::Analysis,
             slot: None,
             virtual_slot: None,
+            aside: None,
             connected: false,
             raw: PadState::default(),
             trace: PadTrace::default(),
@@ -401,6 +411,7 @@ impl Engine {
             connected: l.connected,
             slot: l.slot,
             virtual_slot: l.virtual_slot,
+            aside: l.aside,
             raw: l.raw,
             trace: l.trace,
             observed: l.observed,
@@ -589,7 +600,7 @@ impl Worker {
                     // Windows peut réattribuer les emplacements : ne pas risquer de relire la sortie.
                     self.release_output();
                     self.enter(Mode::Analysis);
-                    self.say(
+                    self.say_stopped(
                         "warn",
                         "Sortie arrêtée après une veille ou une suspension. Réactivez-la si besoin.",
                     );
@@ -645,11 +656,16 @@ impl Worker {
         lock(&self.live).notice(level, text);
     }
 
+    /// Message d'une sortie coupée : l'interface le garde affiché jusqu'à la prochaine activation.
+    fn say_stopped(&self, level: &'static str, text: impl Into<String>) {
+        lock(&self.live).push_notice(level, text, true);
+    }
+
     fn crashed(&mut self) {
         self.release_output();
         self.current = None;
         self.enter(Mode::Analysis);
-        self.say(
+        self.say_stopped(
             "error",
             "Le moteur s’est arrêté sur une erreur interne. La sortie est coupée : redémarrez VECTOR.",
         );
@@ -930,6 +946,8 @@ impl Worker {
                 found = Some(s);
             }
         }
+        let aside = (0..SLOTS).find(|&s| self.avoid[s as usize] && Some(s) != self.virtual_slot);
+        lock(&self.live).aside = aside.filter(|_| found.is_none());
         found
     }
 
@@ -948,6 +966,7 @@ impl Worker {
         let mut l = lock(&self.live);
         l.connected = self.mode == Mode::Simulation;
         l.slot = None;
+        l.aside = None;
         l.raw = PadState::default();
         l.trace = PadTrace::default();
         l.recording = None;
@@ -1007,6 +1026,7 @@ impl Worker {
                 }
                 let mut l = lock(&self.live);
                 l.slot = Some(s);
+                l.aside = None;
                 if !brief {
                     l.notice(
                         "ok",
@@ -1040,7 +1060,7 @@ impl Worker {
             Err(e) => {
                 self.release_output();
                 self.enter(Mode::Analysis);
-                self.say("error", format!("{} Retour en lecture seule.", e.message()));
+                self.say_stopped("error", format!("{} Retour en lecture seule.", e.message()));
                 None
             }
         }

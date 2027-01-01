@@ -126,7 +126,9 @@
     const f = file?.files?.[0];
     if (file) file.value = '';
     if (!f) return;
-    const text = f.size <= 16 << 20 ? await f.text() : '';
+    // Une clé USB retirée ou un fichier en ligne seulement : l'échec de lecture se dit.
+    const text = f.size <= 16 << 20 ? await app.run(() => f.text()) : '';
+    if (text === undefined) return;
     if (/"format":\s*"vector-sauvegarde"/.test(text.slice(0, 200))) return app.once(() => bringAll(text));
     if (f.size > 262144) return app.toast('error', 'Fichier trop volumineux pour un profil.');
     await bringIn(async () => text);
@@ -140,12 +142,16 @@
     if (!r) return;
     importing = false;
     const rules = r.rules ? `, ${count(r.rules, 'programme')} associé${r.rules > 1 ? 's' : ''}` : '';
-    app.toast('ok', r.added || r.rules ? `Sauvegarde reprise : ${count(r.added, 'profil')} ajouté${r.added > 1 ? 's' : ''}${rules}. ${r.present ? 'Les autres étaient déjà là.' : ''}` : 'Tout ce que contient cette sauvegarde est déjà là.');
+    const said = [r.added || r.rules ? `Sauvegarde reprise : ${count(r.added, 'profil')} ajouté${r.added > 1 ? 's' : ''}${rules}.` : 'Tous les profils de cette sauvegarde sont déjà là.'];
+    if (r.rules && !app.settings.autoProfiles) said.push('Activez « Suivre les programmes lancés » pour vous en servir.');
+    if (r.skipped) said.push(`Programmes non repris : ${r.skipped}. Ils ont déjà un autre profil ici, ne sont pas valides, ou dépassent la limite de 50.`);
+    app.toast(r.skipped ? 'warn' : 'ok', said.join(' '));
   }
   const saveAll = (): Promise<unknown> =>
     app.run(async () => {
-      const at = await api.backup();
-      if (app.dirty) app.toast('warn', `Sauvegarde créée sans vos modifications en cours : ${at}. Enregistrez, puis recommencez pour les inclure.`);
+      const [at, missing] = await api.backup();
+      if (missing) app.toast('warn', `Sauvegarde incomplète : ${at}. Profils non chargés à ce lancement, donc absents : ${missing}. Relancez VECTOR ou mettez-le à jour, puis recommencez.`);
+      else if (app.dirty) app.toast('warn', `Sauvegarde créée sans vos modifications en cours : ${at}. Enregistrez, puis recommencez pour les inclure.`);
       else app.toast('ok', `Tous vos profils sont dans ${at}. Copiez ce fichier ailleurs : une clé USB, un autre disque.`);
     });
   async function bringIn(text: () => Promise<string>): Promise<void> {

@@ -313,8 +313,8 @@ fn export_profile(app: A, id: String) -> R<String> {
     app.store().export(&id).map(|p| short(&p))
 }
 #[tauri::command(async)]
-fn backup(app: A) -> R<String> {
-    app.store().backup().map(|p| short(&p))
+fn backup(app: A) -> R<(String, usize)> {
+    app.store().backup().map(|b| (short(&b.path), b.missing))
 }
 #[tauri::command(async)]
 fn restore_backup(app: A, text: String) -> R<Restored> {

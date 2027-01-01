@@ -1,5 +1,5 @@
 //! Tous les profils dans un seul fichier, pour changer de PC ou en garder une copie.
-use crate::store::{write_atomic, Rule, Store, MAX_PROFILES};
+use crate::store::{numbered, write_atomic, Rule, Settings, Store, MAX_PROFILES};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -30,15 +30,24 @@ pub struct Restored {
     pub present: usize,
     /// Programmes associés ajoutés.
     pub rules: usize,
+    /// Programmes laissés de côté : déjà associés à un autre profil ici, sans profil, invalides ou en trop.
+    pub skipped: usize,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Saved {
+    pub path: PathBuf,
+    /// Profils présents sur le disque, mais pas chargés cette fois : ils manquent dans la sauvegarde.
+    pub missing: usize,
 }
 
 /// Le même réglage, sous le même nom ou sous ce nom numéroté par un import précédent.
 fn same(a: &Profile, b: &Profile) -> bool {
     let named = a.name == b.name
         || a.name
-            .strip_prefix(&b.name)
-            .and_then(|r| r.strip_prefix(" (")?.strip_suffix(')'))
-            .is_some_and(|n| n.parse::<u32>().is_ok());
+            .rsplit_once(" (")
+            .and_then(|(_, n)| n.strip_suffix(')')?.parse().ok())
+            .is_some_and(|i| numbered(&b.name, i) == a.name);
     named
         && a.description == b.description
         && a.left == b.left
@@ -50,7 +59,7 @@ fn same(a: &Profile, b: &Profile) -> bool {
 
 impl Store {
     /// Écrit tous les profils enregistrés, sauf Native, et les programmes associés. Une sauvegarde n'en remplace jamais une autre.
-    pub fn backup(&self) -> Result<PathBuf, String> {
+    pub fn backup(&self) -> Result<Saved, String> {
         let profiles = self.profiles.iter().filter(|p| !p.is_locked());
         let b = Backup {
             format: FORMAT.into(),
@@ -71,10 +80,13 @@ impl Store {
             .find(|f| !f.exists() || fs::read_to_string(f).is_ok_and(|t| t == text))
             .ok_or("Sauvegarde impossible.")?;
         write_atomic(&f, &text)?;
-        Ok(f)
+        Ok(Saved {
+            path: f,
+            missing: self.health().unread,
+        })
     }
 
-    /// Ajoute ce qui manque, sans rien remplacer. Tout est vérifié avant la première écriture.
+    /// Ajoute ce qui manque, sans rien remplacer. Tous les profils sont vérifiés avant la première écriture.
     pub fn restore_backup(&mut self, text: &str) -> Result<Restored, String> {
         if text.len() > MAX_TEXT {
             return Err("Fichier trop volumineux pour une sauvegarde.".into());
@@ -117,17 +129,33 @@ impl Store {
             added += 1;
         }
         let mut s = self.settings.clone();
-        let before = s.rules.len();
+        let mut rules = 0;
+        let mut skipped = 0;
         for r in b.rules {
-            let known = s.rules.iter().any(|q| q.exe.eq_ignore_ascii_case(&r.exe));
-            if let (false, Some(id)) = (known || s.rules.len() >= 50, ids.get(&r.profile)) {
-                s.rules.push(Rule {
-                    exe: r.exe,
-                    profile: id.clone(),
-                });
+            let Some(id) = ids.get(&r.profile) else {
+                skipped += 1;
+                continue;
+            };
+            if let Some(q) = s.rules.iter().find(|q| q.exe.eq_ignore_ascii_case(&r.exe)) {
+                skipped += usize::from(q.profile != *id);
+                continue;
+            }
+            s.rules.push(Rule {
+                exe: r.exe,
+                profile: id.clone(),
+            });
+            // Une règle fautive, ou la cinquante et unième, ne fait pas perdre les autres.
+            let alone = Settings {
+                rules: s.rules.clone(),
+                ..Settings::default()
+            };
+            if alone.validate().is_ok() {
+                rules += 1;
+            } else {
+                s.rules.pop();
+                skipped += 1;
             }
         }
-        let rules = s.rules.len() - before;
         if rules > 0 {
             self.save_settings(s)
                 .map_err(|e| format!("{e}\nProfils ajoutés : {added}, sans leurs programmes."))?;
@@ -136,6 +164,7 @@ impl Store {
             added,
             present,
             rules,
+            skipped,
         })
     }
 }

@@ -55,7 +55,8 @@ En haut de la page Profils, **Tout sauvegarder** range tous vos profils enregist
 `sauvegarde.json`, du dossier des exports. Copiez-le ailleurs que sur ce PC : c'est le but. Une nouvelle sauvegarde ne remplace pas la précédente.
 
 Pour la reprendre, ici ou sur un autre PC : **Importer un profil**, puis **Choisir un fichier…**. VECTOR ajoute ce qui manque, sans rien
-remplacer. Un profil fourni que vous aviez modifié arrive à côté de l'original, par exemple « Custom (2) ». Le profil actif ne change pas.
+remplacer. Un profil fourni que vous aviez modifié arrive à côté de l'original, par exemple « Custom (2) ». Un programme déjà
+associé ici garde son profil. Le profil actif ne change pas, sauf si **Suivre les programmes lancés** est actif et qu'un des jeux repris tourne déjà.
 
 L'historique, les paramètres et le suivi des calibrations n'y sont pas. Si la manette change aussi, refaites la **Calibration**.
 Ce fichier demande VECTOR 0.14.0 ou plus récent.

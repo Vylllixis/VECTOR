@@ -526,7 +526,7 @@ try {
     await give('1 profil ajouté');
     assert.equal((await a.inv('profiles')).length, before + 1);
     await shot('profils-sauvegarde');
-    await give('est déjà là');
+    await give('sont déjà là');
     assert.equal((await a.inv('profiles')).length, before + 1);
     await a.inv('delete_profile', { id: (await a.inv('profiles')).find((x) => x.name === 'Perdu').id });
   });
@@ -830,8 +830,8 @@ try {
       await a.click('Calibration');
       await a.until('page', "return document.querySelector('h1')?.innerText==='Calibration'");
     };
-    // Sans manette, l'interface la nomme « Manette XInput ».
-    const e = (at, x, side = 'left') => ({ at, side, pad: 'Manette XInput', center: { x, y: 0 }, noise: 0.004, release: 0.006 });
+    // Sans manette branchée, le suivi montre le dernier modèle mesuré.
+    const e = (at, x, side = 'left') => ({ at, side, pad: 'Manette d’essai', center: { x, y: 0 }, noise: 0.004, release: 0.006 });
     writeFileSync(f, JSON.stringify([e(1790000000000, 0.01), e(1795000000000, 0.9, 'right'), e(1798000000000, 0.04)]));
     await open();
     await a.until('suivi', "return document.querySelectorAll('.past tbody tr').length===2");
@@ -843,6 +843,7 @@ try {
     await a.until('illisible', "return document.querySelector('.page').innerText.includes('Suivi des calibrations illisible')");
     assert.equal(readFileSync(f, 'utf8'), '{');
     await a.click('Effacer le suivi');
+    await a.until('focus sur le choix prudent', "return document.activeElement?.innerText==='Garder'");
     await a.click('Effacer');
     await a.until('effacé', "return !document.querySelector('.page').innerText.includes('Effacer')");
     assert.equal(existsSync(f), false);

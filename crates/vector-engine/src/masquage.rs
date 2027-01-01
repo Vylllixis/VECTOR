@@ -251,6 +251,9 @@ impl<O: Output> Output for Masked<O> {
     fn send(&mut self, s: &PadState) -> Result<(), OutputError> {
         self.inner.send(s)
     }
+    fn rumble(&mut self) -> Option<(f64, f64)> {
+        self.inner.rumble()
+    }
     fn disconnect(&mut self) {
         // La virtuelle part d'abord : le jeu ne voit jamais les deux.
         self.inner.disconnect();
@@ -387,6 +390,9 @@ mod tests {
         }
         fn send(&mut self, _: &PadState) -> Result<(), OutputError> {
             Ok(())
+        }
+        fn rumble(&mut self) -> Option<(f64, f64)> {
+            None
         }
         fn disconnect(&mut self) {}
     }

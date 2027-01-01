@@ -82,5 +82,7 @@ pub trait Output: Send {
         None
     }
     fn send(&mut self, s: &PadState) -> Result<(), OutputError>;
+    /// Prochaine vibration demandée par le jeu, moteurs grave et aigu de 0 à 1. N'attend jamais.
+    fn rumble(&mut self) -> Option<(f64, f64)>;
     fn disconnect(&mut self);
 }

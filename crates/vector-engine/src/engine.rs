@@ -230,6 +230,12 @@ pub struct EngineStats {
     pub send_us: Option<Summary>,
 }
 
+const STILL: (f64, f64) = (0.0, 0.0);
+/// Écart minimal entre deux ordres de vibration : chacun passe par le fil qui lit la manette.
+const RUMBLE_EVERY: Duration = Duration::from_millis(20);
+/// Après un refus de Windows.
+const RUMBLE_RETRY: Duration = Duration::from_millis(500);
+
 enum Cmd {
     Mode(Mode, Sender<Result<(), String>>),
     Profile(Box<Profile>),
@@ -237,6 +243,7 @@ enum Cmd {
     Signal(Signal, u64),
     Rate(u32),
     Vibrate(f64, f64, Duration, Sender<bool>),
+    Rumble(bool),
     Slots(Sender<Vec<SlotInfo>>),
     Battery(Sender<Option<u8>>),
     OnOutput(OutputHook),
@@ -336,6 +343,10 @@ impl Engine {
             period: period(rate),
             started: now,
             vibrate_until: None,
+            rumble: true,
+            wanted: STILL,
+            applied_rumble: None,
+            next_rumble: now,
             slept: false,
             hook: None,
         };
@@ -404,6 +415,10 @@ impl Engine {
     }
     pub fn vibrate(&self, low: f64, high: f64, ms: u64) -> Result<bool, String> {
         self.ask(|tx| Cmd::Vibrate(low, high, Duration::from_millis(ms.min(1000)), tx))
+    }
+    /// Renvoyer ou non à la vraie manette les vibrations demandées par le jeu.
+    pub fn set_rumble(&self, on: bool) -> Result<(), String> {
+        self.send(Cmd::Rumble(on))
     }
     /// Prend effet au tour de boucle suivant, avant toute autre commande.
     pub fn emergency_stop(&self) {
@@ -631,6 +646,11 @@ struct Worker {
     period: Duration,
     started: Instant,
     vibrate_until: Option<(u32, Instant)>,
+    rumble: bool,
+    /// Dernière vibration demandée par le jeu, et celle que la manette lue exécute. None : inconnue, à renvoyer.
+    wanted: (f64, f64),
+    applied_rumble: Option<(f64, f64)>,
+    next_rumble: Instant,
     /// Une veille a pu avoir lieu pendant l'activation en cours.
     slept: bool,
     hook: Option<OutputHook>,
@@ -692,8 +712,10 @@ impl Worker {
                 if now >= t {
                     self.input.vibrate(slot, 0.0, 0.0);
                     self.vibrate_until = None;
+                    self.applied_rumble = None;
                 }
             }
+            self.follow_rumble(now);
             // Sans manette, 20 réveils par seconde suffisent.
             let period = if self.mode != Mode::Simulation && self.current.is_none() {
                 if self.retry.is_some() {
@@ -725,6 +747,42 @@ impl Worker {
             self.input.vibrate(slot, 0.0, 0.0);
         }
         self.release_output();
+    }
+
+    /// Fait suivre les vibrations du jeu. Une vibration de VECTOR en cours passe d'abord.
+    fn follow_rumble(&mut self, now: Instant) {
+        if self.mode != Mode::Output {
+            return;
+        }
+        self.hear_rumble();
+        let v = if self.rumble { self.wanted } else { STILL };
+        if self.applied_rumble == Some(v) || self.vibrate_until.is_some() || now < self.next_rumble
+        {
+            return;
+        }
+        if let Some(s) = self.current {
+            let ok = self.input.vibrate(s, v.0, v.1);
+            self.applied_rumble = ok.then_some(v);
+            self.next_rumble = now + if ok { RUMBLE_EVERY } else { RUMBLE_RETRY };
+        }
+    }
+
+    fn hear_rumble(&mut self) {
+        // Borné : un jeu bavard ne doit pas retenir la boucle.
+        for _ in 0..8 {
+            let Some(v) = self.output.rumble() else { break };
+            self.wanted = v;
+        }
+    }
+
+    /// La manette ne doit pas continuer à vibrer une fois abandonnée.
+    fn still(&mut self, slot: Option<u32>) {
+        let was = self.applied_rumble.take();
+        if self.mode == Mode::Output && was != Some(STILL) {
+            if let Some(s) = slot {
+                self.input.vibrate(s, 0.0, 0.0);
+            }
+        }
     }
 
     fn say(&self, level: &'static str, text: impl Into<String>) {
@@ -807,6 +865,9 @@ impl Worker {
         if self.last_sent.take().is_some() {
             let _ = self.output.send(&PadState::default());
         }
+        // Avant le retrait, que le pilote peut faire attendre.
+        self.still(self.current);
+        self.wanted = STILL;
         self.output.disconnect();
         self.signal_output(false);
         self.virtual_slot = None;
@@ -848,6 +909,8 @@ impl Worker {
                 break Err("Activation interrompue par une veille. Réessayez.");
             }
             last = now;
+            // Le pilote n'en garde qu'un nombre limité : non lue, la dernière demande se perdrait.
+            self.hear_rumble();
             a.after = self.occupied();
             let driver = self.output.slot();
             let said = match &driver {
@@ -1035,6 +1098,7 @@ impl Worker {
                 }
                 let _ = tx.send(ok);
             }
+            Cmd::Rumble(on) => self.rumble = on,
             Cmd::Battery(tx) => {
                 let slot = self.current.filter(|_| self.mode != Mode::Simulation);
                 let _ = tx.send(slot.and_then(|s| self.input.battery(s)));
@@ -1077,7 +1141,7 @@ impl Worker {
 
     /// Abandonne la manette lue : rien ne reste enfoncé, ni en sortie ni à l'écran.
     fn forget(&mut self) {
-        self.current = None;
+        let slot = self.current.take();
         self.retry = None;
         self.announce = None;
         self.slots = None;
@@ -1088,6 +1152,7 @@ impl Worker {
         if self.mode == Mode::Output {
             self.transmit(PadState::default());
         }
+        self.still(slot);
         let t = (Instant::now() - self.started).as_secs_f64();
         let mut l = lock(&self.live);
         if l.connected {

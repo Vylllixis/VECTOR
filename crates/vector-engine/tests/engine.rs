@@ -20,6 +20,10 @@ struct World {
     prepare_ms: u64,
     send_error: bool,
     vibration: Vec<(u32, f64)>,
+    /// Vibrations demandées par le jeu, pas encore lues.
+    asked: Vec<(f64, f64)>,
+    /// Windows refuse les ordres de vibration.
+    deaf: bool,
     hide_slot: bool,
     late: bool,
     /// Délai avant que Windows montre la manette virtuelle.
@@ -84,12 +88,13 @@ impl Input for FakeIn {
         })
     }
     fn vibrate(&mut self, s: u32, low: f64, _: f64) -> bool {
-        self.0
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .vibration
-            .push((s, low));
-        true
+        let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        // Comme Windows : aucun ordre n'atteint un emplacement vide.
+        let ok = w.pads[s as usize].is_some() && !w.deaf;
+        if ok {
+            w.vibration.push((s, low));
+        }
+        ok
     }
 }
 /// Comme ViGEmBus : la manette virtuelle occupe le premier emplacement libre et y est lisible.
@@ -145,6 +150,10 @@ impl Output for FakeOut {
             }
         }
         Ok(())
+    }
+    fn rumble(&mut self) -> Option<(f64, f64)> {
+        let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        (!w.asked.is_empty()).then(|| w.asked.remove(0))
     }
     fn disconnect(&mut self) {
         let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -635,6 +644,119 @@ fn vibration_toujours_arretee() {
     assert!(e.vibrate(0.5, 0.5, 30).unwrap());
     until("arrêt", || {
         w.lock().unwrap().vibration.last() == Some(&(0, 0.0))
+    });
+}
+
+fn rumble(w: &W, low: f64) {
+    w.lock().unwrap().asked.push((low, 0.0));
+}
+fn last_rumble(w: &W) -> Option<(u32, f64)> {
+    w.lock().unwrap().vibration.last().copied()
+}
+
+#[test]
+fn vibrations_du_jeu_renvoyees_puis_arretees_avec_la_sortie() {
+    let (w, e) = setup([pad(0.0, 0.0, 1), None, None, None], "native");
+    for stop in [0, 1, 2] {
+        e.set_mode(Mode::Output).unwrap();
+        // Rapprochées : la dernière demande l'emporte toujours.
+        rumble(&w, 0.3);
+        rumble(&w, 0.8);
+        until("vibration", || last_rumble(&w) == Some((0, 0.8)));
+        rumble(&w, 0.2);
+        until("changement", || last_rumble(&w) == Some((0, 0.2)));
+        match stop {
+            0 => e.set_mode(Mode::Analysis).unwrap(),
+            1 => e.emergency_stop(),
+            _ => w.lock().unwrap().send_error = true,
+        }
+        if stop == 2 {
+            w.lock().unwrap().pads[0] = pad(0.5, 0.0, 2);
+        }
+        until("arrêt", || last_rumble(&w) == Some((0, 0.0)));
+        until("sortie coupée", || frame(&e).mode == Mode::Analysis);
+    }
+    let w = w.lock().unwrap();
+    assert!(
+        w.vibration.iter().all(|v| v.0 == 0),
+        "jamais vers la virtuelle"
+    );
+}
+
+#[test]
+fn vibrations_du_jeu_coupees_par_le_reglage() {
+    let (w, e) = setup([pad(0.0, 0.0, 1), None, None, None], "native");
+    e.set_mode(Mode::Output).unwrap();
+    rumble(&w, 0.6);
+    until("vibration", || last_rumble(&w) == Some((0, 0.6)));
+    e.set_rumble(false).unwrap();
+    until("coupure", || last_rumble(&w) == Some((0, 0.0)));
+    let n = w.lock().unwrap().vibration.len();
+    rumble(&w, 0.9);
+    until("demande lue", || w.lock().unwrap().asked.is_empty());
+    std::thread::sleep(Duration::from_millis(60));
+    assert_eq!(w.lock().unwrap().vibration.len(), n);
+    e.set_rumble(true).unwrap();
+    until("retour", || last_rumble(&w) == Some((0, 0.9)));
+}
+
+#[test]
+fn vibration_de_vector_puis_celle_du_jeu_reprend() {
+    let (w, e) = setup([pad(0.0, 0.0, 1), None, None, None], "native");
+    e.set_mode(Mode::Output).unwrap();
+    rumble(&w, 0.6);
+    until("vibration", || last_rumble(&w) == Some((0, 0.6)));
+    assert!(e.vibrate(0.5, 0.5, 60).unwrap());
+    until("reprise", || {
+        w.lock()
+            .unwrap()
+            .vibration
+            .ends_with(&[(0, 0.5), (0, 0.0), (0, 0.6)])
+    });
+}
+
+#[test]
+fn manette_perdue_la_derniere_demande_est_renvoyee_au_retour() {
+    let (w, e) = setup([pad(0.0, 0.0, 1), None, None, None], "native");
+    e.set_mode(Mode::Output).unwrap();
+    rumble(&w, 0.6);
+    until("vibration", || last_rumble(&w) == Some((0, 0.6)));
+    let gone = |now: f64| {
+        w.lock().unwrap().pads[0] = None;
+        until("perte", || !frame(&e).connected);
+        rumble(&w, now);
+        until("demande lue", || w.lock().unwrap().asked.is_empty());
+        w.lock().unwrap().vibration.clear();
+        w.lock().unwrap().pads[0] = pad(0.0, 0.0, 5);
+        until("retour", || last_rumble(&w) == Some((0, now)));
+    };
+    gone(0.6);
+    // Le jeu s'est tu pendant la coupure : la manette, elle, vibre peut-être encore.
+    gone(0.0);
+}
+
+#[test]
+fn vibration_refusee_par_windows_reessayee() {
+    let (w, e) = setup([pad(0.0, 0.0, 1), None, None, None], "native");
+    e.set_mode(Mode::Output).unwrap();
+    rumble(&w, 0.6);
+    until("vibration", || last_rumble(&w) == Some((0, 0.6)));
+    w.lock().unwrap().deaf = true;
+    rumble(&w, 0.0);
+    std::thread::sleep(Duration::from_millis(60));
+    w.lock().unwrap().deaf = false;
+    until("arrêt", || last_rumble(&w) == Some((0, 0.0)));
+}
+
+#[test]
+fn erreur_interne_la_vibration_cesse() {
+    let (w, e) = setup([pad(0.0, 0.0, 1), None, None, None], "native");
+    e.set_mode(Mode::Output).unwrap();
+    rumble(&w, 0.6);
+    until("vibration", || last_rumble(&w) == Some((0, 0.6)));
+    w.lock().unwrap().panic = true;
+    until("arrêt", || {
+        w.lock().unwrap_or_else(|e| e.into_inner()).vibration.last() == Some(&(0, 0.0))
     });
 }
 

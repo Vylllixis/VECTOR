@@ -9,7 +9,8 @@ license.workspace = true
 vector-core = { path = "../vector-core" }
 serde.workspace = true
 serde_json.workspace = true
-vigem-client = "=0.1.4"
+# « unstable » : seul accès aux vibrations demandées par le jeu. Version figée, donc pas de surprise.
+vigem-client = { version = "=0.1.4", features = ["unstable_xtarget_notification"] }
 
 [dependencies.windows-sys]
 version = "0.101"

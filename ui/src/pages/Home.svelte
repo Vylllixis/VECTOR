@@ -54,11 +54,12 @@
 <style>
   .home { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 40px; align-items: center; }
   .pad { position: relative; }
+  .pad:not(.solid) { padding-top: 44px; }
   .pad.solid { height: min(560px, 68vh); }
   .dim3 { position: absolute; left: 0; top: 0; }
   .info { display: flex; flex-direction: column; gap: 14px; max-width: 460px; }
   h1 { font-size: 26px; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; border-top: 1px solid var(--line); padding-top: 14px; }
   dt { color: var(--text2); }
-  @media (max-width: 940px) { .home { grid-template-columns: 1fr; align-items: start; gap: 16px; } .info { max-width: none; } .pad { max-height: 340px; } .pad :global(svg) { max-height: 320px; } }
+  @media (max-width: 940px) { .home { grid-template-columns: 1fr; align-items: start; gap: 16px; } .info { max-width: none; } .pad { max-height: 364px; } .pad :global(svg) { max-height: 320px; } }
 </style>

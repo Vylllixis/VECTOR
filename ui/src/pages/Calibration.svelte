@@ -120,7 +120,7 @@
   </ol>
 
   <div class="cols">
-    <div class="plot"><StickPlot view="input" seconds={cur?.id === 'rest' ? 0.3 : 4} /></div>
+    <div class="plot"><StickPlot view="input" plain seconds={cur?.id === 'rest' ? 0.3 : 4} /></div>
     <div class="stack">
       {#if step === -1}
         <h2>{SIDE_LABEL[app.side]}</h2>

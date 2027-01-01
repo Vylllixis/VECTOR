@@ -407,7 +407,7 @@ try {
     await sleep(2000);
     a = await launch(exe, { data: a.dir, port: 9335 });
     await a.until('retrouvé', "return !!document.querySelector('.dirty')");
-    assert.match(await a.ev("return document.querySelector('.toasts').innerText"), /non enregistrés ont été retrouvés/);
+    await a.until('message', "return document.querySelector('.toasts').innerText.includes('non enregistrés ont été retrouvés')");
     assert.equal((await frame()).mode, 'analysis');
     await a.click('Stick Lab');
     await a.until('réglages', "return !!document.querySelector('aside select')");

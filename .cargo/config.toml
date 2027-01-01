@@ -1,3 +1,4 @@
 # Bibliothèque d'exécution C incluse : VECTOR démarre sans « Visual C++ Redistributable ».
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+# DLL liées cherchées dans le seul dossier système : une DLL déposée à côté du programme est ignorée.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/DEPENDENTLOADFLAG:0x800"]

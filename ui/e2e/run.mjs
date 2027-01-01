@@ -361,6 +361,13 @@ try {
     await a.until('avant', `return ${ab}.innerText.startsWith('Avant')`);
     const old = await reach();
     assert.ok(old < 1.05, `version enregistrée : ${old}`);
+    // La vue compacte remplace la page sans changer ce que joue le moteur.
+    await a.click('Vue compacte');
+    await a.until('compacte', "return document.querySelector('.mini')?.innerText.includes('Avant modification')");
+    const mini = await reach();
+    assert.ok(mini < 1.05, `vue compacte : ${mini}`);
+    await a.click('Fenêtre complète');
+    await a.until('toujours avant', `return ${ab}?.innerText.startsWith('Avant')`);
     await shot('lab-avant');
     await a.ev(`${ab}.click()`);
     await a.until('après', `return ${ab}.innerText.startsWith('Après')&&document.querySelector('aside select').value==='square'`);

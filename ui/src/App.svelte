@@ -7,6 +7,7 @@
   import Ext from './lib/Ext.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { MODES, SIGNALS } from './lib/labels';
+  import Mini from './lib/Mini.svelte';
   import Modal from './lib/Modal.svelte';
   import NewsDialog from './lib/NewsDialog.svelte';
   import OutputDialog from './lib/OutputDialog.svelte';
@@ -35,6 +36,10 @@
   /** Le message de secours d'index.html n'a plus lieu d'être dès que quelque chose s'affiche. */
   $effect(() => {
     if (app.ready || app.fatal) document.getElementById('attente')?.remove();
+  });
+  /** Une question ne tient pas dans la vue compacte. */
+  $effect(() => {
+    if (app.mini && app.closing) void app.setMini(false);
   });
   let output = $state(false);
   let naming = $state(false);
@@ -152,6 +157,8 @@
 {#if app.fatal}
   <div class="fatal"><h1>VECTOR n’a pas pu démarrer</h1><p>Fermez cette fenêtre, puis relancez VECTOR. Vos profils restent sur ce PC.</p><p class="sel">{app.fatal}</p>
     <p><Ext to="data">Ouvrir le dossier des données</Ext> · <Ext to="troubleshooting">Dépannage</Ext> · <Ext to="report">Le signaler</Ext></p></div>
+{:else if app.ready && app.mini}
+  <Mini />
 {:else if app.ready}
   <div class="shell" class:small>
     <nav aria-label="Navigation principale">

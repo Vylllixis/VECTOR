@@ -354,11 +354,10 @@ fn save_settings(app: A, window: tauri::WebviewWindow, mut settings: Settings) -
     app.engine.set_rate(rate)
 }
 
-/// Garde la fenêtre devant les autres. Renvoie l'état réel, que Windows peut refuser de changer.
+/// Vue compacte, gardée devant les autres fenêtres, ou retour à la fenêtre complète.
 #[tauri::command(async)]
-fn keep_on_top(window: tauri::WebviewWindow, on: bool) -> R<bool> {
-    window.set_always_on_top(on).map_err(|e| e.to_string())?;
-    window.is_always_on_top().map_err(|e| e.to_string())
+fn set_mini(window: tauri::WebviewWindow, on: bool) -> R<()> {
+    crate::mini::set(&window, on)
 }
 
 #[derive(Serialize)]
@@ -700,7 +699,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         restore_backup,
         save_settings,
         system_info,
-        keep_on_top,
+        set_mini,
         export_diagnostic,
         diagnostic_text,
         check_update,

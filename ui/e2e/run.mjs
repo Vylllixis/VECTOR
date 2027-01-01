@@ -508,14 +508,27 @@ try {
     const p = await a.inv('import_profile', { text: readFileSync(join(a.dir, rel), 'utf8') });
     assert.equal(p.id, 'mon-r-glage-2');
   });
-  await test('fenêtre gardée au-dessus, puis relâchée', async () => {
+  await test('vue compacte : petite, devant, puis fenêtre complète retrouvée', async () => {
+    // Ce que Windows voit vraiment : taille de la fenêtre et style « toujours devant » (0x8).
+    const real = () => JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', "$k=Add-Type -PassThru -Name W -MemberDefinition '[DllImport(\"user32.dll\",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t);[DllImport(\"user32.dll\")] public static extern int GetWindowLong(IntPtr h,int i);[DllImport(\"user32.dll\")] public static extern bool GetWindowRect(IntPtr h,int[] r);';$h=$k::FindWindow('VectorFenetre',[NullString]::Value);$r=New-Object int[] 4;[void]$k::GetWindowRect($h,$r);ConvertTo-Json @{w=$r[2]-$r[0];h=$r[3]-$r[1];x=$r[0];y=$r[1];top=[bool]($k::GetWindowLong($h,-20) -band 8)}"], { encoding: 'utf8' }));
     await a.click('Stick Lab');
-    for (const on of ['true', 'false']) {
-      await a.until('épingle', "return !!document.querySelector('[aria-label=\"Garder au-dessus\"]')");
-      await a.click('Garder au-dessus');
-      // L'état affiché est celui que Windows renvoie.
-      await a.until(`au-dessus : ${on}`, `return document.querySelector('[aria-label="Garder au-dessus"]').getAttribute('aria-pressed')==='${on}'`);
-    }
+    await a.until('bouton', "return !!document.querySelector('[aria-label=\"Vue compacte\"]')");
+    const before = real();
+    assert.equal(before.top, false);
+    await a.click('Vue compacte');
+    await a.until('compacte', "return !!document.querySelector('.mini canvas')");
+    const small = real();
+    assert.ok(small.top && small.w < 500 && small.w < before.w, JSON.stringify(small));
+    await a.size(300, 360);
+    await shot('compacte');
+    assert.equal(await a.ev('return document.documentElement.scrollWidth<=innerWidth'), true);
+    await a.click('Voir le stick droit');
+    await a.until('autre stick', "return document.querySelector('.mini .btn').innerText==='Stick droit'");
+    await a.click('Voir le stick gauche');
+    await a.click('Fenêtre complète');
+    await a.until('complète', "return !document.querySelector('.mini')&&!!document.querySelector('nav')");
+    await a.size(1360, 860);
+    assert.deepEqual(real(), before);
   });
   await test('tout sauvegarder, puis retrouver un profil supprimé', async () => {
     await a.click('Profils');

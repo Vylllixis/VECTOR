@@ -72,6 +72,16 @@ try {
   await a.until('suivi', "return document.querySelectorAll('.past tbody tr').length===2");
   await sleep(500);
   await a.shot(join(out, 'suivi.png'));
+  await page('Stick Lab');
+  await a.click('Vue compacte');
+  await a.until('compacte', "return !!document.querySelector('.mini canvas')");
+  await a.size(300, 360, 2);
+  await a.ev('document.activeElement?.blur()');
+  await sleep(900);
+  await a.shot(join(out, 'compacte.png'));
+  await a.click('Fenêtre complète');
+  await a.until('complète', "return !document.querySelector('.mini')");
+  await a.size(1280, 800, 1.5);
   await page('Boutons');
   await a.shot(join(out, 'boutons.png'));
   const theme = async (id) => {

@@ -223,10 +223,11 @@ class AppState {
     }
   }
 
-  /** Fenêtre gardée devant les autres, jusqu'à la fermeture : jamais au lancement sans l'avoir demandé. */
-  onTop = $state(false);
-  async toggleOnTop(): Promise<void> {
-    this.onTop = (await this.run(() => api.keepOnTop(!this.onTop))) ?? this.onTop;
+  /** Vue compacte, devant les autres fenêtres. Jamais au lancement. */
+  mini = $state(false);
+  async setMini(on: boolean): Promise<void> {
+    // Après un refus, Rust a remis la fenêtre complète.
+    this.mini = (await this.run(async () => (await api.setMini(on), on))) ?? false;
   }
 
   async refreshSystem(): Promise<void> {

@@ -53,7 +53,7 @@ Le fond du graphique montre l'effet réel du réglage : il est calculé par le m
 | Drift | Stick lâché qui n'indique pas exactement le centre |
 | Norme | Distance au centre : 0 au repos, environ 1 en butée |
 | P99 | 99 % des mesures sont sous cette valeur |
-| Dispersion du rayon | De combien la butée varie selon la direction. 0 % : un cercle parfait |
+| Dispersion du rayon | De combien la butée varie selon la direction. 0 % : un cercle parfait. Mesurée depuis le point d'arrêt du stick : un centre décalé l'augmente un peu |
 | XInput | La façon dont Windows présente une manette Xbox aux jeux |
 | Synapse | Le logiciel de Razer pour la Wolverine |
 

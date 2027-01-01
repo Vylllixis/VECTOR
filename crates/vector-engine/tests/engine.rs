@@ -444,9 +444,44 @@ fn paquets_manques_et_statistiques() {
     w.lock().unwrap().pads[0] = pad(0.1, 0.0, 15);
     until("saut", || e.stats().missed == 4);
     let s = e.stats();
-    assert!(s.reads > 10 && s.compute_us.is_some() && s.send_us.is_none());
+    // En analyse, rien n'est transformé : aucune durée de calcul à annoncer.
+    assert!(s.reads > 10 && s.compute_us.is_none() && s.send_us.is_none());
+    e.set_mode(Mode::Preview).unwrap();
+    until("calcul", || e.stats().compute_us.is_some());
     e.reset_stats();
     assert_eq!(e.stats().missed, 0);
+}
+
+#[test]
+fn mesures_sans_attente_ni_geste_de_l_autre_stick() {
+    let (w, e) = setup([None, None, None, None], "native");
+    std::thread::sleep(Duration::from_millis(30));
+    w.lock().unwrap().pads[0] = pad(1.0, 0.0, 1);
+    until("connexion", || frame(&e).connected);
+    until("lectures", || e.stats().reads > 20);
+    // L'attente de la manette dure 50 ms par tour : elle ne compte pas comme un intervalle.
+    let s = e.stats();
+    assert_eq!(s.loop_us.unwrap().count as u64, s.reads - 1);
+    // Seul le stick gauche bouge : la densité du droit ne compte que sa première position.
+    for i in 0..10u32 {
+        w.lock().unwrap().pads[0] = pad(f64::from(i) * 0.05, 0.0, i + 2);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let passes = |s| e.density(s).0.iter().sum::<u32>();
+    assert!(passes(Side::Left) >= 5);
+    assert_eq!(passes(Side::Right), 1);
+    // Débranchée : le tracé s'interrompt, la dernière valeur n'est pas prolongée.
+    let since = frame(&e).seq;
+    w.lock().unwrap().pads[0] = None;
+    until("déconnexion", || !frame(&e).connected);
+    let f = e.frame(Side::Left, since, 2000);
+    assert!(f.trail.last().unwrap()[1].is_nan());
+    // Simulation : aucun paquet XInput, donc aucune cadence de manette.
+    e.set_mode(Mode::Simulation).unwrap();
+    e.reset_stats();
+    until("simulation", || e.stats().reads > 20);
+    let s = e.stats();
+    assert!(s.packet_us.is_none() && s.new_packets == 0);
 }
 
 #[test]
@@ -481,8 +516,12 @@ fn calibration_par_le_moteur() {
         .contains("relâchement"));
     w.lock().unwrap().pads[0] = pad(0.02, 0.0, 200);
     until("retour au centre", || frame(&e).raw.left.x == 0.02);
+    w.lock().unwrap().pads[0] = pad(1.0, 0.0, 201);
+    until("poussée", || frame(&e).raw.left.x == 1.0);
     e.calib_step(Side::Left, Step::Release);
-    until("relâchement", || frame(&e).recorded > 150);
+    until("poussée lue", || frame(&e).recorded > 20);
+    w.lock().unwrap().pads[0] = pad(0.02, 0.0, 202);
+    until("relâchement", || frame(&e).recorded > 300);
     let r = e.calib_report(&StickConfig::default()).unwrap();
     assert!((r.center.x - 0.02).abs() < 1e-9);
 }

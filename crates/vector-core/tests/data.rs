@@ -152,7 +152,15 @@ fn recording(center: Vec2, reach: f64) -> Recorder {
             center.y + 0.004 * (k * 2.3).cos(),
         );
         r.push(Step::Rest, jitter);
-        r.push(Step::Release, jitter);
+        // Poussé à fond, puis lâché.
+        r.push(
+            Step::Release,
+            if i < 200 {
+                Vec2::new(center.x + reach, center.y)
+            } else {
+                jitter
+            },
+        );
         for (s, a) in [
             (Step::Rotation, k * 0.02),
             (
@@ -181,7 +189,10 @@ fn calibration_annonce_la_zone_morte_remplacee() {
         let k = f64::from(i);
         let quarter = f64::from(i % 4) * std::f64::consts::FRAC_PI_2;
         quiet.push(Step::Rest, Vec2::ZERO);
-        quiet.push(Step::Release, Vec2::ZERO);
+        quiet.push(
+            Step::Release,
+            Vec2::new(if i < 200 { 0.9 } else { 0.0 }, 0.0),
+        );
         for (s, a) in [
             (Step::Rotation, k * 0.02),
             (Step::Cardinals, quarter),
@@ -294,13 +305,134 @@ fn calibration_refuse_une_capture_a_mi_course_ou_un_stick_tenu() {
             for s in [Step::Rotation, Step::Cardinals, Step::Diagonals] {
                 r.push(s, Vec2::new(radius * a.cos(), radius * a.sin()));
             }
-            r.push(Step::Release, Vec2::new(end, 0.0));
+            r.push(
+                Step::Release,
+                Vec2::new(if i < 400 { radius } else { end }, 0.0),
+            );
         }
         analyze(&r, &StickConfig::default())
     };
     assert!(fill(1.0, 0.0).is_ok());
     assert!(fill(0.5, 0.0).unwrap_err().contains("butée"));
     assert!(fill(1.0, 0.9).unwrap_err().contains("centre"));
+}
+
+/// Capture saine, dont une étape est remplacée.
+fn calibrated_with(step: Step, n: u32, f: impl Fn(u32) -> Vec2) -> Result<Report, String> {
+    let mut r = recording(Vec2::ZERO, 1.0);
+    r.restart(step);
+    for i in 0..n {
+        r.push(step, f(i));
+    }
+    analyze(&r, &StickConfig::default())
+}
+fn at(r: f64, deg: f64) -> Vec2 {
+    let (s, c) = deg.to_radians().sin_cos();
+    Vec2::new(r * c, r * s)
+}
+
+#[test]
+fn calibration_ne_chiffre_pas_une_capture_douteuse() {
+    let release = |pushed: u32| {
+        calibrated_with(Step::Release, 5000, move |i| {
+            at(f64::from(u8::from(i < pushed)), 0.0)
+        })
+    };
+    // Lâché à temps, ou au tout début du dernier quart : le retour est parfait, et dit tel.
+    for pushed in [1000, 3760] {
+        assert!(release(pushed).unwrap().release_error < 1e-3, "{pushed}");
+    }
+    // Lâché trop tard, ou jamais poussé.
+    assert!(release(3900).unwrap_err().contains("plus tôt"));
+    assert!(release(0).unwrap_err().contains("pas été poussé"));
+    // Effleuré 80 ms sur 4 s au repos.
+    let touched = calibrated_with(Step::Rest, 4000, |i| {
+        at(if (1000..1080).contains(&i) { 0.5 } else { 0.0 }, 90.0)
+    });
+    assert!(touched.unwrap_err().contains("a bougé"));
+    // Immobile mais très décalé : recommencer n'y changerait rien.
+    let far = calibrated_with(Step::Rest, 4000, |_| at(0.4, 0.0)).unwrap_err();
+    assert!(far.contains("40 %") && !far.contains("a bougé"), "{far}");
+    // Deux diagonales ne remplacent pas quatre directions.
+    let two = calibrated_with(Step::Cardinals, 400, |i| {
+        at(1.0, if i < 200 { 45.0 } else { 225.0 })
+    });
+    assert!(two.unwrap_err().contains("directions"));
+}
+
+#[test]
+fn calibration_un_creux_isole_ne_fausse_pas_la_correction() {
+    // Trois tours en butée, mais 10° toujours coupés à 0,6.
+    let turn = |weak: fn(f64) -> f64| {
+        calibrated_with(Step::Rotation, 8000, move |i| {
+            let a = (f64::from(i) * 0.135) % 360.0;
+            at(weak(a), a)
+        })
+        .unwrap()
+    };
+    let r = turn(|a| if (40.0..50.0).contains(&a) { 0.6 } else { 1.0 });
+    assert_eq!(r.proposal.deadzone.outer_x, 0.0);
+    assert!(r
+        .notes
+        .iter()
+        .any(|n| n.contains("Vers le haut à droite") && n.contains("60 %")));
+    // Une butée carrée varie progressivement : rien à signaler.
+    let square = |a: f64| {
+        let (s, c) = a.to_radians().sin_cos();
+        0.95 / s.abs().max(c.abs())
+    };
+    let r = turn(square);
+    assert!(
+        !r.notes.iter().any(|n| n.contains("creux")),
+        "{:?}",
+        r.notes
+    );
+    // Tout un côté court : correction plafonnée, et annoncée comme telle.
+    let r = turn(|a| if (90.0..270.0).contains(&a) { 0.6 } else { 1.0 });
+    assert_eq!(r.proposal.deadzone.outer_x, 0.3);
+    assert!(
+        r.notes.iter().any(|n| n.contains("n’atteindra que 86 %")),
+        "{:?}",
+        r.notes
+    );
+}
+
+#[test]
+fn calibration_signale_les_pics_rares() {
+    let r = calibrated_with(Step::Rest, 4000, |i| {
+        at(if i % 125 == 0 { 0.03 } else { 0.004 }, f64::from(i))
+    })
+    .unwrap();
+    assert!(r.proposal.deadzone.inner_x < 0.01);
+    assert!(
+        r.notes
+            .iter()
+            .any(|n| n.contains("rares pics atteignent 3,0 %")),
+        "{:?}",
+        r.notes
+    );
+}
+
+#[test]
+fn mesures_repos_et_relachements_rapproches() {
+    use vector_core::measure::*;
+    let cap = |secs: f64, f: &dyn Fn(f64) -> Vec2| -> Vec<Timed> {
+        (0..(secs * 1000.0) as u64)
+            .map(|i| i as f64 / 1000.0)
+            .map(|t| Timed { t, v: f(t) })
+            .collect()
+    };
+    // Dix relâchements, 0,24 s en butée, montée et descente de 20 ms, moins d'une seconde de repos.
+    let r = analyze(&cap(12.0, &|t| {
+        let p = t % 1.2;
+        let up = ((p / 0.02).min((0.24 - p) / 0.02)).clamp(0.0, 1.0);
+        at(up, 0.0)
+    }));
+    assert_eq!(r.returns.unwrap().events, 10);
+    // Décalé mais immobile : c'est bien un repos. Une seule lecture n'en est pas un.
+    let still = analyze(&cap(2.0, &|_| at(0.25, 0.0)));
+    assert!((still.rest.unwrap().mean.x - 0.25).abs() < 1e-9);
+    assert!(analyze(&cap(0.001, &|_| at(0.0, 0.0))).rest.is_none());
 }
 
 #[test]

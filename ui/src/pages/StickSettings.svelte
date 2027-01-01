@@ -21,6 +21,22 @@
       if (linked || axis === 'Y') s.deadzone[`${which}Y`] = v;
       if (which === 'inner' && v > 0 && s.deadzone.mode === 'none') s.deadzone.mode = 'radial';
     });
+  /** Un but, et l'endroit qui le règle. Rien n'est changé : la section s'ouvre et prend le focus. */
+  const GOALS: { want: string; use: string; go: 'calibration' | 'curves' | 's-output' | 's-magnet' | 's-dead' }[] = [
+    { want: 'Supprimer un tremblement au repos', use: 'Calibration', go: 'calibration' },
+    { want: 'Être plus précis près du centre', use: 'Courbes', go: 'curves' },
+    { want: 'Aller plus loin en diagonale', use: 'Forme de sortie', go: 's-output' },
+    { want: 'Aller parfaitement droit', use: 'Aimant d’angle', go: 's-magnet' },
+    { want: 'Garder l’autre axe à zéro', use: 'Zones mortes, mode axial', go: 's-dead' },
+  ];
+  const reach = (go: (typeof GOALS)[number]['go']): void => {
+    if (go === 'calibration' || go === 'curves') return void (app.page = go);
+    const s = document.getElementById(go) as HTMLDetailsElement | null;
+    if (!s) return;
+    s.open = true;
+    s.querySelector('summary')?.focus({ preventScroll: true });
+    s.scrollIntoView({ block: 'start' });
+  };
   const anti = (axis: 'x' | 'y', v: number): void =>
     app.editStick(`anti.${linked ? '' : axis}`, (s) => {
       if (linked || axis === 'x') s.antiDeadzone.x = v;
@@ -31,11 +47,15 @@
 {#if app.errors.length}<div class="pad"><div class="note error" role="alert"><Icon name="error" /><span>{app.errors.join('\n')}{'\n'}Le moteur garde les derniers réglages valides.</span></div></div>{/if}
 {#each p?.warnings ?? [] as w (w)}<div class="pad"><div class="note warn"><Icon name="warn" /><span>{w}</span></div></div>{/each}
 
-<Section title="Forme de sortie" open summary={shapeLabel(c.output)}>
+<Section title="Je veux…" summary="Par où commencer">
+  <ul class="goals">{#each GOALS as g (g.want)}<li><button onclick={() => reach(g.go)}><span>{g.want}</span><span class="dim small">{g.use}</span></button></li>{/each}</ul>
+</Section>
+
+<Section id="s-output" title="Forme de sortie" open summary={shapeLabel(c.output)}>
   <ShapeEditor label="Contour cible" shape={c.output} def={d.output} onedit={(k, f) => app.editStick(`output.${k}`, (s) => f(s.output))} />
 </Section>
 
-<Section title="Aimant d’angle" open summary={c.magnet.enabled ? `${c.magnet.directions} directions, ${num(c.magnet.angleDeg, 1)}°` : 'Désactivé'}>
+<Section id="s-magnet" title="Aimant d’angle" open summary={c.magnet.enabled ? `${c.magnet.directions} directions, ${num(c.magnet.angleDeg, 1)}°` : 'Désactivé'}>
   <Toggle label="Caler le stick sur les axes" checked={c.magnet.enabled} hint="Presque à droite devient parfaitement à droite." tech="Agit sur la direction seule : la course n’est pas modifiée et aucune zone morte n’est ajoutée. L’aide est la même au centre et en butée, contrairement à la zone morte axiale." onchange={(v) => app.editStick('mg', (s) => (s.magnet.enabled = v))} />
   {#if c.magnet.enabled}
     <div class="pick"><span>Directions</span><Segmented label="Directions" value={String(c.magnet.directions)} options={[{ id: '4', label: '4' }, { id: '8', label: '8' }]} onchange={(v) => app.editStick('mgd', (s) => { const m = s.magnet; m.directions = v === '8' ? 8 : 4; const max = 180 / m.directions; m.angleDeg = Math.min(m.angleDeg, max - 1); m.blendDeg = Math.min(m.blendDeg, max - m.angleDeg); })} /></div>
@@ -44,7 +64,7 @@
   {/if}
 </Section>
 
-<Section title="Zones mortes" open summary={c.deadzone.mode === 'none' ? 'Aucune' : pct(c.deadzone.innerX)}>
+<Section id="s-dead" title="Zones mortes" open summary={c.deadzone.mode === 'none' ? 'Aucune' : pct(c.deadzone.innerX)}>
   <label class="pick">Mode<select class="select" value={c.deadzone.mode} onchange={(e) => { const m = e.currentTarget.value as DeadzoneMode; app.editStick('dz.mode', (s) => (s.deadzone.mode = m)); }}>
     {#each DEADZONES as m (m.id)}<option value={m.id}>{m.label}</option>{/each}</select></label>
   <p class="dim small">{DEADZONES.find((m) => m.id === c.deadzone.mode)?.hint}.</p>
@@ -107,5 +127,7 @@
   .pad { padding: 12px 16px 0; }
   .pad.row { padding-bottom: 20px; }
   .pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; }
+  .goals button { width: 100%; display: flex; flex-direction: column; gap: 1px; padding: 7px 8px; border: 0; border-radius: var(--r); background: none; text-align: left; cursor: pointer; transition: background var(--t1); }
+  .goals button:hover { background: var(--surface); }
   .sub { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 </style>

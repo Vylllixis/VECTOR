@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
-  let { title, open = false, summary = '', children }: { title: string; open?: boolean; summary?: string; children: Snippet } = $props();
+  let { title, id, open = false, summary = '', children }: { title: string; id?: string; open?: boolean; summary?: string; children: Snippet } = $props();
 </script>
 
-<details {open}>
+<details {id} {open}>
   <summary><span class="ch"><Icon name="chevron" size={14} /></span><b>{title}</b><span class="dim small">{summary}</span></summary>
   <div class="in">{@render children()}</div>
 </details>

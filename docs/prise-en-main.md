@@ -21,6 +21,8 @@ Passez en **Prévisualisation** et ouvrez **Stick Lab**. Le cercle bleu est votr
 
 <img src="images/stick-lab.png" width="760" alt="Stick Lab : zone morte en orange au centre, directions calées en vert.">
 
+**Je veux…**, en haut des réglages, ouvre directement le bon endroit :
+
 | Vous voulez | Utilisez |
 |---|---|
 | Supprimer un tremblement au repos | **Zones mortes**, intérieure. La page **Calibration** propose une valeur. |

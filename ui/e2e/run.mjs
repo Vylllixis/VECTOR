@@ -90,6 +90,22 @@ try {
     await a.click('Abandonner les modifications');
     await a.until('retour', "return !document.querySelector('aside .note.error')&&!document.querySelector('.dirty')");
   });
+  await test('« Je veux… » mène au bon réglage sans rien changer', async () => {
+    const go = (t) => a.ev(`[...document.querySelectorAll('.goals button')].find(b=>b.innerText.includes(${JSON.stringify(t)})).click()`);
+    await a.ev("[...document.querySelectorAll('aside summary')].find(s=>s.innerText.includes('Je veux')).click()");
+    await a.until('buts', "return document.querySelector('.goals button')?.offsetHeight>0");
+    await shot('lab-buts');
+    for (const [want, title] of [['diagonale', 'Forme de sortie'], ['parfaitement droit', 'Aimant d’angle'], ['autre axe', 'Zones mortes']]) {
+      await a.ev(`[...document.querySelectorAll('aside details')].find(d=>d.innerText.startsWith(${JSON.stringify(title)})).open=false`);
+      await go(want);
+      assert.deepEqual(await a.ev("const s=document.activeElement,r=s.getBoundingClientRect(),p=s.closest('aside').getBoundingClientRect();return [s.tagName,s.innerText.includes(" + JSON.stringify(title) + "),s.parentElement.open,r.top>=p.top-1&&r.bottom<=p.bottom+1]"), ['SUMMARY', true, true, true]);
+    }
+    await go('centre');
+    await a.until('courbes', "return document.querySelector('h1')?.innerText==='Courbes'");
+    await a.click('Stick Lab');
+    await a.until('réglages', "return !!document.querySelector('aside select')");
+    assert.equal(await a.ev("return !!document.querySelector('.dirty')"), false);
+  });
   /** Compare chaque échantillon à ce que son entrée impose : un axe de sortie exactement nul, ou non. */
   const locked = async (expected) => {
     await sleep(400);

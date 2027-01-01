@@ -1,4 +1,4 @@
-// Mesure la vraie application, environ une minute. Usage : node e2e/mesures.mjs <vector.exe optimisé>
+// Mesure la vraie application, environ une minute et demie. Usage : node e2e/mesures.mjs <vector.exe optimisé>
 import { execFileSync } from 'node:child_process';
 import { launch, sleep } from './app.mjs';
 const a = await launch(process.argv[2], { port: 9344 });

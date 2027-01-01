@@ -678,7 +678,7 @@ fn manette_qui_clignote_ne_noie_pas_les_messages() {
 }
 
 #[test]
-fn inventaire_une_seule_fois_sortie_active() {
+fn inventaire_garde_un_moment_sortie_active() {
     let (w, e) = setup([pad(0.9, 0.0, 1), None, None, None], "native");
     let count = || w.lock().unwrap().infos;
     e.slots().unwrap();
@@ -688,7 +688,12 @@ fn inventaire_une_seule_fois_sortie_active() {
     let first = e.slots().unwrap().len();
     assert_eq!(e.slots().unwrap().len(), first);
     assert_eq!(count(), 12);
+    // Manette perdue : l'inventaire est refait, même sortie active.
+    w.lock().unwrap().pads[0] = None;
+    until("perte", || !frame(&e).connected);
+    assert_eq!(e.slots().unwrap().len(), first - 1);
+    assert_eq!(count(), 16);
     e.set_mode(Mode::Analysis).unwrap();
     e.slots().unwrap();
-    assert_eq!(count(), 16);
+    assert_eq!(count(), 20);
 }

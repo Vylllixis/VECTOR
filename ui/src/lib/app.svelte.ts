@@ -396,8 +396,18 @@ export function startLoop(): void {
       lastSeq = live.frame.seq;
       active = now;
     }
-    if (!busy) pull().catch((e: unknown) => console.error(e));
-    for (const p of painters) p(now);
+    // Un mouvement arrivé pendant le ralenti s'affiche dès l'image suivante.
+    const fresh = (): void => {
+      if (timer && !app.minimized && document.hasFocus() && live.frame?.seq !== lastSeq) schedule(0);
+    };
+    if (!busy) pull().then(fresh, (e: unknown) => console.error(e));
+    for (const p of painters) {
+      try {
+        p(now);
+      } catch (e) {
+        console.error(e); // un dessin en échec n'arrête pas les autres
+      }
+    }
     // Un jeu au premier plan passe avant l'affichage de VECTOR : même l'écran n'est plus suivi entre deux images.
     schedule(now - active < IDLE_AFTER_MS && document.hasFocus() ? 0 : IDLE_PERIOD_MS - 8);
   };

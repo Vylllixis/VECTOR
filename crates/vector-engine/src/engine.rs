@@ -55,6 +55,8 @@ const RETRY_FOR: Duration = Duration::from_secs(2);
 /// En deçà, la coupure est brève : un seul message par période, pour ne pas chasser les autres.
 const BRIEF: Duration = Duration::from_millis(200);
 const BRIEF_EVERY: Duration = Duration::from_secs(10);
+/// Durée de l'inventaire des emplacements, sortie active et manette toujours là.
+const SLOTS_FOR: Duration = Duration::from_secs(5);
 const OBSERVE_EVERY: Duration = Duration::from_millis(8);
 /// Au-delà, on considère que le système sort de veille ou a été suspendu.
 const RESUME_GAP: Duration = Duration::from_secs(2);
@@ -538,8 +540,8 @@ struct Worker {
     retry: Option<(u32, Instant)>,
     /// Perte pas encore annoncée, et moment de le faire.
     announce: Option<Instant>,
-    /// Dernier inventaire, réutilisé tant que la sortie est active.
-    slots: Option<Vec<SlotInfo>>,
+    /// Dernier inventaire, réutilisé quelques secondes quand la sortie est active.
+    slots: Option<(Instant, Vec<SlotInfo>)>,
     /// Prochaine coupure brève annoncée.
     brief_after: Instant,
     next_observe: Instant,
@@ -898,12 +900,18 @@ impl Worker {
                 let _ = tx.send(ok);
             }
             Cmd::Slots(tx) => {
-                // Sortie active : une seule interrogation. Un emplacement vide peut répondre lentement, sur le fil
-                // même qui lit la manette.
-                let known = self.slots.take().filter(|_| self.mode == Mode::Output);
-                let v = known
-                    .unwrap_or_else(|| (0..SLOTS).filter_map(|s| self.input.info(s)).collect());
-                self.slots = Some(v.clone());
+                // Sortie active : pas d'interrogations rapprochées. Un emplacement vide peut répondre lentement,
+                // sur le fil même qui lit la manette.
+                let now = Instant::now();
+                let known = self
+                    .slots
+                    .take()
+                    .filter(|(t, _)| self.mode == Mode::Output && now - *t < SLOTS_FOR);
+                let (t, v) = known.unwrap_or_else(|| {
+                    let v = (0..SLOTS).filter_map(|s| self.input.info(s)).collect();
+                    (now, v)
+                });
+                self.slots = Some((t, v.clone()));
                 let _ = tx.send(v);
             }
         }
@@ -930,6 +938,7 @@ impl Worker {
         self.current = None;
         self.retry = None;
         self.announce = None;
+        self.slots = None;
         self.last_packet = None;
         self.last_seen = None;
         self.pipe.reset();
@@ -989,6 +998,7 @@ impl Worker {
             }
             if let Some(s) = self.current {
                 self.retry = None;
+                self.slots = None;
                 self.last_packet_at = now;
                 let brief = self.announce.take().is_some();
                 let quiet = brief && now < self.brief_after;

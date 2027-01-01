@@ -21,7 +21,8 @@ Réglages mieux protégés, premier lancement mieux expliqué.
   manette ne change pas.
 
 ### Corrigé
-- Un réglage modifié pendant un enregistrement n'est plus perdu. Un profil venu d'une version plus récente reste intact.
+- Un réglage modifié pendant un enregistrement n'est plus perdu. Un profil bloqué au démarrage, ou venu d'une
+  version plus récente, n'est jamais remplacé.
 - Après une veille, une manette éteinte n'est plus affichée comme connectée. Une mesure coupée est annoncée comme interrompue.
 - La fenêtre tient dans l'écran au premier lancement, et la légende du Stick Lab ne recouvre plus le graphique.
 

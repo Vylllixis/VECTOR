@@ -23,7 +23,8 @@ pub struct Draft {
     profile: Option<Profile>,
     /// La copie sur disque n'est plus à jour.
     pending: bool,
-    failed: bool,
+    /// Échecs d'écriture de suite.
+    failed: u32,
 }
 
 pub struct App {
@@ -72,12 +73,18 @@ impl App {
             d.profile.clone()
         };
         let r = write(p.as_ref());
-        let first = {
+        let failed = {
             let mut d = self.draft();
             d.pending |= r.is_err(); // nouvel essai au passage suivant
-            !std::mem::replace(&mut d.failed, r.is_err())
+            d.failed = if r.is_err() { d.failed + 1 } else { 0 };
+            d.failed
         };
-        if let (Err(e), true) = (r, first) {
+        let Err(e) = r else { return };
+        // Trois échecs de suite, soit quelques secondes : ce n'est plus un blocage passager.
+        if failed == 3 && p.is_some() {
+            self.engine.notify("warn", format!("Vos réglages non enregistrés ne sont plus protégés contre un arrêt brutal. Enregistrez votre profil. {e}"));
+        }
+        if failed == 1 {
             self.store()
                 .log(&format!("copie de secours impossible : {e}"));
         }
@@ -121,6 +128,9 @@ fn background(handle: tauri::AppHandle) {
         std::thread::sleep(Duration::from_secs(2));
         let app = handle.state::<Arc<App>>();
         app.flush_draft();
+        for w in std::mem::take(&mut app.store().warnings) {
+            app.engine.notify("warn", w);
+        }
         let (on, rules) = {
             let s = app.store();
             (s.settings.auto_profiles, s.settings.rules.clone())
@@ -163,8 +173,19 @@ fn background(handle: tauri::AppHandle) {
     }
 }
 
+/// Aucune interface possible : le moteur est arrêté proprement et la cause est expliquée.
+fn no_window(app: &App, trial: bool, e: &dyn std::fmt::Display) -> ! {
+    app.engine.shutdown();
+    if !trial {
+        error_box(TITLE, &format!("VECTOR ne peut pas afficher sa fenêtre.\n\nVérifiez que « Microsoft Edge WebView2 Runtime » est présent dans les applications installées, qu’il reste de la place sur le disque et que le dossier %LOCALAPPDATA%\\VECTOR est accessible, puis relancez VECTOR.\n\nDétail : {e}"));
+    }
+    eprintln!("Interface indisponible : {e}");
+    std::process::exit(2);
+}
+
+const TITLE: &str = "VECTOR";
+
 fn main() {
-    const TITLE: &str = "VECTOR";
     // Un dossier de données imposé désigne un essai : il ne doit ni bloquer ni réveiller le VECTOR
     // que l'utilisateur a ouvert.
     let trial = std::env::var_os("VECTOR_DATA").is_some();
@@ -189,8 +210,8 @@ fn main() {
         store.settings.rate_hz,
     );
     let kept = store.take_draft();
-    for w in &store.warnings {
-        engine.notify("warn", w.clone());
+    for w in std::mem::take(&mut store.warnings) {
+        engine.notify("warn", w);
     }
     if let Err(e) = engine.on_output(store.output_marker()) {
         engine.notify("error", e);
@@ -211,6 +232,7 @@ fn main() {
         closing: AtomicBool::new(false),
     });
     let shared = app.clone();
+    let (owner, late) = (app.clone(), app.clone());
 
     let built = tauri::Builder::default()
         .manage(app)
@@ -232,7 +254,8 @@ fn main() {
         })
         .setup(move |t| {
             // La fenêtre est créée ici pour ranger les données WebView2 avec celles de l'application.
-            WebviewWindowBuilder::new(t, "main", WebviewUrl::default())
+            // Une erreur renvoyée à Tauri ici finirait en arrêt brutal, sans explication.
+            let window = WebviewWindowBuilder::new(t, "main", WebviewUrl::default())
                 .title(TITLE)
                 .window_classname(WINDOW_CLASS)
                 .inner_size(1360.0, 860.0)
@@ -249,11 +272,17 @@ fn main() {
                 .on_navigation(|u| {
                     u.host_str().is_some_and(|h| h == "tauri.localhost") || u.scheme() == "tauri"
                 })
-                .build()?;
+                .build();
+            if let Err(e) = window {
+                no_window(&owner, trial, &e);
+            }
             let h = t.handle().clone();
-            std::thread::Builder::new()
+            let thread = std::thread::Builder::new()
                 .name("vector-profils".into())
-                .spawn(move || background(h))?;
+                .spawn(move || background(h));
+            if let Err(e) = thread {
+                no_window(&owner, trial, &e);
+            }
             Ok(())
         })
         .build(tauri::generate_context!());
@@ -266,14 +295,6 @@ fn main() {
                 s.log("arrêt");
             }
         }),
-        Err(e) => {
-            // WebView2 absent : aucune interface possible, le moteur est arrêté proprement.
-            shared.engine.shutdown();
-            if !trial {
-                error_box(TITLE, &format!("VECTOR ne peut pas afficher sa fenêtre.\n\nVérifiez que « Microsoft Edge WebView2 Runtime » est présent dans les applications installées, puis relancez VECTOR.\n\nDétail : {e}"));
-            }
-            eprintln!("Interface indisponible : {e}");
-            std::process::exit(2);
-        }
+        Err(e) => no_window(&late, trial, &e),
     }
 }

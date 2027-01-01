@@ -9,7 +9,7 @@ aucun code avec l'application : il lit XInput et Raw Input, comme le ferait un j
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo build --release
-vector-verify --aide
+target\release\vector-verify.exe --aide
 ```
 
 Codes de sortie : 0 conforme ou terminé, 1 échec ou manette absente, 2 double entrée probable,

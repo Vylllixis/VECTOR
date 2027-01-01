@@ -180,7 +180,8 @@ class AppState {
   }
 
   private setDraft(p: Profile): void {
-    this.draft = p;
+    // Annuler après un enregistrement ne ramène pas l'ancienne date : elle dit de quelle version part le brouillon.
+    this.draft = { ...p, updatedAt: this.active?.updatedAt ?? p.updatedAt };
     this.listeningB = false;
     void this.push();
   }
@@ -233,7 +234,7 @@ class AppState {
       this.draft = p;
       this.listeningB = false; // l'enregistrement a remis le profil actif dans le moteur
       void this.push(); // un envoi parti avant la réponse a pu signaler un brouillon
-    } else this.setDraft({ ...this.draft, updatedAt: p.updatedAt });
+    } else this.setDraft(this.draft);
     this.toast('ok', `Profil « ${p.name} » enregistré.`);
   }
   /** Enregistre le brouillon sous un nouveau nom et l'active. */

@@ -284,7 +284,7 @@ try {
     await a.until('gâchette simulée', "return document.querySelector('.bars .mono').innerText.startsWith('2')");
     await a.click('Régler sur ma gâchette');
     await shot('gachette-mesure');
-    await a.until('mesurée', "return document.querySelector('.toasts').innerText.includes('réglée sur sa course réelle')", 12000);
+    await a.until('mesurée', "return /course réelle, de 2\\s%\\sà 45\\s%/.test(document.querySelector('.toasts').innerText)", 12000);
     await a.ev('window.fetch=window.realFetch;delete window.realFetch');
     await reads('Zone morte basse', '3,0');
     await reads('Zone morte haute', '55,5');

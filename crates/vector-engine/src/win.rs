@@ -10,6 +10,7 @@ use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::*;
 use windows_sys::Win32::Devices::Properties::DEVPKEY_Device_ContainerId;
 use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::Networking::WinHttp::*;
 use windows_sys::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
 use windows_sys::Win32::Storage::FileSystem::*;
@@ -331,7 +332,15 @@ fn own_processes() -> Option<Vec<(u32, String)>> {
     }
 }
 
-/// Programmes de la personne qui ont une fenêtre, à proposer pour une règle. Ni VECTOR, ni le Bureau.
+/// Fenêtres de Windows, pas des programmes choisis par la personne. `ApplicationFrameHost` porte toutes les applications
+/// du Store à la fois : une règle à ce nom s'appliquerait à n'importe laquelle.
+const HOSTS: [&str; 3] = [
+    "explorer.exe",
+    "applicationframehost.exe",
+    "textinputhost.exe",
+];
+
+/// Programmes de la personne qui ont une fenêtre, à proposer pour une règle. Ni VECTOR, ni ceux de Windows.
 /// Aucun programme n'est ouvert, et aucun titre de fenêtre n'est lu : il peut être personnel.
 pub fn windowed_programs() -> Vec<String> {
     unsafe extern "system" fn each(w: HWND, out: LPARAM) -> i32 {
@@ -339,7 +348,15 @@ pub fn windowed_programs() -> Vec<String> {
         // et une fenêtre fermée entre-temps est acceptée par ces fonctions.
         unsafe {
             let tool = GetWindowLongW(w, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW != 0;
-            if IsWindowVisible(w) != 0 && !tool && GetWindowTextLengthW(w) > 0 {
+            // Visible selon Windows, mais masquée à l'écran : application suspendue, ou autre bureau virtuel.
+            let mut cloaked = 0u32;
+            DwmGetWindowAttribute(
+                w,
+                DWMWA_CLOAKED as u32,
+                (&raw mut cloaked).cast(),
+                std::mem::size_of::<u32>() as u32,
+            );
+            if IsWindowVisible(w) != 0 && cloaked == 0 && !tool && GetWindowTextLengthW(w) > 0 {
                 let mut pid = 0;
                 GetWindowThreadProcessId(w, &mut pid);
                 (*(out as *mut Vec<u32>)).push(pid);
@@ -355,7 +372,7 @@ pub fn windowed_programs() -> Vec<String> {
         .unwrap_or_default()
         .into_iter()
         .filter(|(pid, n)| {
-            *pid != me && pids.contains(pid) && !n.eq_ignore_ascii_case("explorer.exe")
+            *pid != me && pids.contains(pid) && !HOSTS.contains(&n.to_lowercase().as_str())
         })
         .map(|(_, n)| n)
         .collect();
@@ -1217,8 +1234,9 @@ mod tests {
         // Les programmes proposés sont tous reconnus par l'activation automatique.
         let all = running_executables();
         for n in windowed_programs() {
+            let n = n.to_lowercase();
             assert!(
-                n.to_lowercase() != me && all.contains(&n.to_lowercase()),
+                n != me && all.contains(&n) && !HOSTS.contains(&n.as_str()),
                 "{n}"
             );
         }

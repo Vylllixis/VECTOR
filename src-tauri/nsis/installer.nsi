@@ -1,6 +1,7 @@
-; Modèle NSIS de Tauri 2.13.1 (MIT ou Apache-2.0), repris tel quel sauf une ligne marquée « VECTOR » :
-; par défaut, Tauri installe dans %LOCALAPPDATA%\VECTOR, qui est le dossier des données.
-; Après une mise à jour de @tauri-apps/cli, repartir du nouveau modèle et refaire ce seul changement.
+; Modèle NSIS de Tauri 2.13.1 (MIT ou Apache-2.0), repris tel quel sauf les endroits marqués « VECTOR » :
+; - le dossier par défaut : Tauri installe dans %LOCALAPPDATA%\VECTOR, qui est celui des données ;
+; - VectorPageReinstall et VectorPageDirectory : une mise à jour remplace la version installée, au même endroit.
+; Après une mise à jour de @tauri-apps/cli, repartir du nouveau modèle et refaire tous ces changements.
 Target {{installer_target}}
 Unicode {{unicode}}
 ManifestDPIAware true
@@ -261,7 +262,14 @@ Function VectorPageReinstall
 FunctionEnd
 
 ; 5. Choose install directory page
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
+; VECTOR : une mise à jour reste dans le dossier déjà choisi, sinon deux versions cohabiteraient.
+Function VectorPageDirectory
+  ${If} $VersionCompareResult = 1
+    Abort
+  ${EndIf}
+  Call SkipIfPassive
+FunctionEnd
+!define MUI_PAGE_CUSTOMFUNCTION_PRE VectorPageDirectory
 !insertmacro MUI_PAGE_DIRECTORY
 
 ; 6. Start menu shortcut page

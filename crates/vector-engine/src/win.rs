@@ -541,8 +541,13 @@ impl SingleInstance {
         // SAFETY: chaînes terminées par zéro ; handle fermé ici si une instance existe, sinon par `Drop`.
         unsafe {
             let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
-            if !h.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
-                CloseHandle(h);
+            let e = GetLastError();
+            // Refusé : un VECTOR lancé en administrateur tient déjà ce nom, sur les mêmes données.
+            let refused = h.is_null() && e == ERROR_ACCESS_DENIED;
+            if refused || (!h.is_null() && e == ERROR_ALREADY_EXISTS) {
+                if !h.is_null() {
+                    CloseHandle(h);
+                }
                 let w = FindWindowW(wide(WINDOW_CLASS).as_ptr(), wide(title).as_ptr());
                 if !w.is_null() {
                     ShowWindow(w, SW_RESTORE);

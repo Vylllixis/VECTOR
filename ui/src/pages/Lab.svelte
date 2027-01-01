@@ -48,7 +48,6 @@
   ];
   const chooseSide = (s: Side): void => {
     app.side = s;
-    void app.refreshCompare();
   };
   let stages = $derived(
     t

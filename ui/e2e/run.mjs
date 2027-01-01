@@ -1,7 +1,7 @@
 // Test d'intégration : parcours complet dans la vraie application. Usage : node e2e/run.mjs <vector.exe> [dossier de captures]
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { launch, sleep } from './app.mjs';
 
 const [exe, shots] = process.argv.slice(2);
@@ -224,6 +224,74 @@ try {
     await a.until('fermé', "return !document.querySelector('dialog')");
     await a.click('Abandonner les modifications');
     await a.until('propre', "return !document.querySelector('.dirty')");
+  });
+  await test('valeur tapée sans être validée : fermer la signale', async () => {
+    await a.click('Stick Lab');
+    const inner = '[aria-label="Intérieure, valeur exacte"]';
+    await a.until('champ', `return !!document.querySelector('${inner}')`);
+    const before = await a.ev(`return document.querySelector('${inner}').value`);
+    await a.ev(`const e=document.querySelector('${inner}');e.focus();e.select()`);
+    await a.cmd('Input.insertText', { text: '21' });
+    await sleep(300);
+    a.askClose();
+    await a.until('confirmation', "return document.querySelector('dialog')?.innerText.includes('Quitter sans enregistrer')");
+    await a.click('Rester dans VECTOR');
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    if (await a.ev("return !!document.querySelector('.dirty')")) await a.click('Abandonner les modifications');
+    await a.until('valeur rendue', `return document.querySelector('${inner}').value==='${before}'&&!document.querySelector('.dirty')`);
+  });
+  await test('programme associé : l’interface suit le moteur, une frappe en cours l’en empêche', async () => {
+    const s = (await a.inv('boot')).settings;
+    const mine = s.activeProfile;
+    const rules = (on) => a.inv('save_settings', { settings: { ...s, autoProfiles: on, rules: on ? [{ exe: basename(exe), profile: 'native' }] : [] } });
+    await rules(true);
+    await a.until('profil suivi', "return document.querySelector('.prof select').value==='native'", 15000);
+    assert.equal((await a.inv('boot')).settings.activeProfile, 'native');
+    await rules(false);
+    await sleep(3000); // le fil d'arrière-plan oublie le programme
+    await select('.prof select', mine);
+    await a.until('retour', `return (await window.__TAURI_INTERNALS__.invoke('boot')).settings.activeProfile==='${mine}'`);
+    await sleep(300);
+    const inner = '[aria-label="Intérieure, valeur exacte"]';
+    await a.ev(`const e=document.querySelector('${inner}');e.focus();e.select()`);
+    await a.cmd('Input.insertText', { text: '21' });
+    await sleep(300);
+    await rules(true);
+    await a.until('refus expliqué', "return document.querySelector('.toasts').innerText.includes('profil inchangé')", 15000);
+    assert.equal((await a.inv('boot')).settings.activeProfile, mine);
+    await rules(false);
+    await a.key('Escape', 'Escape');
+    await a.until('frappe annulée', `return document.querySelector('${inner}').value!=='21'&&!document.querySelector('.dirty')`);
+  });
+  await test('double validation : un seul profil créé, une seule règle supprimée', async () => {
+    await a.click('Profils');
+    await a.until('liste', "return !!document.querySelector('.list li')");
+    const count = async () => (await a.inv('boot')).profiles.length;
+    const before = await count();
+    await a.ev("[...document.querySelectorAll('.list li:first-child .acts button')].find(b=>b.innerText.trim()==='Dupliquer').click()");
+    await a.until('dialogue', "return !!document.querySelector('dialog form')");
+    await a.ev("const f=document.querySelector('dialog form');f.requestSubmit();f.requestSubmit()");
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    await sleep(400);
+    const list = (await a.inv('boot')).profiles;
+    assert.equal(list.length, before + 1);
+    for (const x of ['un.exe', 'deux.exe']) {
+      await a.ev(`const e=document.querySelector('[aria-label="Nom de l’exécutable"]');e.value='${x}';e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit()`);
+      await a.until(x, `return !!document.querySelector('[aria-label="Supprimer la règle ${x}"]')`);
+    }
+    await a.ev("const b=()=>document.querySelector('.rule button');b().click();await new Promise(r=>setTimeout(r,250));b().click()");
+    await sleep(400);
+    assert.deepEqual((await a.inv('boot')).settings.rules.map((r) => r.exe), ['deux.exe']);
+    await sleep(400);
+    await a.ev("document.querySelector('.rule button').click()");
+    await a.until('règles vides', "return !document.querySelector('.rule')");
+    // Le double créé pour l'essai est retiré par le même chemin que la personne.
+    await a.ev("document.querySelector('.list [aria-label="Supprimer Native (copie)"]').click()");
+    await a.until('dialogue', "return !!document.querySelector('dialog form')");
+    await a.ev("document.querySelector('dialog form').requestSubmit()");
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    await sleep(300);
+    assert.equal(await count(), before);
   });
   await test('import refusé si invalide, export relisible', async () => {
     await assert.rejects(a.inv('import_profile', { text: '{"schema":1,"id":"x"}' }), /Profil invalide/);

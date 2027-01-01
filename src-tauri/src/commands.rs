@@ -2,7 +2,7 @@
 use crate::App;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard};
 use tauri::ipc::Invoke;
 use tauri::State;
 use vector_core::calib::{Report, Step};
@@ -12,7 +12,7 @@ use vector_core::sim::Signal;
 use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConfig};
 use vector_engine::engine::{Activation, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
-use vector_engine::store::{Revision, Settings};
+use vector_engine::store::{Revision, Settings, Store};
 use vector_engine::win::{
     game_devices, open_in_windows, service_state, GameDevice, ReportStats, ServiceState,
 };
@@ -185,8 +185,16 @@ fn preview_curve(curve: Curve) -> (Vec<[f64; 2]>, Vec<String>) {
     (sampled(&curve), curve.warnings())
 }
 
-pub fn activate_profile(app: &App, id: &str) -> R<Profile> {
-    let mut s = app.store();
+/// Activation automatique : faux, sans rien changer, si des réglages ne sont pas enregistrés.
+/// Vérifié sous le même verrou que l'activation.
+pub fn activate_if_clean(app: &App, id: &str) -> R<bool> {
+    let s = app.store();
+    if app.dirty.load(Ordering::Relaxed) || app.current_draft().is_some() {
+        return Ok(false);
+    }
+    activate_locked(app, s, id).map(|_| true)
+}
+fn activate_locked(app: &App, mut s: MutexGuard<'_, Store>, id: &str) -> R<Profile> {
     let p = s.get(id).cloned().ok_or("Profil introuvable.")?;
     let mut set = s.settings.clone();
     set.active_profile = id.into();
@@ -197,7 +205,7 @@ pub fn activate_profile(app: &App, id: &str) -> R<Profile> {
 }
 #[tauri::command]
 fn activate(app: A, id: String) -> R<Profile> {
-    activate_profile(&app, &id)
+    activate_locked(&app, app.store(), &id)
 }
 #[tauri::command]
 fn profiles(app: A) -> Vec<Profile> {

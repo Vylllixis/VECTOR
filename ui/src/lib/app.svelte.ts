@@ -29,7 +29,9 @@ class AppState {
   toasts = $state<Toast[]>([]);
   system = $state.raw<SystemInfo | null>(null);
   previews = $state.raw<Record<Side, StickPreview | null>>({ left: null, right: null });
-  comparePreview = $state.raw<StickPreview | null>(null);
+  private comparePreviews = $state.raw<Record<Side, StickPreview> | null>(null);
+  comparePreview = $derived(this.comparePreviews?.[this.side] ?? null);
+  private compareTurn = 0;
   /** Carte de réponse du stick affiché, pour le réglage que le moteur applique (B compris). */
   map = $state.raw<ResponseMap | null>(null);
   private mapTurn = 0;
@@ -97,6 +99,9 @@ class AppState {
 
   async boot(): Promise<void> {
     try {
+      // À l'écoute avant la première lecture : un profil activé pendant le démarrage ne doit pas être manqué.
+      let missed = false;
+      await listen('profile-changed', () => (this.ready ? void this.follow() : (missed = true)));
       const b = await api.boot();
       this.version = b.version;
       this.settings = b.settings;
@@ -112,12 +117,12 @@ class AppState {
       await this.refreshPreviews();
       await api.setSignal(this.signal, 1);
       this.ready = true;
-      await listen<string>('profile-changed', (e) => void this.reload(e.payload));
       await listen('confirm-close', () => (this.closing = true));
       if (this.dirty) {
         await this.push();
         this.toast('warn', 'Des réglages non enregistrés ont été retrouvés. Enregistrez-les ou abandonnez-les avec les boutons du haut.');
       }
+      if (missed) await this.follow();
       void this.refreshSystem();
     } catch (e) {
       this.fatal = errorText(e);
@@ -235,11 +240,17 @@ class AppState {
     this.sending = true;
     do {
       this.pending = false;
+      // Seul chemin vers le moteur : le profil B passe aussi par ici, sinon un envoi en cours l'effacerait.
+      const b = this.listeningB ? this.compare : null;
       try {
-        await api.applyDraft(this.draft, this.dirty);
-        this.errors = [];
+        await api.applyDraft(b ?? this.draft, this.dirty || this.typing);
+        if (!b) this.errors = [];
       } catch (e) {
-        this.errors = Array.isArray(e) ? (e as string[]) : [errorText(e)];
+        const list = Array.isArray(e) ? (e as string[]) : [errorText(e)];
+        if (b) {
+          this.listeningB = false;
+          this.toast('error', list.join(' '));
+        } else this.errors = list;
       }
       await this.refreshPreviews();
     } while (this.pending);
@@ -252,8 +263,10 @@ class AppState {
     await this.refreshCompare();
   }
   async refreshCompare(): Promise<void> {
+    const turn = ++this.compareTurn;
     const c = this.compare;
-    this.comparePreview = c ? ((await this.run(() => api.previewStick(c[this.side]))) ?? null) : null;
+    const r = c ? await this.run(() => Promise.all([api.previewStick(c.left), api.previewStick(c.right)])) : null;
+    if (turn === this.compareTurn) this.comparePreviews = r ? { left: r[0], right: r[1] } : null;
   }
 
   /** Demande la carte du réglage en cours. Un réglage invalide garde la dernière carte, comme le moteur. */
@@ -264,7 +277,30 @@ class AppState {
     if (buf && turn === this.mapTurn) this.map = new ResponseMap(buf);
   }
 
+  /** Une opération sur les profils à la fois : un double clic ne la lance pas deux fois. */
+  private busy = false;
+  async once<T>(f: () => Promise<T>): Promise<T | undefined> {
+    if (this.busy) return undefined;
+    this.busy = true;
+    try {
+      return await f();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Une valeur est tapée sans être validée : fermer VECTOR la perdrait, comme un réglage non enregistré. */
+  private typing = false;
+  setTyping(on: boolean): void {
+    if (on === this.typing) return;
+    this.typing = on;
+    void this.push();
+  }
+
   async save(): Promise<void> {
+    await this.once(() => this.writeDraft());
+  }
+  private async writeDraft(): Promise<void> {
     const sent = this.draft;
     const p = await this.run(() => api.saveProfile(sent));
     if (!p) return;
@@ -282,6 +318,7 @@ class AppState {
     const base = await this.run(() => api.createProfile(this.draft.id, name));
     if (!base) return false;
     const p = await this.run(() => api.saveProfile({ ...structuredClone(this.draft), id: base.id, name: base.name, builtin: false, description: '' }));
+    if (!p) await api.deleteProfile(base.id).catch(() => {}); // pas de profil à moitié créé dans la liste
     this.profiles = await api.profiles();
     if (p) await this.activate(p.id);
     return !!p;
@@ -302,17 +339,39 @@ class AppState {
     this.listeningB = false;
     await this.push(); // un envoi parti avant le changement a pu laisser l'ancien réglage au moteur
   }
-  /** Relit la liste après une opération côté Rust. */
-  async reload(activeId?: string): Promise<void> {
-    this.profiles = await api.profiles();
-    const p = this.profiles.find((q) => q.id === (activeId ?? this.settings.activeProfile)) ?? this.profiles[0];
+  /** Relit ensemble la liste et le profil actif : lus séparément, ils pourraient ne plus se correspondre. */
+  async reload(): Promise<void> {
+    const b = await api.boot();
+    this.profiles = b.profiles;
+    const p = b.profiles.find((q) => q.id === b.settings.activeProfile) ?? b.profiles[0];
     if (p) await this.adopt(p);
+  }
+  /** Un programme associé a changé le profil actif. */
+  private async follow(): Promise<void> {
+    // Un réglage touché au même instant ne se perd pas : son profil reprend la main.
+    if (this.dirty || this.typing) {
+      const mine = this.draft.id;
+      if (await this.run(() => api.activate(mine))) {
+        this.toast('warn', 'Le profil associé n’a pas été gardé : vous étiez en train de modifier un réglage.');
+        return this.push();
+      }
+    }
+    await this.reload();
+  }
+  /** Relit les paramètres modifiés côté Rust, à leur tour parmi les enregistrements. */
+  syncSettings(): Promise<void> {
+    const turn = this.saving.then(async () => {
+      this.settings = (await api.boot()).settings;
+    });
+    this.saving = turn.catch(() => {});
+    return turn;
   }
 
   /** Un enregistrement à la fois : chacun contient tous les paramètres, deux envois croisés en perdraient un. */
   private saving: Promise<unknown> = Promise.resolve();
-  saveSettings(change: Partial<Settings>): Promise<boolean> {
-    const turn = this.saving.then(() => this.writeSettings(change));
+  /** `change` peut être une fonction : elle part alors des paramètres à jour, à son tour d'écriture. */
+  saveSettings(change: Partial<Settings> | ((s: Settings) => Partial<Settings>)): Promise<boolean> {
+    const turn = this.saving.then(() => this.writeSettings(typeof change === 'function' ? change(this.settings) : change));
     this.saving = turn.catch(() => {});
     return turn;
   }
@@ -358,10 +417,9 @@ class AppState {
 
   /** Bascule A/B : fait entendre le profil B au moteur sans toucher au brouillon. */
   async toggleAB(): Promise<void> {
-    const b = this.compare;
-    if (!b) return;
-    const next = !this.listeningB;
-    if ((await this.run(async () => (await api.applyDraft(next ? b : this.draft, this.dirty), true))) !== undefined) this.listeningB = next;
+    if (!this.compare) return;
+    this.listeningB = !this.listeningB;
+    await this.push();
   }
 }
 

@@ -147,14 +147,21 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
     --disable-sync --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\"";
 
 /// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
+const STUCK: &str = "Votre manette est encore cachée aux jeux : HidHide est occupé. Fermez « HidHide Configuration Client » : VECTOR la rendra aussitôt.";
+
 fn background(handle: &tauri::AppHandle, last: &mut Option<(String, String)>, seen: &mut u64) {
     let app = handle.state::<Arc<App>>();
     let _ = app.worker.set(std::thread::current());
+    let mut stuck = false;
     loop {
         std::thread::park_timeout(Duration::from_secs(2));
         app.flush_draft();
         // HidHide était occupé à l'arrêt de la sortie : la manette est rendue dès que possible.
-        app.hiding.repair();
+        let given = app.hiding.repair();
+        if !given && !stuck {
+            app.engine.notify("warn", STUCK);
+        }
+        stuck = !given;
         if app.engine.mode() == Mode::Output && !session_on_screen() {
             app.engine.session_away();
         }
@@ -385,6 +392,7 @@ fn main() {
                     // Le plus important continue : aucune sortie dans une session que personne ne voit.
                     loop {
                         std::thread::sleep(Duration::from_secs(2));
+                        app.hiding.repair();
                         if app.engine.mode() == Mode::Output && !session_on_screen() {
                             app.engine.session_away();
                         }
@@ -401,6 +409,13 @@ fn main() {
             if let tauri::RunEvent::Exit = e {
                 shared.engine.shutdown();
                 shared.flush_draft();
+                // Dernière chance de rendre la manette avant le prochain lancement.
+                for _ in 0..10 {
+                    if shared.hiding.repair() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
                 let s = shared.store();
                 s.log("arrêt");
             }

@@ -39,6 +39,7 @@ cd $env:LOCALAPPDATA\Programs\VECTOR
 1. `.\vector-verify liste` : noter le numéro de la manette. L'outil compte à partir de 0, VECTOR à partir de 1.
 2. Dans VECTOR : **Prévisualisation**, profil `Rocket League Square`, puis bouton **Sortie inactive** en haut à droite. Cochez « J'ai compris ces
    limites… », puis **Activer la sortie**. Après une coupure, ce bouton s'appelle **Sortie coupée : pourquoi ?** et donne la raison.
+   Avec HidHide, décochez **Cacher la vraie manette** pour cet essai : `vector-verify` ne la verrait plus.
 3. `.\vector-verify liste` : un second emplacement est apparu.
 4. `.\vector-verify comparer --entree 0 --sortie 1 --duree 20`, en tenant plusieurs directions. Remplacez 0 et 1 par les numéros
    relevés aux étapes 1 et 3.
@@ -57,8 +58,11 @@ et Rocket League peut passer en **écran partagé**. HidHide, un pilote du même
 
 VECTOR règle HidHide lui-même, sans droits administrateur, et retire à l'arrêt seulement ce qu'il a ajouté. Avant de créer la manette virtuelle, il contrôle
 avec `vector-verify` qu'un programme ordinaire ne voit plus la vraie. Si elle reste visible, la sortie ne démarre pas et VECTOR dit quoi faire.
+Si ce contrôle n'a pas répondu, la sortie démarre avec un avertissement.
 
-Pendant la sortie, ne changez pas la manette de port USB : Windows la prendrait pour une autre, et elle redeviendrait visible. Synapse peut aussi la perdre
+Si vous aviez déjà d'autres appareils dans la liste de HidHide, avec le masquage désactivé, ils sont cachés aussi pendant la sortie.
+
+Pendant la sortie, ne changez pas la manette de port USB et ne passez pas du câble au sans-fil : Windows la prendrait pour une autre, et elle redeviendrait visible. Synapse peut aussi la perdre
 pendant ce temps : ajoutez-le à l'onglet *Applications* de HidHide s'il doit rester actif.
 
 **Vérifié avec un faux pilote seulement**, pas encore avec HidHide et une vraie manette. Cacher la manette ne change rien à l'avertissement sur le jeu en ligne.
@@ -70,7 +74,7 @@ pendant ce temps : ajoutez-le à l'onglet *Applications* de HidHide s'il doit re
 | Arrêt normal | **Arrêter la sortie**, `Ctrl+Alt+F12`, ou fermer VECTOR |
 | VECTOR a planté | Windows ferme la connexion au pilote, qui retire la manette virtuelle. Contrôler avec `.\vector-verify liste`. |
 | Une manette virtuelle reste visible | Redémarrer Windows |
-| VECTOR a été fermé de force, et la vraie manette est invisible | Relancer VECTOR : il la rend au démarrage |
+| VECTOR a été fermé de force, ou le PC éteint pendant la sortie, et la vraie manette est invisible | Relancer VECTOR : il la rend au démarrage |
 | La vraie manette est toujours invisible partout | Décocher « Enable device hiding » dans HidHide, puis rebrancher la manette |
 | Tout retirer | Décocher le masquage, puis désinstaller HidHide et ViGEmBus dans « Applications installées », et redémarrer |
 

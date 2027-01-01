@@ -920,12 +920,21 @@ impl Worker {
         if self.current.is_none() {
             return Err("Branchez une manette avant d’activer la sortie.".into());
         }
+        self.signal_output(true);
+        if let Err(e) = self.output.prepare() {
+            self.release_output();
+            lock(&self.live).activation = Some(Activation {
+                input: self.current,
+                error: Some(e.message().into()),
+                ..Default::default()
+            });
+            return Err(e.message().into());
+        }
         let mut a = Activation {
             input: self.current,
             before: self.occupied(),
             ..Default::default()
         };
-        self.signal_output(true);
         // En cas d'échec, le mode en cours reste inchangé. Sans emplacement sûr, la sortie ne démarre
         // pas : VECTOR pourrait relire sa propre manette.
         let start = Instant::now();

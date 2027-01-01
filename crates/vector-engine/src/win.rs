@@ -855,10 +855,11 @@ fn from_multi(b: &[u8]) -> Vec<String> {
 impl Driver for HidHide {
     fn list(&mut self, l: List) -> io::Result<Vec<String>> {
         let f = if l == List::Apps { 2048 } else { 2050 };
+        // Comme le code officiel : deux octets par unité annoncée, et le tampon entier, mis à zéro, est lu.
         let size = self.call(f, &[], &mut [])?;
-        let mut b = vec![0; size];
-        let n = self.call(f, &[], &mut b)?;
-        Ok(from_multi(&b[..n.min(size)]))
+        let mut b = vec![0; size * 2];
+        self.call(f, &[], &mut b)?;
+        Ok(from_multi(&b))
     }
     fn set_list(&mut self, l: List, v: &[String]) -> io::Result<()> {
         let f = if l == List::Apps { 2049 } else { 2051 };
@@ -887,6 +888,9 @@ impl Machine for ThisPc {
         }
         Ok(Box::new(HidHide::open()?))
     }
+    fn installed(&self) -> bool {
+        !self.trial && service_state("HidHide") != ServiceState::Absent
+    }
     fn app(&self) -> Option<String> {
         let mut b = vec![0u16; 32768];
         let mut n = b.len() as u32;
@@ -902,21 +906,24 @@ impl Machine for ThisPc {
         (ok != 0).then(|| String::from_utf16_lossy(&b[..n as usize]))
     }
     fn pads(&self) -> Vec<Vec<String>> {
-        let mut out: Vec<Vec<String>> = Vec::new();
+        // Toutes les entrées de jeu d'un appareil XInput, même celles que XInput n'utilise pas.
+        let mut out: Vec<(bool, Vec<String>)> = Vec::new();
         for (d, path) in raw_devices() {
             let ids = instance_id(&path).map(|i| family(&i)).unwrap_or_default();
-            let Some(base) = ids.last().filter(|_| d.xinput) else {
+            let Some(base) = ids.last() else {
                 continue;
             };
             // Plusieurs périphériques d'un même appareil ne font qu'une manette.
-            match out.iter_mut().find(|p| p.last() == Some(base)) {
-                Some(p) => p
-                    .splice(0..0, ids.iter().filter(|i| *i != base).cloned())
-                    .for_each(drop),
-                None => out.push(ids),
+            match out.iter_mut().find(|p| p.1.last() == Some(base)) {
+                Some((x, p)) => {
+                    *x |= d.xinput;
+                    let new: Vec<_> = ids.iter().filter(|i| !p.contains(i)).cloned().collect();
+                    p.splice(0..0, new);
+                }
+                None => out.push((d.xinput, ids)),
             }
         }
-        out
+        out.into_iter().filter(|p| p.0).map(|p| p.1).collect()
     }
     /// `vector-verify`, installé à côté de VECTOR, n'est pas autorisé dans HidHide : il voit ce que voit un jeu.
     fn seen(&self) -> Option<usize> {

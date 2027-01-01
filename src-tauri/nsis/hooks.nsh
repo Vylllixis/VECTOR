@@ -56,6 +56,11 @@
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
+  ; VECTOR fermé de force pendant la sortie : plus personne ne rendra la manette.
+  ${If} $UpdateMode <> 1
+  ${AndIf} ${FileExists} "${VECTOR_DONNEES}\masquage.json"
+    MessageBox MB_ICONINFORMATION "Votre manette est peut-être encore cachée aux jeux. Ouvrez « HidHide Configuration Client », décochez « Enable device hiding », puis rebranchez-la." /SD IDOK
+  ${EndIf}
   ; Seulement si la case « Supprimer les données » a été cochée, jamais pendant une mise à jour.
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1

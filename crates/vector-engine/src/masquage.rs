@@ -2,6 +2,7 @@
 //! Seul ce que VECTOR a ajouté est retiré à l'arrêt : les réglages de la personne restent les siens.
 //! Une trace sur le disque, écrite avant tout changement, permet de rendre la manette après un plantage.
 use crate::io::{Output, OutputError};
+use crate::store::write_atomic;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -30,6 +31,8 @@ pub trait Driver {
 pub trait Machine: Send + Sync {
     /// `NotFound` : HidHide n'est pas installé. `PermissionDenied` : son programme de réglage est ouvert.
     fn driver(&self) -> io::Result<Box<dyn Driver>>;
+    /// Faux seulement si HidHide est certainement absent : arrêté, il garde ses réglages.
+    fn installed(&self) -> bool;
     /// Chemin de VECTOR tel que le pilote le connaît.
     fn app(&self) -> Option<String>;
     /// Périphériques de chaque manette XInput branchée.
@@ -47,6 +50,8 @@ pub enum HideState {
     Hidden,
     /// Le pilote a accepté, sans contrôle possible.
     Unverified,
+    /// La sortie est arrêtée, mais HidHide refuse encore de rendre la manette.
+    Stuck,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -107,8 +112,13 @@ impl Hiding {
 
     /// Rend la manette si une trace est restée. Sans effet pendant une sortie. Faux : à refaire.
     pub fn repair(&self) -> bool {
-        let s = self.lock();
-        s.1 || self.undo().is_ok()
+        let mut s = self.lock();
+        if s.1 {
+            return true;
+        }
+        let ok = self.undo().is_ok();
+        s.0 = if ok { HideState::Off } else { HideState::Stuck };
+        ok
     }
 
     fn undo(&self) -> io::Result<()> {
@@ -117,18 +127,25 @@ impl Hiding {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
             Err(e) => return Err(e),
         };
-        let u: Undo = serde_json::from_str(&text).unwrap_or_default();
+        // Illisible : au moins, la manette branchée ne doit pas rester cachée.
+        let u: Undo = serde_json::from_str(&text).unwrap_or_else(|_| Undo {
+            devices: self.machine.pads().concat(),
+            ..Default::default()
+        });
         match self.machine.driver() {
             Ok(mut d) => {
                 let d = d.as_mut();
-                without(d, List::Devices, &u.devices)?;
+                // L'un des deux suffit à rendre la manette : un refus n'empêche pas d'essayer l'autre.
+                let shown = without(d, List::Devices, &u.devices);
                 if u.activated {
                     d.set_active(false)?;
                 }
+                shown?;
+                // VECTOR en dernier : il voit la manette tant qu'elle peut être cachée.
                 without(d, List::Apps, &u.apps)?;
             }
             // HidHide désinstallé entre-temps : plus rien n'est caché.
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound && !self.machine.installed() => {}
             Err(e) => return Err(e),
         }
         fs::remove_file(&self.record)
@@ -167,7 +184,7 @@ impl Hiding {
                 activated: !d.active()?,
             };
             let text = serde_json::to_string(&u)?;
-            fs::write(&self.record, text)?;
+            write_atomic(&self.record, &text).map_err(io::Error::other)?;
             // VECTOR d'abord : il ne doit jamais perdre la manette qu'il cache.
             if !u.apps.is_empty() {
                 d.set_list(List::Apps, &[apps, u.apps].concat())?;
@@ -197,7 +214,7 @@ impl Hiding {
         let mut s = self.lock();
         let r = self.apply();
         if r.is_err() {
-            let _ = self.undo(); // sinon refait en arrière-plan
+            let _ = self.undo(); // sinon refait, et annoncé, par `repair`
         }
         *s = (*r.as_ref().unwrap_or(&HideState::Off), r.is_ok());
         r.map(|_| ())
@@ -218,10 +235,12 @@ pub struct Masked<O: Output> {
 }
 
 impl<O: Output> Output for Masked<O> {
-    fn connect(&mut self) -> Result<(), OutputError> {
+    fn prepare(&mut self) -> Result<(), OutputError> {
         // Avant la manette virtuelle : elle ne peut pas être confondue avec la vraie.
-        self.hiding.hold()?;
-        self.inner.connect().inspect_err(|_| self.hiding.release())
+        self.hiding.hold()
+    }
+    fn connect(&mut self) -> Result<(), OutputError> {
+        self.inner.connect()
     }
     fn slot(&mut self) -> Result<u32, String> {
         self.inner.slot()
@@ -252,6 +271,10 @@ mod tests {
     #[derive(Default)]
     struct Pc {
         absent: bool,
+        stopped: bool,
+        /// Écritures refusées, toujours : périphériques, activation.
+        refuse: (bool, bool),
+        blind: bool,
         busy: bool,
         inverse: bool,
         /// Le filtre accepte sans rien cacher.
@@ -289,6 +312,9 @@ mod tests {
         }
         fn set_list(&mut self, l: List, v: &[String]) -> io::Result<()> {
             self.write()?;
+            if l == List::Devices && self.pc().refuse.0 {
+                return Err(io::ErrorKind::Other.into());
+            }
             let mut p = self.pc();
             *(if l == List::Apps {
                 &mut p.apps
@@ -302,6 +328,9 @@ mod tests {
         }
         fn set_active(&mut self, on: bool) -> io::Result<()> {
             self.write()?;
+            if self.pc().refuse.1 {
+                return Err(io::ErrorKind::Other.into());
+            }
             self.pc().active = on;
             Ok(())
         }
@@ -312,13 +341,16 @@ mod tests {
     impl Machine for Fake {
         fn driver(&self) -> io::Result<Box<dyn Driver>> {
             let p = self.pc();
-            if p.absent {
+            if p.absent || p.stopped {
                 return Err(io::ErrorKind::NotFound.into());
             }
             if p.busy {
                 return Err(io::ErrorKind::PermissionDenied.into());
             }
             Ok(Box::new(self.clone()))
+        }
+        fn installed(&self) -> bool {
+            !self.pc().absent
         }
         fn app(&self) -> Option<String> {
             Some(r"\Device\HarddiskVolume3\VECTOR.exe".into())
@@ -328,6 +360,9 @@ mod tests {
         }
         fn seen(&self) -> Option<usize> {
             let p = self.pc();
+            if p.blind {
+                return None;
+            }
             let hidden = |d: &Vec<String>| {
                 p.active
                     && !p.useless
@@ -369,6 +404,12 @@ mod tests {
         let inner = Pad::default();
         (f, Masked { inner, hiding }, record)
     }
+    /// Comme le moteur : tout échec finit par `disconnect`.
+    fn start(o: &mut Masked<Pad>) -> Result<(), OutputError> {
+        o.prepare()
+            .and_then(|()| o.connect())
+            .inspect_err(|_| o.disconnect())
+    }
     /// Les réglages de la personne, et rien d'autre.
     fn untouched(f: &Fake, record: &std::path::Path) {
         let p = f.pc();
@@ -380,7 +421,7 @@ mod tests {
     #[test]
     fn cachee_pendant_la_sortie_puis_rendue() {
         let (f, mut o, r) = setup("cycle");
-        o.connect().unwrap();
+        start(&mut o).unwrap();
         assert_eq!(o.hiding.state(), HideState::Hidden);
         assert_eq!(f.seen(), Some(0));
         assert!(f.pc().apps.contains(&f.app().unwrap()), "VECTOR la voit");
@@ -391,7 +432,7 @@ mod tests {
         o.disconnect();
         untouched(&f, &r);
         assert_eq!(o.hiding.state(), HideState::Off);
-        o.connect().unwrap();
+        start(&mut o).unwrap();
         drop(o);
         untouched(&f, &r);
     }
@@ -401,16 +442,16 @@ mod tests {
         for n in 0..3 {
             let (f, mut o, r) = setup("echec");
             f.pc().fail_at = Some(n);
-            assert_eq!(o.connect(), Err(OutputError::HideFailed), "{n}");
+            assert_eq!(start(&mut o), Err(OutputError::HideFailed), "{n}");
             untouched(&f, &r);
         }
         let (f, mut o, r) = setup("sans-vigem");
         o.inner.0 = true;
-        assert_eq!(o.connect(), Err(OutputError::DriverMissing));
+        assert_eq!(start(&mut o), Err(OutputError::DriverMissing));
         untouched(&f, &r);
         let (f, mut o, r) = setup("inutile");
         f.pc().useless = true;
-        assert_eq!(o.connect(), Err(OutputError::StillVisible));
+        assert_eq!(start(&mut o), Err(OutputError::StillVisible));
         untouched(&f, &r);
     }
 
@@ -420,7 +461,7 @@ mod tests {
         let try_it = |o: &mut Masked<Pad>, set: fn(&mut Pc), e: OutputError| {
             let pads = f.pc().pads.clone();
             set(&mut f.pc());
-            assert_eq!(o.connect(), Err(e));
+            assert_eq!(start(o), Err(e));
             let mut p = f.pc();
             (p.pads, p.busy, p.inverse) = (pads, false, false);
             drop(p);
@@ -435,19 +476,19 @@ mod tests {
         try_it(&mut o, |p| p.busy = true, OutputError::HideBusy);
         try_it(&mut o, |p| p.inverse = true, OutputError::HideInverse);
         f.pc().absent = true;
-        o.connect().unwrap();
+        start(&mut o).unwrap();
         assert_eq!(o.hiding.state(), HideState::Off);
         o.disconnect();
         f.pc().absent = false;
         o.hiding.wanted.store(false, Ordering::Relaxed);
-        o.connect().unwrap();
+        start(&mut o).unwrap();
         untouched(&f, &r);
     }
 
     #[test]
     fn manette_rendue_apres_un_arret_brutal() {
         let (f, mut o, r) = setup("plantage");
-        o.connect().unwrap();
+        start(&mut o).unwrap();
         std::mem::forget(o);
         let next = Hiding::new(r.clone(), true, Box::new(f.clone()));
         f.pc().busy = true;
@@ -458,6 +499,51 @@ mod tests {
     }
 
     #[test]
+    fn annulation_refusee_annoncee_puis_reprise() {
+        for refuse in [(true, false), (false, true)] {
+            let (f, mut o, r) = setup("refusee");
+            start(&mut o).unwrap();
+            f.pc().refuse = refuse;
+            o.disconnect();
+            assert_eq!(f.seen(), Some(1), "une des deux étapes suffit : {refuse:?}");
+            assert!(f.pc().apps.contains(&f.app().unwrap()) && r.exists());
+            assert!(!o.hiding.repair());
+            assert_eq!(o.hiding.state(), HideState::Stuck);
+            f.pc().refuse = (false, false);
+            assert!(o.hiding.repair());
+            assert_eq!(o.hiding.state(), HideState::Off);
+            untouched(&f, &r);
+        }
+    }
+
+    #[test]
+    fn trace_gardee_si_hidhide_est_arrete_et_secours_si_elle_est_illisible() {
+        let (f, mut o, r) = setup("arrete");
+        start(&mut o).unwrap();
+        f.pc().stopped = true;
+        o.disconnect();
+        assert!(!o.hiding.repair() && r.exists());
+        f.pc().stopped = false;
+        fs::write(&r, "\0\0").unwrap();
+        assert!(o.hiding.repair() && !r.exists());
+        assert_eq!(f.seen(), Some(1));
+        assert_eq!(f.pc().devices, ["HID\\AUTRE"]);
+    }
+
+    #[test]
+    fn listes_vides_et_controle_impossible() {
+        let (f, mut o, r) = setup("vides");
+        f.pc().apps.clear();
+        f.pc().devices.clear();
+        f.pc().blind = true;
+        start(&mut o).unwrap();
+        assert_eq!(o.hiding.state(), HideState::Unverified);
+        o.disconnect();
+        let p = f.pc();
+        assert!(p.apps.is_empty() && p.devices.is_empty() && !p.active && !r.exists());
+    }
+
+    #[test]
     fn reglages_deja_faits_a_la_main_gardes() {
         let (f, mut o, r) = setup("manuel");
         let app = f.app().unwrap().to_uppercase();
@@ -465,7 +551,7 @@ mod tests {
         f.pc().apps.push(app.clone());
         f.pc().devices.extend(pad.clone());
         f.pc().active = true;
-        o.connect().unwrap();
+        start(&mut o).unwrap();
         o.disconnect();
         let p = f.pc();
         assert!(p.active && p.apps.contains(&app) && p.devices.ends_with(&pad));

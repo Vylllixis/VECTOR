@@ -22,9 +22,9 @@
     ...(app.mode !== 'output' && app.view?.connected && doubt ? [{ ok: false, yes: '', no: doubt, soft: true }] : []),
     { ok: s?.vigem === 'running', yes: 'Pilote ViGEmBus actif', soft: s?.vigem === 'unknown', no: s?.vigem === 'unknown' ? 'État du pilote ViGEmBus inconnu : Windows refuse la consultation. L’activation dira s’il répond' : s?.vigem === 'stopped' ? 'Pilote ViGEmBus installé mais arrêté : redémarrez Windows, puis réinstallez-le si rien ne change' : 'Pilote ViGEmBus absent. VECTOR ne l’installe jamais lui-même.' },
     {
-      ok: s?.hidhide === 'running' && app.settings.hidePad && (app.mode !== 'output' || s.hiding === 'hidden'),
+      ok: app.mode === 'output' ? s?.hiding === 'hidden' : s?.hidhide === 'running' && app.settings.hidePad,
       yes: app.mode === 'output' ? 'Vraie manette cachée aux jeux, contrôlé à l’activation' : 'HidHide actif : VECTOR cachera la vraie manette aux jeux, et la rendra à l’arrêt',
-      no: s?.hidhide !== 'running' ? `HidHide ${s?.hidhide === 'stopped' ? 'installé mais arrêté' : s?.hidhide === 'unknown' ? 'dans un état inconnu' : 'absent'} : le jeu verra deux manettes, et Rocket League peut passer en écran partagé` : app.mode === 'output' && s.hiding === 'unverified' ? 'Masquage demandé, mais pas contrôlé : vérifiez que le jeu ne voit qu’une manette' : 'La vraie manette n’est pas cachée : le jeu verra deux manettes',
+      no: app.mode === 'output' && s?.hiding === 'unverified' ? 'Masquage demandé, mais pas contrôlé : vérifiez que le jeu ne voit qu’une manette' : s?.hidhide !== 'running' ? `HidHide ${s?.hidhide === 'stopped' ? 'installé mais arrêté' : s?.hidhide === 'unknown' ? 'dans un état inconnu' : 'absent'} : le jeu verra deux manettes, et Rocket League peut passer en écran partagé` : 'La vraie manette n’est pas cachée : le jeu verra deux manettes',
       soft: true,
     },
     { ok: s?.hotkey, yes: 'Arrêt d’urgence Ctrl+Alt+F12 prêt', no: 'Raccourci d’urgence indisponible, bouton Arrêter seulement', soft: true },
@@ -43,6 +43,10 @@
     const from = app.mode;
     const on = await app.setMode('output', () => cancelled);
     busy = false;
+    if (on && !cancelled) {
+      await app.refreshSystem();
+      if (app.system?.hiding === 'unverified') app.toast('warn', 'VECTOR a demandé à HidHide de cacher la vraie manette, mais n’a pas pu le contrôler. Si le jeu en voit deux, arrêtez la sortie.');
+    }
     if (!cancelled) return onclose();
     // Annulée avant même que le moteur ne commence : l'arrêt est redemandé. L'arrêt ramène en analyse.
     if (on) await app.stop();
@@ -70,7 +74,7 @@
   {#if app.mode === 'output'}
     <div class="row end"><button class="btn" data-close onclick={onclose}>Fermer</button><button class="btn danger" onclick={() => { void app.stop(); onclose(); }}><Icon name="stop" />Arrêter la sortie</button></div>
   {:else}
-    {#if s?.hidhide === 'running'}
+    {#if s && s.hidhide !== 'absent'}
       <label class="row"><input type="checkbox" checked={app.settings.hidePad} disabled={busy} onchange={(e) => void app.saveSettings({ hidePad: e.currentTarget.checked })} />Cacher la vraie manette aux jeux pendant la sortie.</label>
       <p class="dim small">Activez la sortie avant de lancer le jeu : un jeu déjà ouvert peut garder la vraie manette.</p>
     {/if}

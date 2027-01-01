@@ -66,6 +66,10 @@ impl OutputError {
 
 /// Manette virtuelle. `connect` crée la manette, l'abandon de l'objet doit la retirer.
 pub trait Output: Send {
+    /// Avant `connect`, hors de sa durée mesurée.
+    fn prepare(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
     fn connect(&mut self) -> Result<(), OutputError>;
     /// Emplacement XInput annoncé par le pilote. Il peut rester inconnu un moment après `connect`.
     fn slot(&mut self) -> Result<u32, String>;

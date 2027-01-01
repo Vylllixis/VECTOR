@@ -81,7 +81,7 @@
     <Segmented label="Affichage" value={view} options={views} onchange={(x) => (view = x)} />
     <span class="grow"></span>
     {#if app.compare && !app.chosenB}
-      <Act pressed={app.listeningB} why={(analysis && 'Passez en Prévisualisation pour comparer en direct.') || invalid} hint={`Revoir la version enregistrée sans perdre vos réglages. Son contour est en pointillés blancs.${app.mode === 'output' ? ' Le jeu reçoit la version choisie.' : ''}`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'Avant' : 'Après'}<span class="dim">{app.listeningB ? 'version enregistrée' : 'vos réglages'}</span></Act>
+      <Act pressed={app.listeningB} why={(analysis && 'Passez en Prévisualisation pour comparer en direct.') || invalid} hint={`Revoir la version enregistrée sans perdre vos réglages. Son contour est en pointillés blancs.${app.mode === 'output' ? ' Le jeu reçoit la version choisie.' : ''}`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'Avant' : 'Après'}<span class="sr">&nbsp;: {app.listeningB ? 'version enregistrée' : 'vos réglages'}</span></Act>
     {:else if app.compare}
       <Act pressed={app.listeningB} why={(analysis && 'Passez en Prévisualisation pour comparer les deux profils en direct.') || invalid} hint={`A : profil actif. B : ${app.compare.name}. Le contour B est en pointillés blancs.`} onclick={() => void app.toggleAB()}>{app.listeningB ? 'B' : 'A'}<span class="dim">{app.listeningB ? app.compare.name : app.draft.name}</span></Act>
     {/if}

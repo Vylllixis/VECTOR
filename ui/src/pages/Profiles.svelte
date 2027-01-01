@@ -27,7 +27,7 @@
   let target = $state('native');
   let file: HTMLInputElement;
   const open = async (kind: NonNullable<typeof dialog>['kind'], p: Profile): Promise<void> => {
-    name = kind === 'new' ? `${p.name} (copie)`.slice(0, 60) : p.name;
+    name = kind === 'new' ? `${[...p.name].slice(0, 52).join('')} (copie)` : p.name;
     note = p.description;
     seen = null;
     if (kind === 'history') revs = (await app.run(() => api.history(p.id))) ?? [];

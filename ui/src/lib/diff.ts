@@ -16,7 +16,7 @@ const WORDS = new Map<string, string>([...[...SHAPES, ...CURVES, ...DEADZONES].m
 /** Une courte liste en entier, une longue résumée par son étendue. Les points d'une courbe sont des `{x, y}`. */
 const list = (v: (number | Vec2)[]): string => {
   const points = typeof v[0] === 'object';
-  if (v.length <= 8) return v.map((p) => (typeof p === 'object' ? `(${num(p.x)} ; ${num(p.y)})` : num(p))).join(' ');
+  if (v.length <= 8) return v.map((p) => (typeof p === 'object' ? `(${num(p.x)}\u00a0;\u00a0${num(p.y)})` : num(p))).join(' ');
   const r = v.map((p) => (typeof p === 'object' ? p.y : p));
   return `${v.length} ${points ? 'points, sortie' : 'valeurs,'} de ${num(Math.min(...r))} à ${num(Math.max(...r))}`;
 };

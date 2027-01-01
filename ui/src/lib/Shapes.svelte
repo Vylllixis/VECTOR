@@ -39,7 +39,7 @@
       <svg viewBox="-108 -108 216 216" role="img" aria-label="{SIDE_LABEL[p.side]} : courbes superposées. À mi-course, {half(p.a)} actuellement, {half(p.b)} pour {title}"><path class="ax" d="M-100 -100V100H100" /><path class="a" d={line(p.a.curve)} /><path class="b" d={line(p.b.curve)} /></svg>
     </div>
     {#if same(p)}<p class="small">{same(p)}</p>{/if}
-    <p class="dim small">Contour à gauche, courbe à droite. Stick à butée ronde poussé à fond en haut à droite, sortie X ; Y : <span class="mono">{diagonal(p.a)}</span> actuellement, <span class="mono">{diagonal(p.b)}</span> pour « {title} ».{#if free(a, p.side) !== free(b, p.side)} La forme native laisse en plus passer tout ce que votre stick donne au-delà du cercle.{/if}</p>
+    <p class="dim small">Contour à gauche, courbe à droite. Stick à butée ronde poussé à fond en haut à droite, sortie X ; Y : <span class="mono">{diagonal(p.a)}</span> actuellement, <span class="mono">{diagonal(p.b)}</span> pour « {title} ».{#if free(a, p.side) !== free(b, p.side)}{' '}La forme native laisse en plus passer tout ce que votre stick donne au-delà du cercle.{/if}</p>
   </figure>
 {/each}
 

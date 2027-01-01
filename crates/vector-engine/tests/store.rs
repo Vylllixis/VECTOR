@@ -17,6 +17,23 @@ impl Drop for Dir {
 }
 
 #[test]
+fn imports_de_meme_nom_distingues() {
+    let d = Dir::new("noms");
+    let mut s = Store::open(&d.0).unwrap();
+    let mut p = s.create("native", "Ami").unwrap();
+    assert_eq!(s.import(&p.to_json()).unwrap().name, "Ami (2)");
+    assert_eq!(s.import(&p.to_json()).unwrap().name, "Ami (3)");
+    // Un espace invisible ne cache pas le conflit.
+    p.name = "Ami ".into();
+    assert_eq!(s.import(&p.to_json()).unwrap().name, "Ami (4)");
+    // Nom déjà à la limite : raccourci, jamais refusé.
+    p.name = "é".repeat(60);
+    assert_eq!(s.import(&p.to_json()).unwrap().name, p.name);
+    let n = s.import(&p.to_json()).unwrap().name;
+    assert!(n.chars().count() == 60 && n.ends_with(" (2)"), "{n}");
+}
+
+#[test]
 fn cycle_de_vie_d_un_profil() {
     let d = Dir::new("cycle");
     let mut s = Store::open(&d.0).unwrap();
@@ -443,15 +460,20 @@ fn copie_manuelle_ajoutee_a_la_liste() {
     fs::write(dir.join("duel - identique.json"), p.to_json()).unwrap();
     p.left.saturation = 0.8;
     fs::write(dir.join("duel - Copie.json"), p.to_json()).unwrap();
+    p.left.saturation = 0.7;
+    fs::write(dir.join("duel - Copie 2.json"), p.to_json()).unwrap();
     let s = Store::open(&d.0).unwrap();
-    let c = s
-        .profiles
-        .iter()
-        .find(|q| q.name == "Duel (copie)")
-        .unwrap();
-    assert!(c.left.saturation == 0.8 && c.id == "duel-copie");
+    // Deux copies différentes : deux noms différents, les deux réglages gardés.
+    let copy = |n: &str| {
+        let q = s.profiles.iter().find(|q| q.name == n).unwrap();
+        (q.id.clone(), q.left.saturation)
+    };
+    let mut both = [copy("Duel (2)"), copy("Duel (3)")];
+    both.sort_by(|a, b| a.1.total_cmp(&b.1));
+    assert_eq!([both[0].1, both[1].1], [0.7, 0.8]);
+    assert_ne!(both[0].0, both[1].0);
     assert_eq!(s.get("duel").unwrap().left.saturation, 1.0);
-    assert_eq!(apart(&dir, "ecarte").len(), 2);
+    assert_eq!(apart(&dir, "ecarte").len(), 3);
     let again = Store::open(&d.0).unwrap();
     assert!(again.warnings.is_empty() && again.profiles.len() == s.profiles.len());
 }

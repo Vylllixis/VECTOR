@@ -4,6 +4,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.17.0] - 2027-01-01
+
+Les vibrations du jeu sont renvoyées à votre manette quand la sortie est active.
+Vérifié avec un faux pilote, pas encore avec ViGEmBus et une vraie manette.
+
+### Ajouté
+- Sortie vers les jeux : les vibrations demandées par le jeu sont renvoyées à la vraie manette. Une case permet de couper les vibrations.
+
 ## [0.16.0] - 2027-01-01
 
 La vue compacte montre aussi les gâchettes, et reste là où vous la mettez.
@@ -276,7 +284,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.16.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.17.0...develop
+[0.17.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.17.0
 [0.16.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.16.0
 [0.15.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.15.0
 [0.14.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.14.0

@@ -11,7 +11,8 @@
 - **Il faut un pilote, ViGEmBus**, que VECTOR n'installe jamais. Il est signé et répandu, mais archivé depuis novembre 2023 : une
   faille future ne serait pas corrigée. Il s'installe avec les droits administrateur.
 - **Un jeu voit deux manettes**, la vraie et la virtuelle, sauf si [HidHide cache la vraie](#3-cacher-la-vraie-manette-aux-jeux).
-- **Le jeu ne fait plus vibrer la manette** : VECTOR ne renvoie pas les vibrations.
+- **Les vibrations du jeu sont renvoyées à la vraie manette.** Une case les coupe, dans la fenêtre de la sortie. Vérifié avec un faux
+  pilote seulement. Si la manette vibre encore après un arrêt forcé de VECTOR, débranchez-la un instant.
 - **La sortie s'arrête seule** après une veille, un changement d'utilisateur ou la fermeture d'un bureau à distance. Elle ne repart
   jamais d'elle-même. Un simple verrouillage (`Win+L`) ne l'arrête pas : arrêtez-la avant de laisser votre PC.
 - Ne désactivez jamais l'intégrité de la mémoire, Secure Boot ou une autre protection pour un pilote.

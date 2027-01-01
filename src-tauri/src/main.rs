@@ -292,6 +292,7 @@ fn main() {
         store.active(),
         store.settings.rate_hz,
     );
+    let _ = engine.set_rumble(store.settings.rumble);
     let kept = store.take_draft();
     for w in std::mem::take(&mut store.warnings) {
         engine.notify("warn", w);

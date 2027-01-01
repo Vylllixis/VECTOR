@@ -72,6 +72,8 @@ Grille à remplir pour ce que les tests automatiques ne couvrent pas : une main 
 | D2 | Lancer depuis Epic sans anti-triche, Steam fermé, entraînement libre | Le jeu démarre | | |
 | D3 | Sortie active, conduire | Une seule entrée, pas de second joueur | | |
 | D4 | Arrêt d'urgence en jeu | Voiture au neutre | | |
+| D5 | Sortie active, provoquer une vibration du jeu (choc, boost) | La vraie manette vibre, puis s'arrête | | |
+| D6 | Arrêter la sortie pendant une vibration | Elle cesse aussitôt | | |
 
 Un essai réussi ici ne prouve pas que la sortie est autorisée en ligne.
 

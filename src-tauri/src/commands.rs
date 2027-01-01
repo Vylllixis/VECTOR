@@ -30,6 +30,8 @@ pub struct Boot {
     hotkey: bool,
     default_stick: StickConfig,
     default_trigger: TriggerConfig,
+    /// Réglages non enregistrés, retrouvés après un arrêt brutal.
+    draft: Option<Profile>,
 }
 
 #[tauri::command]
@@ -42,6 +44,7 @@ fn boot(app: A) -> Boot {
         hotkey: app.messages.hotkey_ready(),
         default_stick: StickConfig::default(),
         default_trigger: TriggerConfig::default(),
+        draft: app.current_draft(),
     }
 }
 
@@ -92,6 +95,7 @@ fn emergency_stop(app: A) {
 #[tauri::command]
 fn answer_close(app: A, handle: tauri::AppHandle, quit: bool) {
     if quit {
+        app.clean();
         handle.exit(0);
     } else {
         app.closing.store(false, Ordering::Relaxed);
@@ -112,6 +116,18 @@ fn apply_draft(app: A, profile: Profile, dirty: bool) -> Result<(), Vec<String>>
     // Avant la validation : un brouillon invalide est aussi un travail à protéger.
     app.dirty.store(dirty, Ordering::Relaxed);
     profile.validate()?;
+    {
+        // L'écoute du profil B passe aussi par ici, même quand B est la version enregistrée du profil
+        // actif : elle ne remplace pas le brouillon.
+        let s = app.store();
+        if profile.id == s.active().id {
+            if !dirty {
+                app.set_draft(None);
+            } else if s.differs(&profile) {
+                app.set_draft(Some(profile.clone()));
+            }
+        }
+    }
     app.engine.set_profile(&profile).map_err(|e| vec![e])
 }
 
@@ -175,7 +191,7 @@ pub fn activate_profile(app: &App, id: &str) -> R<Profile> {
     let mut set = s.settings.clone();
     set.active_profile = id.into();
     s.save_settings(set)?;
-    app.dirty.store(false, Ordering::Relaxed);
+    app.clean();
     app.engine.set_profile(&p)?;
     Ok(p)
 }
@@ -192,7 +208,7 @@ fn save_profile(app: A, profile: Profile) -> R<Profile> {
     let mut s = app.store();
     let p = s.save(profile)?;
     if s.settings.active_profile == p.id {
-        app.dirty.store(false, Ordering::Relaxed);
+        app.clean();
         app.engine.set_profile(&p)?;
     }
     Ok(p)
@@ -207,7 +223,7 @@ fn delete_profile(app: A, id: String) -> R<()> {
     let was = s.settings.active_profile == id;
     s.delete(&id)?;
     if was {
-        app.dirty.store(false, Ordering::Relaxed);
+        app.clean();
         app.engine.set_profile(s.active())?;
     }
     Ok(())

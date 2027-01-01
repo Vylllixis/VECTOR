@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use vector_core::Profile;
 use vector_engine::reprise::take_over;
 use vector_engine::store::Store;
 use vector_engine::win::{
@@ -14,18 +15,72 @@ use vector_engine::win::{
 };
 use vector_engine::{vigem::Vigem, xinput::XInput, Engine};
 
+type DraftWriter = Box<dyn Fn(Option<&Profile>) -> Result<(), String> + Send>;
+
+/// Dernier brouillon valide, et l'état de sa copie de secours.
+#[derive(Default)]
+pub struct Draft {
+    profile: Option<Profile>,
+    /// La copie sur disque n'est plus à jour.
+    pending: bool,
+    failed: bool,
+}
+
 pub struct App {
     pub engine: Engine,
     pub store: Mutex<Store>,
     pub messages: MessageThread,
     /// Un brouillon non enregistré bloque le changement automatique de profil.
     pub dirty: AtomicBool,
+    pub draft: Mutex<Draft>,
+    /// Écriture de la copie de secours. Ce verrou se prend avant celui du brouillon.
+    pub copy: Mutex<DraftWriter>,
     /// Confirmation de fermeture en attente : une seconde demande ferme sans condition.
     pub closing: AtomicBool,
 }
 impl App {
     pub fn store(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    fn draft(&self) -> MutexGuard<'_, Draft> {
+        self.draft.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub fn current_draft(&self) -> Option<Profile> {
+        self.draft().profile.clone()
+    }
+    pub fn set_draft(&self, p: Option<Profile>) {
+        let mut d = self.draft();
+        if d.profile != p {
+            d.profile = p;
+            d.pending = true;
+        }
+    }
+    /// Plus rien à enregistrer.
+    pub fn clean(&self) {
+        self.dirty.store(false, Ordering::Relaxed);
+        self.set_draft(None);
+    }
+    /// Met la copie de secours à jour si besoin. Appelé toutes les deux secondes, jamais par le moteur.
+    fn flush_draft(&self) {
+        // Une écriture à la fois : la dernière porte toujours le dernier état.
+        let write = self.copy.lock().unwrap_or_else(|e| e.into_inner());
+        let p = {
+            let mut d = self.draft();
+            if !std::mem::take(&mut d.pending) {
+                return;
+            }
+            d.profile.clone()
+        };
+        let r = write(p.as_ref());
+        let first = {
+            let mut d = self.draft();
+            d.pending |= r.is_err(); // nouvel essai au passage suivant
+            !std::mem::replace(&mut d.failed, r.is_err())
+        };
+        if let (Err(e), true) = (r, first) {
+            self.store()
+                .log(&format!("copie de secours impossible : {e}"));
+        }
     }
 }
 
@@ -58,12 +113,14 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
     --disable-background-networking --disable-component-update --disable-domain-reliability \
     --disable-sync --no-pings --host-resolver-rules=\"MAP * ~NOTFOUND\"";
 
-fn auto_profiles(handle: tauri::AppHandle) {
+/// Toutes les deux secondes : copie de secours du brouillon, puis profils associés à un programme.
+fn background(handle: tauri::AppHandle) {
     let mut last: Option<(String, String)> = None;
     let mut blocked = false;
     loop {
         std::thread::sleep(Duration::from_secs(2));
         let app = handle.state::<Arc<App>>();
+        app.flush_draft();
         let (on, rules) = {
             let s = app.store();
             (s.settings.auto_profiles, s.settings.rules.clone())
@@ -82,7 +139,7 @@ fn auto_profiles(handle: tauri::AppHandle) {
             continue;
         }
         if let Some((exe, id)) = &hit {
-            if app.dirty.load(Ordering::Relaxed) {
+            if app.dirty.load(Ordering::Relaxed) || app.current_draft().is_some() {
                 if !blocked {
                     app.engine.notify("warn", format!("{exe} détecté : profil inchangé car des réglages ne sont pas enregistrés."));
                     blocked = true;
@@ -114,7 +171,7 @@ fn main() {
     let Some(_instance) = SingleInstance::acquire(TITLE, trial) else {
         return;
     };
-    let (store, dir) = match open_store() {
+    let (mut store, dir) = match open_store() {
         Ok(v) => v,
         Err(e) => {
             // Sans interface ni console, seule une boîte Windows peut expliquer l'échec.
@@ -131,6 +188,7 @@ fn main() {
         store.active(),
         store.settings.rate_hz,
     );
+    let kept = store.take_draft();
     for w in &store.warnings {
         engine.notify("warn", w.clone());
     }
@@ -141,9 +199,15 @@ fn main() {
     store.log("démarrage");
     let app = Arc::new(App {
         engine,
+        copy: Mutex::new(Box::new(store.draft_writer())),
         store: Mutex::new(store),
         messages,
+        // L'interface le signale une fois prête : d'ici là, fermer garde simplement la copie.
         dirty: AtomicBool::new(false),
+        draft: Mutex::new(Draft {
+            profile: kept,
+            ..Draft::default()
+        }),
         closing: AtomicBool::new(false),
     });
     let shared = app.clone();
@@ -187,7 +251,7 @@ fn main() {
             let h = t.handle().clone();
             std::thread::Builder::new()
                 .name("vector-profils".into())
-                .spawn(move || auto_profiles(h))?;
+                .spawn(move || background(h))?;
             Ok(())
         })
         .build(tauri::generate_context!());
@@ -195,6 +259,7 @@ fn main() {
         Ok(a) => a.run(move |_, e| {
             if let tauri::RunEvent::Exit = e {
                 shared.engine.shutdown();
+                shared.flush_draft();
                 let s = shared.store();
                 s.log("arrêt");
             }

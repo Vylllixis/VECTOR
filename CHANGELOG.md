@@ -5,6 +5,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 ## [Non publié]
 
 ### Ajouté
+- Les réglages non enregistrés sont retrouvés après un plantage, une coupure ou un arrêt de Windows.
 - Zoom de toute l'interface : `Ctrl` avec la molette, `+`, `-` ou `0`.
 - Les erreurs s'affichent dans les dialogues, et la calibration annonce ses étapes aux lecteurs d'écran.
 

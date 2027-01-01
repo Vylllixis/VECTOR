@@ -192,3 +192,50 @@ fn profil_d_une_version_plus_recente_laisse_intact() {
     assert_ne!(s.create("native", "Futur").unwrap().id, p.id);
     assert_eq!(fs::read_to_string(&file).unwrap(), v.to_string());
 }
+
+#[test]
+fn brouillon_retrouve_seulement_s_il_sert() {
+    let d = Dir::new("brouillon");
+    let file = d.0.join("brouillon.json");
+    let mut s = Store::open(&d.0).unwrap();
+    let p = s.create("native", "Essai").unwrap();
+    let mut set = s.settings.clone();
+    set.active_profile = p.id.clone();
+    s.save_settings(set).unwrap();
+    assert!(s.take_draft().is_none());
+    let mut b = p.clone();
+    b.left.saturation = 0.8;
+    let write = s.draft_writer();
+    write(Some(&b)).unwrap();
+    let mut s = Store::open(&d.0).unwrap();
+    assert_eq!(s.take_draft().unwrap(), b);
+    assert_eq!(s.active(), &p, "le profil enregistré n'a pas changé");
+    // Seule la date diffère : déjà enregistré.
+    let mut same = p.clone();
+    same.updated_at += 1;
+    assert!(!s.differs(&same) && s.differs(&b));
+    write(Some(&same)).unwrap();
+    assert!(s.take_draft().is_none() && !file.exists() && s.warnings.is_empty());
+    write(None).unwrap();
+    // Un effacement refusé se voit : l'appelant réessaie.
+    fs::create_dir(&file).unwrap();
+    assert!(write(None).is_err());
+}
+
+#[test]
+fn brouillon_inutilisable_mis_de_cote() {
+    let d = Dir::new("brouillon-ecarte");
+    let file = d.0.join("brouillon.json");
+    let mut s = Store::open(&d.0).unwrap();
+    let other = s.create("native", "Autre").unwrap().to_json();
+    let newer = other.replacen("\"schema\": ", "\"schema\": 9", 1);
+    assert!(vector_core::Profile::is_newer(&newer));
+    for (i, text) in ["{", &newer, &other].into_iter().enumerate() {
+        fs::write(&file, text).unwrap();
+        assert!(s.take_draft().is_none() && !file.exists());
+        assert_eq!(s.warnings.len(), i + 1);
+        let name = s.warnings[i].split(['«', '»']).nth(1).unwrap().trim();
+        assert_eq!(fs::read_to_string(d.0.join(name)).unwrap(), text);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}

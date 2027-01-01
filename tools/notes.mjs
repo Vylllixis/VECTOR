@@ -19,4 +19,10 @@ console.log(`${body}
 
 Une version déjà installée est remplacée ; vos profils sont conservés.
 
+## Limites connues
+
+- VECTOR n'est pas signé : l'avertissement de Windows est normal.
+- La sortie vers les jeux demande le pilote ViGEmBus 1.22.0, à installer soi-même, et n'est pas conseillée en ligne. Sur certains PC, elle peut refuser de démarrer.
+- Interface en français seulement. Windows 10 ou 11, 64 bits.
+
 Empreinte SHA-256 : \`${sum}\``);

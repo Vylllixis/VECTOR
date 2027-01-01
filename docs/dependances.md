@@ -18,7 +18,8 @@ Liste complète et textes : [LICENCES-TIERS.txt](LICENCES-TIERS.txt), produite p
 | @tauri-apps/api | 2.13.0 | npm | Apache-2.0 ou MIT | Appels vers Rust | Actif |
 
 Quelques composants de Tauri sont sous **MPL-2.0** : utilisés sans modification, leurs sources sont sur crates.io aux
-versions indiquées. Avec la chaîne GNU, les bibliothèques d'exécution GCC et MinGW-w64 sont liées sous leurs exceptions habituelles.
+versions indiquées. Les versions publiées sont compilées avec MSVC, et `LICENCES-TIERS.txt` décrit celles-là. Une compilation locale
+avec la chaîne GNU lie en plus les bibliothèques d'exécution GCC et MinGW-w64, dont il faut joindre les licences pour la distribuer.
 
 Tous s'exécutent avec les droits de l'utilisateur. Police : Segoe UI, déjà dans Windows, non redistribuée.
 Icônes, dessin et modèle 3D de la manette : créés pour VECTOR, sans fichier ni logo de fabricant. Razer, Wolverine et Xbox sont des

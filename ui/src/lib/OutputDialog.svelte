@@ -32,7 +32,7 @@
     <div class="row end"><button class="btn" data-close onclick={onclose}>Fermer</button><button class="btn danger" onclick={() => { void app.stop(); onclose(); }}><Icon name="stop" />Arrêter la sortie</button></div>
   {:else}
     <label class="row"><input type="checkbox" bind:checked={ok} disabled={!ready} />J’ai compris ces limites et je veux activer la sortie.</label>
-    <div class="row end"><button class="btn" onclick={onclose}>Fermer</button><button class="btn primary" disabled={!ready || !ok || busy} onclick={activate}>Activer la sortie</button></div>
+    <div class="row end"><button class="btn" onclick={onclose}>Fermer</button><button class="btn primary" disabled={!ready || !ok || busy} onclick={activate}>{busy ? 'Activation en cours…' : 'Activer la sortie'}</button></div>
   {/if}
 </Modal>
 

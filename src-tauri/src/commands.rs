@@ -10,7 +10,7 @@ use vector_core::measure::Measures;
 use vector_core::pipeline::{response_map, Contours, StickPipeline};
 use vector_core::sim::Signal;
 use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConfig};
-use vector_engine::engine::{EngineStats, Frame, Notice, Side};
+use vector_engine::engine::{Activation, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
 use vector_engine::store::{Revision, Settings};
 use vector_engine::win::{
@@ -290,6 +290,7 @@ fn export_diagnostic(app: A) -> R<String> {
         stats: EngineStats,
         reports: ReportStats,
         system: SystemInfo,
+        activation: Option<Activation>,
     }
     let d = Diag {
         version: env!("CARGO_PKG_VERSION"),
@@ -297,6 +298,7 @@ fn export_diagnostic(app: A) -> R<String> {
         stats: app.engine.stats(),
         reports: app.messages.stats(),
         system: system_info(app.clone())?,
+        activation: app.engine.activation(),
     };
     let text = serde_json::to_string_pretty(&d).map_err(|e| e.to_string())?;
     let p = app.store().export_text("diagnostic.json", &text)?;

@@ -9,7 +9,7 @@
 | Steam change la manette | Désactivez Steam Input pour ce jeu. VECTOR n'a pas besoin de Steam. |
 | La cadence de paquets semble faible | Windows ne compte que les changements : tournez le stick en continu. |
 | VECTOR ne s'ouvre pas | Un message indique la cause. Vérifiez que « Microsoft Edge WebView2 Runtime » est dans les applications installées. |
-| « Emplacement de la manette virtuelle introuvable » | Problème connu et non résolu sur certains PC. Exportez un diagnostic et [signalez-le](https://github.com/Vylllixis/VECTOR/issues/new/choose). |
+| « Emplacement de la manette virtuelle introuvable » | Problème connu sur certains PC. Réessayez une fois, puis exportez un diagnostic et [signalez-le](https://github.com/Vylllixis/VECTOR/issues/new/choose). |
 
 ## Envoyer un diagnostic
 

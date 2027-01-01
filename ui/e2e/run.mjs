@@ -898,6 +898,16 @@ try {
       await shot(`theme-${t.id}-lab`);
       for (const [page, n] of [['Accueil', 'accueil'], ['Courbes', 'courbes'], ['Gâchettes', 'gachettes']]) if (shots) { await a.click(page); await shot(`theme-${t.id}-${n}`); }
     }
+    // Petite fenêtre : choisir un thème au clavier ne doit pas pousser la barre du haut hors de l'écran.
+    await a.size(760, 440);
+    await a.click('Paramètres');
+    await a.ev("const i=document.querySelector('input[name=theme][value=sand]');i.focus();i.click()");
+    await a.until('petite fenêtre', "return document.documentElement.dataset.theme==='sand'");
+    await sleep(300);
+    assert.equal(await a.ev("return document.documentElement.scrollTop+document.body.scrollTop+document.querySelector('.shell').scrollTop"), 0, 'interface décalée');
+    assert.ok(await a.ev("return document.querySelector('.top').getBoundingClientRect().top===0"));
+    await shot('theme-petite-fenetre');
+    await a.size(1360, 860);
     await pick('system');
     await a.until('selon Windows', "return document.documentElement.dataset.theme===(matchMedia('(prefers-color-scheme: light)').matches?'light':'vector')");
     await pick('vector');

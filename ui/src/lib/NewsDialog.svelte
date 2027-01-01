@@ -1,9 +1,13 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { app } from './app.svelte';
   import Modal from './Modal.svelte';
   import { versions } from './notes';
   import Notes from './Notes.svelte';
   let { onclose }: { onclose: () => void } = $props();
+  onMount(() => {
+    if (app.settings.seenVersion !== app.version) void app.saveSettings({ seenVersion: app.version });
+  });
   // Le journal est livré avec VECTOR : lisible sans connexion, et chargé seulement ici.
   const log = import('../../../CHANGELOG.md?raw').then((m) => versions(m.default));
   const day = (d: string): string => new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { dateStyle: 'long' });

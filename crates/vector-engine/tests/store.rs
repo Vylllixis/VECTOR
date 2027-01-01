@@ -463,6 +463,29 @@ fn modification_exterieure_jamais_ecrasee() {
 }
 
 #[test]
+fn nouveautes_proposees_apres_une_mise_a_jour_seulement() {
+    let d = Dir::new("vues");
+    let seen = |text: Option<&str>| {
+        if let Some(t) = text {
+            fs::write(d.0.join("parametres.json"), t).unwrap();
+        }
+        Store::open(&d.0).unwrap().settings.seen_version
+    };
+    assert_eq!(seen(None), env!("CARGO_PKG_VERSION"), "installation neuve");
+    assert_eq!(
+        seen(Some(r#"{"version":1}"#)),
+        "",
+        "fichier d'avant la 0.10"
+    );
+    // Un thème inconnu, d'une version plus récente, ne fait perdre que lui.
+    let odd = r##"{"version":1,"theme":"rose","accent":"#FFA86B"}"##;
+    fs::write(d.0.join("parametres.json"), odd).unwrap();
+    let s = Store::open(&d.0).unwrap().settings;
+    assert_eq!((s.theme.as_str(), s.accent.as_str()), ("vector", "#FFA86B"));
+    assert_eq!(s.seen_version, "");
+}
+
+#[test]
 fn profil_actif_bloque_reste_choisi() {
     let d = Dir::new("choix");
     let mut s = Store::open(&d.0).unwrap();

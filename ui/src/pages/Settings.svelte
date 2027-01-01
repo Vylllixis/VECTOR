@@ -94,7 +94,8 @@
   fieldset { margin: 0 0 6px; padding: 9px 0 0; border: 0; min-width: 0; }
   legend { padding: 0; float: left; width: 100%; margin-bottom: 8px; }
   .themes { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
-  .theme { display: grid; gap: 6px; cursor: pointer; font-size: 13px; color: var(--text2); text-align: center; }
+  /* Repère du bouton radio caché : sans lui, le focus ferait défiler toute la fenêtre. */
+  .theme { position: relative; display: grid; gap: 6px; cursor: pointer; font-size: 13px; color: var(--text2); text-align: center; }
   .theme svg { display: block; width: 100%; border-radius: 8px; outline: 1px solid var(--line2); transition: outline-color var(--t1); forced-color-adjust: none; }
   .theme:hover { color: var(--text); }
   .theme:hover svg { outline-color: var(--text2); }

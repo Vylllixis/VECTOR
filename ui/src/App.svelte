@@ -78,10 +78,6 @@
   let toasts: HTMLElement;
   let updating = $state(false);
   let news = $state(false);
-  const readNews = (): void => {
-    news = true;
-    void app.saveSettings({ seenVersion: app.version });
-  };
   /** Fermé au clavier, un message passe la main au suivant, sinon au contenu. */
   const closeToast = (id: number, keyboard: boolean): void => {
     app.dismiss(id);
@@ -161,7 +157,7 @@
       <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="9" fill="none" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 1v6M13 19v6M1 13h6M19 13h6" stroke="var(--accent)" stroke-width="1.5" /><path d="M13 13l5-5" stroke="var(--out)" stroke-width="2" /><circle cx="18" cy="8" r="2.500" fill="var(--text)" /></svg><b>VECTOR</b></div>
       <ul>{#each nav as n (n.id)}<li><button aria-current={app.page === n.id ? 'page' : undefined} aria-label={n.label} use:tip={small ? n.label : ''} onclick={(e) => (e.detail === 0 ? go(n.id) : (app.page = n.id))}><Icon name={n.icon} size={20} /><span>{n.label}</span></button></li>{/each}</ul>
       {#if app.update}<button class="new" aria-label="Mettre à jour" use:tip={small ? `Mettre à jour vers VECTOR ${app.update.version}` : ''} onclick={() => (updating = true)}><Icon name="update" size={20} /><span>Mettre à jour</span></button>
-      {:else if app.settings.seenVersion !== app.version}<button class="new" aria-label="Nouveautés" use:tip={small ? `Nouveautés de VECTOR ${app.version}` : ''} onclick={readNews}><Icon name="info" size={20} /><span>Nouveautés</span></button>{/if}
+      {:else if app.settings.seenVersion !== app.version}<button class="new" aria-label="Nouveautés" use:tip={small ? `Nouveautés de VECTOR ${app.version}` : ''} onclick={() => (news = true)}><Icon name="info" size={20} /><span>Nouveautés</span></button>{/if}
       {#if !narrow}<button class="fold" aria-label={small ? 'Déplier la barre' : 'Replier la barre'} onclick={() => void app.saveSettings({ sidebarCollapsed: !app.settings.sidebarCollapsed })}><Icon name="menu" size={20} /><span>Replier</span></button>{/if}
     </nav>
 
@@ -209,7 +205,7 @@
 </div>
 
 <style>
-  .fatal { padding: 60px; display: grid; gap: 12px; }
+  .fatal { min-height: 100%; align-content: start; background: var(--bg); padding: 60px; display: grid; gap: 12px; }
   .shell { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / 204px minmax(0, 1fr); }
   .shell.small { grid-template-columns: 60px minmax(0, 1fr); }
   nav { grid-row: 1 / 3; display: flex; flex-direction: column; background: var(--bg2); border-right: 1px solid var(--line); padding: 14px 10px; overflow: hidden auto; }

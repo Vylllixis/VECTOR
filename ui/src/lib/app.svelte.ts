@@ -51,6 +51,8 @@ class AppState {
   /** Emplacement choisi pour la lecture, −1 pour automatique. */
   slot = $state(-1);
   reducedMotion = $state(false);
+  /** Accent affiché, ajusté au thème. */
+  accent = $state('#54D6FF');
 
   /** Dernier état affichable, rafraîchi au plus 15 fois par seconde pour les textes. */
   view = $state.raw<Frame | null>(null);
@@ -175,7 +177,9 @@ class AppState {
     this.reducedMotion = s.motion === 'reduced' || (s.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
     const root = document.documentElement;
     root.dataset.motion = this.reducedMotion ? 'reduced' : 'full';
-    wear(look(s.theme, s.accent, matchMedia('(prefers-color-scheme: light)').matches));
+    const worn = look(s.theme, s.accent, matchMedia('(prefers-color-scheme: light)').matches);
+    wear(worn);
+    this.accent = worn.accent;
   }
 
   toast(level: Toast['level'], text: string): void {

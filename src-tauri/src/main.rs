@@ -326,6 +326,12 @@ fn main() {
             tauri::WindowEvent::Resized(_) => {
                 let _ = w.emit("minimized", w.is_minimized().unwrap_or(false));
             }
+            tauri::WindowEvent::ThemeChanged(_) => {
+                let look = w.state::<Arc<App>>().store().settings.theme.clone();
+                if let Some(w) = w.get_webview_window(w.label()) {
+                    theme::ground(&w, &look);
+                }
+            }
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 let app = w.state::<Arc<App>>();
                 app.store().log("fermeture demandée");

@@ -224,6 +224,9 @@ fn read_settings(text: &str) -> Option<(Settings, Vec<&'static str>)> {
     }
     let mut good = serde_json::to_value(Settings::default()).ok()?;
     let mut bad = Vec::new();
+    if v.get("seenVersion").is_none() {
+        good["seenVersion"] = "".into();
+    }
     for (key, val) in v.as_object()? {
         if good.get(key).is_none() {
             continue;

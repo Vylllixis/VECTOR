@@ -35,6 +35,11 @@ pub fn of(id: &str, windows_light: bool) -> (Option<Theme>, Color) {
 /// Un échec ne touche que la barre de titre : il ne mérite pas d'interrompre l'enregistrement.
 pub fn apply(w: &WebviewWindow, id: &str) {
     let _ = w.set_theme(of(id, false).0);
+    ground(w, id);
+}
+
+/// Fond seul : suit Windows quand son mode change pendant que VECTOR tourne.
+pub fn ground(w: &WebviewWindow, id: &str) {
     let light = w.theme().is_ok_and(|t| t == Theme::Light);
     let _ = w.set_background_color(Some(of(id, light).1));
 }

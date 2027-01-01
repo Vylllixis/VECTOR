@@ -6,6 +6,10 @@ Branchez la manette en USB. Une Wolverine doit être en mode PC, voyant **vert**
 
 Sans manette, choisissez **Simulation** en haut : un signal de test bouge à sa place.
 
+Si elle est sans fil et que Windows connaît sa charge, le niveau s'affiche au même endroit, avec un message quand il devient faible.
+Pendant la sortie, VECTOR ne le lit plus et ne l'affiche pas, pour ne rien ajouter entre la manette et le jeu : regardez-le avant.
+Certaines manettes ne le communiquent pas : rien ne s'affiche alors. Lecture non vérifiée sur matériel réel.
+
 ## 2. Choisir un mode
 
 | Mode | Ce qui se passe |

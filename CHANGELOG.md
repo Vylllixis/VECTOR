@@ -4,6 +4,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.11.0] - 2027-01-01
+
+Partager un profil par un simple code, repérer un bouton usé, et voir la charge de sa manette.
+Vérifié en simulation et sur machine virtuelle, pas encore avec une vraie manette.
+
+### Ajouté
+- Partager un profil par un code à coller dans une conversation : page Profils, **Partager**. **Importer un profil** accepte ce code, même au milieu d'un message,
+  ou un fichier.
+- Page Boutons : les appuis sont comptés, et un bouton qui se réappuie moins de 30 ms après un relâchement est signalé. Utile pour repérer un contact usé.
+- Charge d'une manette sans fil affichée en haut, avec un message quand elle devient faible. Hors sortie active, et seulement si la manette la communique à Windows ; non vérifié sur matériel réel.
+
+### Corrigé
+- Plusieurs `Ctrl+Alt+F11` de suite ne laissent plus qu'un message, celui du profil actif.
+
 ## [0.10.0] - 2027-01-01
 
 Des thèmes, les nouveautés lisibles dans VECTOR, et un raccourci pour comparer deux profils en jeu.
@@ -215,7 +229,9 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.9.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.11.0...develop
+[0.11.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.11.0
+[0.10.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.10.0
 [0.9.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.9.0
 [0.8.2]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.2
 [0.8.1]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.8.1

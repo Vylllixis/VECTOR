@@ -159,7 +159,7 @@ fn swap_profiles(handle: &tauri::AppHandle, app: &App) {
             // Une manette sans vibration n'empêche rien.
             let _ = app.engine.vibrate(0.5, 0.5, 150);
             app.engine.notify(
-                "info",
+                "ok", // une confirmation remplace la précédente : les échanges répétés ne s'empilent pas
                 format!("Profil actif : « {name} ». Ctrl+Alt+F11 pour revenir au précédent."),
             );
             let _ = handle.emit("profile-changed", ());

@@ -49,6 +49,15 @@ try {
   await a.shot(join(out, 'courbes.png'));
   await page('Profils');
   await a.shot(join(out, 'profils.png'));
+  await a.ev("[...document.querySelectorAll('.list li.on .acts button')].find(b=>b.innerText.trim()==='Partager').click()");
+  await a.until('code', "return !!document.querySelector('dialog .code')?.value");
+  await a.ev('document.activeElement?.blur()');
+  await sleep(500);
+  await a.shot(join(out, 'partager.png'));
+  await a.click('Fermer');
+  await a.until('fermé', "return !document.querySelector('dialog')");
+  await page('Boutons');
+  await a.shot(join(out, 'boutons.png'));
   const theme = async (id) => {
     await page('Paramètres');
     await a.ev(`const i=document.querySelector('input[name=theme][value=${id}]');i.click();i.closest('.section').scrollIntoView()`);

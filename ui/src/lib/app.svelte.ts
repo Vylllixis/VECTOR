@@ -205,11 +205,15 @@ class AppState {
   }
 
   async save(): Promise<void> {
-    const p = await this.run(() => api.saveProfile(this.draft));
+    const sent = this.draft;
+    const p = await this.run(() => api.saveProfile(sent));
     if (!p) return;
     this.profiles = this.profiles.map((q) => (q.id === p.id ? p : q));
-    this.draft = p;
-    this.listeningB = false; // l'enregistrement a remis le profil actif dans le moteur
+    // Un réglage a pu bouger pendant l'écriture : il reste dans le brouillon, à enregistrer.
+    if (this.draft === sent) {
+      this.draft = p;
+      this.listeningB = false; // l'enregistrement a remis le profil actif dans le moteur
+    } else this.setDraft({ ...this.draft, updatedAt: p.updatedAt });
     this.toast('ok', `Profil « ${p.name} » enregistré.`);
   }
   /** Enregistre le brouillon sous un nouveau nom et l'active. */

@@ -89,10 +89,16 @@ fn auto_profiles(handle: tauri::AppHandle) {
                 }
                 continue;
             }
-            if commands::activate_profile(&app, id).is_ok() {
-                app.engine
-                    .notify("info", format!("{exe} détecté : profil associé activé."));
-                let _ = handle.emit("profile-changed", id);
+            match commands::activate_profile(&app, id) {
+                Ok(_) => {
+                    app.engine
+                        .notify("info", format!("{exe} détecté : profil associé activé."));
+                    let _ = handle.emit("profile-changed", id);
+                }
+                Err(e) => app.engine.notify(
+                    "error",
+                    format!("{exe} détecté, mais son profil n’a pas pu être activé. {e}"),
+                ),
             }
         }
         blocked = false;

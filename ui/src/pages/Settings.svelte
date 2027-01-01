@@ -18,7 +18,7 @@
       <label class="line"><span>Manette à lire<br /><span class="dim small">Automatique suit la première manette détectée, jamais la sortie de VECTOR.</span></span>
         <select class="select" value={app.slot} onchange={(e) => { const v = Number(e.currentTarget.value); app.slot = v; void app.run(() => api.selectSlot(v < 0 ? null : v)); }}><option value={-1}>Automatique</option>{#each slots as s (s.slot)}<option value={s.slot}>Emplacement {s.slot + 1}{s.slot === app.view?.virtualSlot ? ' (sortie VECTOR)' : ''}</option>{/each}</select></label>
       <label class="line"><span>Lectures par seconde<br /><span class="dim small">Plus élevé : moins d’états manqués, plus de processeur. 1 000 convient à la plupart des usages.</span></span>
-        <select class="select" value={app.settings.rateHz} onchange={(e) => void app.saveSettings({ rateHz: Number(e.currentTarget.value) })}>{#each [250, 500, 1000, 2000] as r (r)}<option value={r}>{r} Hz</option>{/each}</select></label>
+        <select class="select" value={app.settings.rateHz} onchange={async (e) => { const list = e.currentTarget; if (!(await app.saveSettings({ rateHz: Number(list.value) }))) list.value = String(app.settings.rateHz); }}>{#each [250, 500, 1000, 2000] as r (r)}<option value={r}>{r} Hz</option>{/each}</select></label>
       <label class="line"><span>Signal de simulation<br /><span class="dim small">Même séquence à chaque lancement.</span></span>
         <select class="select" value={app.signal} onchange={(e) => { app.signal = e.currentTarget.value as Signal; void app.run(() => api.setSignal(app.signal, 1)); }}>{#each SIGNALS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select></label>
     </section>

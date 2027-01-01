@@ -9,8 +9,20 @@
   import type { Settings, Signal } from '../lib/types';
   const accents = [['#54D6FF', 'Cyan'], ['#7AA2FF', 'Bleu'], ['#4FE3C1', 'Turquoise'], ['#B8E986', 'Vert tendre'], ['#FFA86B', 'Orange'], ['#F1F5F9', 'Blanc']] as const;
   import { onMount } from 'svelte';
+  import UpdateDialog from '../lib/UpdateDialog.svelte';
   let slots = $derived(app.system?.slots ?? []);
   onMount(() => void app.refreshSystem());
+  let checking = $state(false);
+  let checked = $state('');
+  let asking = $state(false);
+  async function check(): Promise<void> {
+    checking = true;
+    checked = '';
+    const found = await app.run(() => app.findUpdate());
+    checking = false;
+    if (found) asking = true;
+    else if (found === false) checked = 'VECTOR est à jour.';
+  }
 </script>
 
 <div class="page">
@@ -32,9 +44,15 @@
       <Toggle label="Manette en 3D sur l’accueil" checked={app.settings.pad3d} hint="Votre Wolverine en volume, animée en direct. Désactivée par défaut : elle sollicite davantage la carte graphique." onchange={(v) => void app.saveSettings({ pad3d: v })} />
     </section>
     <section class="section">
+      <h2>Mises à jour</h2>
+      <Toggle label="Chercher au démarrage" checked={app.settings.updates} hint="VECTOR demande à GitHub le numéro de la dernière version. Rien ne s’installe sans votre accord." onchange={(v) => void app.saveSettings({ updates: v })} />
+      <div class="line"><span>Version {app.version}<br /><span class="dim small" role="status">{checking ? 'Recherche en cours…' : app.update ? `VECTOR ${app.update.version} est disponible.` : checked}</span></span>
+        {#if app.update}<button class="btn primary" onclick={() => (asking = true)}>Mettre à jour…</button>{:else}<button class="btn" disabled={checking} onclick={check}>Vérifier maintenant</button>{/if}</div>
+    </section>
+    <section class="section">
       <h2>Confidentialité</h2>
       <Toggle label="Journal local" checked={app.settings.logging} hint="Démarrages, arrêts, changements de mode et coupures non demandées de la sortie. 1 Mo au maximum, dans le dossier de données." onchange={(v) => void app.saveSettings({ logging: v })} />
-      <p class="dim">VECTOR n’a ni compte, ni télémétrie, ni mise à jour automatique, et fonctionne hors ligne. L’affichage repose sur WebView2, un composant de Microsoft : ses services en ligne facultatifs sont coupés.</p>
+      <p class="dim">VECTOR n’a ni compte, ni télémétrie, et fonctionne hors ligne. Sa seule connexion est la recherche de mise à jour ci-dessus : GitHub voit alors votre adresse IP et la version de VECTOR, comme pour une page visitée. L’affichage repose sur WebView2, un composant de Microsoft : ses services en ligne facultatifs sont coupés.</p>
       <p><Ext to="data">Ouvrir le dossier des données</Ext></p>
     </section>
     <section class="section">
@@ -52,6 +70,8 @@
     </section>
   </div>
 </div>
+
+{#if asking}<UpdateDialog onclose={() => (asking = false)} />{/if}
 
 <style>
   .w { max-width: 720px; }

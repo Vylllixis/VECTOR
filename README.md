@@ -10,7 +10,7 @@
 
 <a href="https://github.com/Vylllixis/VECTOR/releases/latest"><img src="docs/images/telecharger.svg" width="300" alt="Télécharger VECTOR pour Windows"></a>
 
-Windows 11, 64 bits. Gratuit, sans compte et sans réseau.
+Windows 11, 64 bits. Gratuit, sans compte et sans télémétrie.
 
 </div>
 

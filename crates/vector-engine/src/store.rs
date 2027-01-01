@@ -38,6 +38,8 @@ pub struct Settings {
     pub rules: Vec<Rule>,
     /// Vue 3D de la manette : coûteuse, donc activée seulement à la demande.
     pub pad_3d: bool,
+    /// Demander à GitHub, au démarrage, s'il existe une version plus récente.
+    pub updates: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +63,7 @@ impl Default for Settings {
             auto_profiles: false,
             rules: Vec::new(),
             pad_3d: false,
+            updates: true,
         }
     }
 }

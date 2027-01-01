@@ -4,7 +4,7 @@ import { api } from './api';
 import { releasePad } from './padkeep';
 import { ResponseMap } from './response';
 import { stack } from './toasts';
-import type { Frame, Mode, Profile, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, Toast, TrailPoint, TriggerConfig } from './types';
+import type { Frame, Mode, Profile, Release, Settings, Side, Signal, StickConfig, StickPreview, SystemInfo, Toast, TrailPoint, TriggerConfig } from './types';
 
 export type Page = 'home' | 'lab' | 'curves' | 'triggers' | 'buttons' | 'calibration' | 'diagnostic' | 'profiles' | 'settings';
 
@@ -23,7 +23,7 @@ class AppState {
   side = $state<Side>('left');
   signal = $state<Signal>('tour');
   profiles = $state.raw<Profile[]>([]);
-  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [], pad3d: false });
+  settings = $state.raw<Settings>({ version: 1, activeProfile: 'native', compareProfile: null, rateHz: 1000, accent: '#54D6FF', motion: 'system', sidebarCollapsed: false, logging: false, autoProfiles: false, rules: [], pad3d: false, updates: true });
   /** Profil actif avec les modifications en cours. */
   draft = $state.raw<Profile>(null as unknown as Profile);
   defaults = $state.raw<{ stick: StickConfig; trigger: TriggerConfig }>(null as unknown as { stick: StickConfig; trigger: TriggerConfig });
@@ -103,6 +103,9 @@ class AppState {
   });
   /** Raison de la dernière coupure de la sortie, jusqu'à la prochaine activation. */
   stopped = $state('');
+  /** Version plus récente trouvée, et avancement du téléchargement en cours. */
+  update = $state<Release | null>(null);
+  updateProgress = $state<number | null>(null);
   locked = $derived(this.draft?.id === 'native');
   canUndo = $derived(this.undoStack.length > 0);
   canRedo = $derived(this.redoStack.length > 0);
@@ -130,6 +133,11 @@ class AppState {
       await api.setSignal(this.signal, 1);
       this.ready = true;
       await listen('confirm-close', () => (this.closing = true));
+      await listen<number>('update-progress', (e) => {
+        if (this.updateProgress !== null) this.updateProgress = e.payload;
+      });
+      // Silencieux : sans connexion, VECTOR fonctionne comme avant.
+      if (this.settings.updates) void this.findUpdate().catch(() => undefined);
       if (this.dirty) {
         await this.push();
         this.toast('warn', 'Des réglages non enregistrés ont été retrouvés. Enregistrez-les ou abandonnez-les avec les boutons du haut.');
@@ -139,6 +147,25 @@ class AppState {
     } catch (e) {
       this.fatal = errorText(e);
     }
+  }
+
+  /** Demande à GitHub la dernière version. Vrai si elle est plus récente. */
+  async findUpdate(): Promise<boolean> {
+    this.update = await api.checkUpdate();
+    return this.update !== null;
+  }
+  async installUpdate(): Promise<void> {
+    this.updateProgress = 0;
+    try {
+      await api.installUpdate();
+    } catch (e) {
+      const text = errorText(e);
+      this.toast(text.startsWith('Mise à jour annulée') ? 'info' : 'error', text);
+    }
+    this.updateProgress = null;
+  }
+  async cancelUpdate(): Promise<void> {
+    await this.run(() => api.cancelUpdate());
   }
 
   applyLook(): void {

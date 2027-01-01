@@ -1,11 +1,29 @@
 // Test d'intégration : parcours complet dans la vraie application. Usage : node e2e/run.mjs <vector.exe> [dossier de captures]
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { launch, sleep } from './app.mjs';
 
 const [exe, shots] = process.argv.slice(2);
 if (!exe) throw new Error('Indiquez le chemin de vector.exe');
+/** Faux GitHub sur cette machine : d'abord la version en cours, puis une plus récente pendant l'essai dédié. */
+const github = { tag: 'v0.0.1', file: Buffer.alloc(3 << 20, 7), bad: false, slow: false, asked: [] };
+const server = createServer(async (q, r) => {
+  github.asked.push(q.url);
+  const name = `VECTOR-Setup-${github.tag.slice(1)}.exe`;
+  const digest = `sha256:${createHash('sha256').update(github.file).digest('hex')}`;
+  if (q.url.endsWith('/releases/latest')) return r.end(JSON.stringify({ tag_name: github.tag, draft: false, prerelease: false, assets: [{ name, size: github.file.length, digest }] }));
+  const body = github.bad ? Buffer.alloc(github.file.length, 8) : github.file;
+  r.setHeader('Content-Length', body.length);
+  if (!github.slow) return r.end(body);
+  for (let i = 0; i < body.length && !r.destroyed; i += 1 << 18) { r.write(body.subarray(i, i + (1 << 18))); await sleep(400); }
+  r.end();
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+server.unref();
+process.env.VECTOR_MAJ = String(server.address().port);
 let a = await launch(exe);
 let failed = 0;
 const test = async (name, f) => {
@@ -515,6 +533,51 @@ try {
     await a.until('autre stick', "return [...document.querySelectorAll('.page button')].some(b=>b.innerText==='Droit'&&(b.getAttribute('aria-pressed')==='true'||b.getAttribute('aria-checked')==='true'))");
     assert.match(await text('.page'), /Stick gauche : \d/);
     await a.click('Gauche');
+  });
+  await test('mise à jour : proposée, refusée si elle est douteuse, annulable, puis vérifiée', async () => {
+    const maj = join(a.dir, 'maj');
+    const dialog = () => text('dialog');
+    await a.click('Paramètres');
+    await a.until('recherche au démarrage', "return !!document.querySelector('.page')?.innerText.includes('Vérifier maintenant')");
+    assert.ok(github.asked.length >= 1, 'aucune recherche au démarrage');
+    await a.click('Vérifier maintenant');
+    await a.until('à jour', "return document.querySelector('.page').innerText.includes('VECTOR est à jour.')");
+    assert.ok(!(await text('nav')).includes('Mettre à jour'));
+    github.tag = 'v99.0.0';
+    await a.click('Vérifier maintenant');
+    await a.until('dialogue', "return document.querySelector('dialog')?.innerText.includes('VECTOR 99.0.0 est disponible')");
+    await shot('mise-a-jour');
+    const go = () => a.ev("[...document.querySelectorAll('dialog button')].find(b=>b.innerText==='Mettre à jour').click()");
+    github.bad = true;
+    await go();
+    await a.until('fichier douteux refusé', "return document.querySelector('dialog').innerText.includes('empreinte annoncée')", 15000);
+    assert.ok(!existsSync(maj), 'un fichier douteux a été écrit');
+    github.slow = true;
+    github.bad = false;
+    await go();
+    await a.until('avancement', "return /Téléchargement : [1-9]/.test(document.querySelector('dialog').innerText)", 15000);
+    await a.ev("[...document.querySelectorAll('dialog button')].find(b=>b.innerText==='Annuler').click()");
+    await a.until('annulée', "return document.querySelector('.toasts').innerText.includes('Mise à jour annulée')", 15000);
+    assert.ok(!existsSync(maj));
+    github.slow = false;
+    await a.until('bouton du menu', "return [...document.querySelectorAll('nav button')].some(b=>b.innerText==='Mettre à jour')");
+    await a.ev("[...document.querySelectorAll('nav button')].find(b=>b.innerText==='Mettre à jour').click()");
+    await a.until('dialogue', "return !!document.querySelector('dialog')");
+    await go();
+    // En essai, rien n'est installé : le fichier vérifié reste là.
+    await a.until('téléchargement fini', "return !document.querySelector('dialog progress')", 15000);
+    assert.ok(readFileSync(join(maj, 'VECTOR-Setup-99.0.0.exe')).equals(github.file), await dialog());
+    await closeDialog();
+    // Une sortie active ou des réglages en cours l'interdisent, même sans passer par l'interface.
+    const b = await a.inv('boot');
+    const p = structuredClone(b.profiles.find((x) => x.id === b.settings.activeProfile));
+    p.left.curve.strength = 0.123;
+    await a.inv('apply_draft', { profile: p, dirty: true });
+    await assert.rejects(a.inv('install_update'), /réglages en cours/);
+    await a.inv('apply_draft', { profile: b.profiles.find((x) => x.id === p.id), dirty: false });
+    github.tag = 'v0.0.1';
+    await a.click('Vérifier maintenant').catch(() => a.inv('check_update'));
+    await a.click('Diagnostic');
   });
   await test('message de secours : caché au démarrage, puis visible si rien ne s’affiche', async () => {
     await a.ev("const p=document.createElement('p');p.id='attente';document.body.prepend(p)");

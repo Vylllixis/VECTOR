@@ -17,6 +17,7 @@
 | « Activation trop longue » ou « La manette virtuelle n'a pas pu être créée ou mise à jour » | Réessayez une fois. Si cela se répète, redémarrez Windows, puis exportez un diagnostic. |
 | « Raccourci d'urgence indisponible » | Un autre logiciel utilise `Ctrl+Alt+F12`. Le bouton **Arrêter** fonctionne toujours. |
 | « Le moteur ne répond pas » ou « Moteur arrêté » | Exportez un diagnostic, puis redémarrez VECTOR. |
+| « GitHub ne donne pas accès… » ou « Connexion à GitHub impossible… » | Vérifiez votre connexion ou réessayez plus tard. Vous pouvez toujours [installer à la main](installation.md#mettre-à-jour). |
 | Un profil a disparu | Il est sans doute conservé à côté. Voir [les profils](profils.md). |
 | VECTOR ne s'ouvre pas | Voir [ci-dessous](#vector-ne-souvre-pas). |
 | « Emplacement de la manette virtuelle introuvable » | Problème connu sur certains PC. Réessayez une fois, puis exportez un diagnostic et [signalez-le](https://github.com/Vylllixis/VECTOR/issues/new/choose). |

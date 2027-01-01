@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 use vector_core::stats::{Ring, Summary};
 use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::Networking::WinHttp::*;
+use windows_sys::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::RemoteDesktop::*;
@@ -680,6 +682,173 @@ impl Drop for SingleInstance {
             unsafe { CloseHandle(self.0) };
         }
     }
+}
+
+/// Serveur joignable par VECTOR : toujours chiffré, sauf sur cette machine pendant un essai.
+#[derive(Clone, Copy, Debug)]
+pub struct Server {
+    host: &'static str,
+    port: u16,
+    secure: bool,
+}
+impl Server {
+    pub fn secure(host: &'static str) -> Self {
+        Self {
+            host,
+            port: 443,
+            secure: true,
+        }
+    }
+    pub fn local(port: u16) -> Self {
+        Self {
+            host: "127.0.0.1",
+            port,
+            secure: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NetError {
+    Failed,
+    Status(u32),
+    TooLong,
+    Cancelled,
+}
+
+struct Http(*mut core::ffi::c_void);
+impl Http {
+    fn new(h: *mut core::ffi::c_void) -> Result<Self, NetError> {
+        if h.is_null() {
+            Err(NetError::Failed)
+        } else {
+            Ok(Self(h))
+        }
+    }
+}
+impl Drop for Http {
+    fn drop(&mut self) {
+        // SAFETY: handle WinHTTP valide, fermé une seule fois.
+        unsafe { WinHttpCloseHandle(self.0) };
+    }
+}
+
+/// Lit une ressource en entier, sans cookie ni identifiant. Windows vérifie le certificat et refuse de passer
+/// d'une adresse chiffrée à une adresse qui ne l'est pas. `on` reçoit les octets lus et peut renoncer.
+pub fn http_get(
+    s: &Server,
+    path: &str,
+    max: usize,
+    on: &mut dyn FnMut(usize) -> bool,
+) -> Result<Vec<u8>, NetError> {
+    let agent = wide(concat!("VECTOR/", env!("CARGO_PKG_VERSION")));
+    let (host, path, verb) = (wide(s.host), wide(path), wide("GET"));
+    let ok = |r: i32| {
+        if r == 0 {
+            Err(NetError::Failed)
+        } else {
+            Ok(())
+        }
+    };
+    let none = std::ptr::null();
+    // SAFETY: les chaînes finissent par zéro et vivent pendant les appels ; chaque handle est vérifié avant
+    // usage, puis fermé dans l'ordre inverse ; chaque taille passée est celle du tampon donné.
+    unsafe {
+        let access = if s.secure {
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
+        } else {
+            WINHTTP_ACCESS_TYPE_NO_PROXY
+        };
+        let session = Http::new(WinHttpOpen(agent.as_ptr(), access, none, none, 0))?;
+        ok(WinHttpSetTimeouts(
+            session.0, 10_000, 10_000, 15_000, 20_000,
+        ))?;
+        let link = Http::new(WinHttpConnect(session.0, host.as_ptr(), s.port, 0))?;
+        let flags = if s.secure { WINHTTP_FLAG_SECURE } else { 0 };
+        let ask = Http::new(WinHttpOpenRequest(
+            link.0,
+            verb.as_ptr(),
+            path.as_ptr(),
+            none,
+            none,
+            std::ptr::null(),
+            flags,
+        ))?;
+        let off = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
+        ok(WinHttpSetOption(
+            ask.0,
+            WINHTTP_OPTION_DISABLE_FEATURE,
+            (&raw const off).cast(),
+            size_of_val(&off) as u32,
+        ))?;
+        ok(WinHttpSendRequest(
+            ask.0,
+            none,
+            0,
+            std::ptr::null(),
+            0,
+            0,
+            0,
+        ))?;
+        ok(WinHttpReceiveResponse(ask.0, std::ptr::null_mut()))?;
+        let (mut code, mut len) = (0u32, 4u32);
+        ok(WinHttpQueryHeaders(
+            ask.0,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            none,
+            (&raw mut code).cast(),
+            &mut len,
+            std::ptr::null_mut(),
+        ))?;
+        if code != 200 {
+            return Err(NetError::Status(code));
+        }
+        let mut data = Vec::new();
+        let mut part = vec![0u8; 64 * 1024];
+        loop {
+            let mut n = 0;
+            ok(WinHttpReadData(
+                ask.0,
+                part.as_mut_ptr().cast(),
+                part.len() as u32,
+                &mut n,
+            ))?;
+            if n == 0 {
+                return Ok(data);
+            }
+            data.extend_from_slice(&part[..n as usize]);
+            if data.len() > max {
+                return Err(NetError::TooLong);
+            }
+            if !on(data.len()) {
+                return Err(NetError::Cancelled);
+            }
+        }
+    }
+}
+
+/// Empreinte SHA-256 en hexadécimal, calculée par Windows. Vide en cas d'échec : elle ne correspond alors à rien.
+pub fn sha256(data: &[u8]) -> String {
+    let mut out = [0u8; 32];
+    let Ok(len) = u32::try_from(data.len()) else {
+        return String::new();
+    };
+    // SAFETY: l'algorithme est un pseudo-handle permanent ; les deux tampons ont la taille annoncée.
+    let r = unsafe {
+        BCryptHash(
+            BCRYPT_SHA256_ALG_HANDLE,
+            std::ptr::null(),
+            0,
+            data.as_ptr(),
+            len,
+            out.as_mut_ptr(),
+            32,
+        )
+    };
+    if r != 0 {
+        return String::new();
+    }
+    out.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[cfg(test)]

@@ -147,6 +147,22 @@ Assert ($p.WaitForExit(15000)) 'nouvelle version refermée'
 Assert (-not (Get-ChildItem $data -Recurse -File | Where-Object Name -Match 'illisible|ecarte')) 'aucune donnée écartée'
 
 if ($Ancien -and $old -ne $new) { # relancé après la publication, l'essai partirait de la même version
+    Write-Host '--- Mise à jour lancée par VECTOR : mêmes options que dans commands.rs'
+    Uninstall
+    Install -File $Ancien
+    $before = Get-Print
+    $p = Start-Process $Setup -ArgumentList '/P', '/UPDATE', '/R' -PassThru
+    $null = $p.Handle
+    Assert ($p.WaitForExit(180000)) 'terminée sans aucune question'
+    Assert ($p.ExitCode -eq 0) "installateur terminé, code $($p.ExitCode)"
+    Assert ((Get-ItemProperty $key).DisplayVersion -eq $new -and (Get-Item $exe).VersionInfo.ProductVersion -eq $new) "version $new en place"
+    Assert (-not ($links | Where-Object { -not (Test-Path $_) })) 'raccourcis gardés'
+    Assert (Wait-Until { Get-Process VECTOR -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } }) 'VECTOR relancé seul'
+    Start-Sleep 3
+    Get-Process VECTOR | ForEach-Object { $null = $_.CloseMainWindow() }
+    Assert (Wait-Until { -not (Get-Process VECTOR -ErrorAction SilentlyContinue) }) 'VECTOR refermé'
+    Assert ((Get-Print) -eq $before) 'données conservées'
+
     Write-Host '--- Mise à jour page par page'
     Uninstall
     Install -File $Ancien

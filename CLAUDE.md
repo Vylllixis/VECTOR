@@ -17,7 +17,7 @@ Lire `docs/architecture.md`, `docs/decisions.md` et `CONTRIBUTING.md` avant de m
 ## Règles
 
 - Français pour l'interface, la documentation et les commentaires.
-- Aucun réseau, aucune télémétrie, aucune élévation, aucune installation de pilote par l'application.
+- Aucun réseau hors la mise à jour demandée à GitHub (`maj.rs`), aucune télémétrie, aucune élévation, aucune installation de pilote par l'application.
 - Aucune macro, aucun turbo, aucun accès à la mémoire ou aux fichiers d'un jeu.
 - La simulation n'est jamais transmise. La sortie démarre toujours inactive et sur action explicite.
 - `vector-core` reste pur. Toute API Windows passe par `io.rs`, `win.rs`, `xinput.rs` ou `vigem.rs`.

@@ -15,7 +15,7 @@ optimisée sauf mention contraire. Aucune n'est une latence physique : il faudra
 | Processeur, accueil en 3D animée | 78 % d'un cœur logique | 9 s |
 | Processeur, fenêtre réduite | 0,6 à 3,3 % d'un cœur logique | Deux fois 11 s |
 | Mémoire privée | 435 Mo au total, dont VECTOR.exe 8 Mo | 11 s ; le reste est WebView2 |
-| Connexions réseau | aucune | Fenêtre visible puis réduite, environ une minute |
+| Connexions réseau | aucune | Fenêtre visible puis réduite, environ une minute. Mesuré avant la 0.9.0, sans la recherche de mise à jour, que cet essai n'active pas |
 
 À refaire : `node ui/e2e/mesures.mjs <vector.exe>` et `cargo bench -p vector-core`. Boucle sous processeur saturé :
 `cargo run --release -p vector-engine --example cadence`.

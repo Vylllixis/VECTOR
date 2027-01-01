@@ -4,6 +4,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Page Diagnostic, **Copier** : le diagnostic se colle directement dans un message, sans chercher le fichier.
+
 ## [0.12.0] - 2027-01-01
 
 Retrouver toute la course d'une gâchette, même avec des butées, et choisir un jeu sans taper son nom.

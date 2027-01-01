@@ -37,6 +37,7 @@ export const api = {
   exportProfile: (id: string) => invoke<string>('export_profile', { id }),
   saveSettings: (settings: T.Settings) => invoke<void>('save_settings', { settings }),
   systemInfo: () => invoke<T.SystemInfo>('system_info'),
+  diagnosticText: () => invoke<string>('diagnostic_text'),
   exportDiagnostic: () => invoke<string>('export_diagnostic'),
   checkUpdate: () => invoke<T.Release | null>('check_update'),
   installUpdate: () => invoke<boolean>('install_update'),

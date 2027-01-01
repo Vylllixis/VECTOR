@@ -84,11 +84,13 @@ impl Settings {
                 && s.to_lowercase().ends_with(".exe")
                 && !s.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|'])
         };
-        if self.rules.len() > 50
-            || self
-                .rules
-                .iter()
-                .any(|r| !name(&r.exe) || !valid_id(&r.profile))
+        if self.rules.len() > 50 {
+            return Err("50 programmes associés au maximum : retirez-en un d’abord.".into());
+        }
+        if self
+            .rules
+            .iter()
+            .any(|r| !name(&r.exe) || !valid_id(&r.profile))
         {
             return Err(
                 "Règle invalide : indiquez un nom d’exécutable sans chemin, par exemple jeu.exe."
@@ -517,9 +519,9 @@ impl Store {
             return Ok(format!("Le fichier « {from} » répète le profil « {name} » : il est conservé sous « {kept} »."));
         }
         if self.profiles.len() >= MAX_PROFILES {
-            return Err("Nombre maximal de profils atteint.".into());
+            return Err("200 profils au maximum : supprimez-en un d’abord.".into());
         }
-        p.name = self.free_name(&p.name);
+        p.name = self.free_name(&p.name, "");
         p.id = self.fresh_id(&p.name);
         p.builtin = false;
         let path = self.path(&p.id)?;
@@ -629,6 +631,9 @@ impl Store {
         }
         let old = self.get(&p.id).cloned();
         if let Some(o) = &old {
+            if o.name != p.name {
+                p.name = self.free_name(&p.name, &p.id);
+            }
             p.builtin = o.builtin;
             self.archive(o)?;
         }
@@ -758,12 +763,12 @@ impl Store {
             .get(from)
             .cloned()
             .ok_or("Profil source introuvable.")?;
-        self.add(p, name)
+        self.add(p, &self.free_name(name.trim(), ""))
     }
 
     pub fn import(&mut self, text: &str) -> Result<Profile, String> {
         let p = Profile::from_json(text).map_err(|e| e.join("\n"))?;
-        let name = self.free_name(&p.name);
+        let name = self.free_name(&p.name, "");
         self.add(p, &name)
     }
 
@@ -774,8 +779,13 @@ impl Store {
     }
 
     /// « Nom », puis « Nom (2) » : deux profils de même nom seraient impossibles à distinguer dans la liste.
-    fn free_name(&self, name: &str) -> String {
-        let taken = |n: &str| self.profiles.iter().any(|p| p.name == n);
+    /// Le profil `own` ne se gêne pas lui-même.
+    fn free_name(&self, name: &str, own: &str) -> String {
+        let taken = |n: &str| {
+            self.profiles
+                .iter()
+                .any(|p| p.id != own && p.name.to_lowercase() == n.to_lowercase())
+        };
         if !taken(name) {
             return name.into();
         }
@@ -791,7 +801,7 @@ impl Store {
 
     fn add(&mut self, mut p: Profile, name: &str) -> Result<Profile, String> {
         if self.profiles.len() >= MAX_PROFILES {
-            return Err("Nombre maximal de profils atteint.".into());
+            return Err("200 profils au maximum : supprimez-en un d’abord.".into());
         }
         p.name = name.trim().into();
         p.id = self.fresh_id(&p.name);

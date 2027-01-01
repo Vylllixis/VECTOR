@@ -38,6 +38,8 @@ class AppState {
   /** Carte de réponse du stick affiché, pour le réglage que le moteur applique (B compris). */
   map = $state.raw<ResponseMap | null>(null);
   private mapTurn = 0;
+  /** Dernier brouillon pris par le moteur : pendant un refus, c'est lui qui agit encore. */
+  private accepted: Profile | null = null;
   /** Vrai pendant l'écoute du profil B. */
   listeningB = $state(false);
   hotkey = $state(false);
@@ -57,7 +59,7 @@ class AppState {
   private redoStack = $state.raw<Profile[]>([]);
   private lastKey = '';
   private lastEdit = 0;
-  private sending = false;
+  private sending: Promise<void> | null = null;
   private pending = false;
   /** Dernier brouillon envoyé au moteur. */
   private sent: Profile | null = null;
@@ -119,6 +121,7 @@ class AppState {
       const p = b.profiles.find((q) => q.id === b.settings.activeProfile) ?? b.profiles[0];
       if (!p) throw new Error('Aucun profil disponible.');
       this.draft = b.draft?.id === p.id ? b.draft : p;
+      this.accepted = this.draft;
       const mq = matchMedia('(prefers-reduced-motion: reduce)');
       mq.addEventListener('change', () => this.applyLook());
       this.applyLook();
@@ -228,8 +231,9 @@ class AppState {
   }
   copySide(to: Side): void {
     const from: Side = to === 'left' ? 'right' : 'left';
-    this.edit(`copie.${to}`, (p) => (p[to] = structuredClone(p[from])));
-    this.toast('ok', to === 'right' ? 'Réglages du stick gauche copiés vers le droit.' : 'Réglages du stick droit copiés vers le gauche.');
+    // Le centre corrige un défaut propre à chaque stick : copié, il décalerait l'autre.
+    this.edit(`copie.${to}`, (p) => (p[to] = { ...structuredClone(p[from]), center: p[to].center }));
+    this.toast('ok', `${to === 'right' ? 'Réglages du stick gauche copiés vers le droit' : 'Réglages du stick droit copiés vers le gauche'}, sauf le centre, propre à chaque stick.`);
   }
 
   private setDraft(p: Profile): void {
@@ -240,12 +244,15 @@ class AppState {
   }
 
   /** Envoie toujours le dernier état, avec une seule requête en vol. */
-  private async push(): Promise<void> {
-    if (this.sending) {
-      this.pending = true;
-      return;
-    }
-    this.sending = true;
+  private push(): Promise<void> {
+    this.pending = true;
+    return (this.sending ??= this.drain().finally(() => (this.sending = null)));
+  }
+  /** Attend la réponse du moteur au dernier réglage : `errors` le décrit alors vraiment. */
+  async settled(): Promise<void> {
+    await this.sending;
+  }
+  private async drain(): Promise<void> {
     do {
       this.pending = false;
       if (!this.compare) this.listeningB = false; // plus rien à écouter
@@ -256,7 +263,10 @@ class AppState {
       if (!b) this.sent = this.draft;
       try {
         await api.applyDraft(b ?? this.draft, this.dirty || this.typing);
-        if (!b) this.errors = [];
+        if (!b) {
+          this.errors = [];
+          this.accepted = this.sent;
+        }
       } catch (e) {
         const list = Array.isArray(e) ? (e as string[]) : [errorText(e)];
         if (b) {
@@ -266,7 +276,6 @@ class AppState {
       }
       await this.refreshPreviews();
     } while (this.pending);
-    this.sending = false;
   }
 
   async refreshPreviews(): Promise<void> {
@@ -285,10 +294,10 @@ class AppState {
     if (r) this.compared = c;
   }
 
-  /** Demande la carte du réglage en cours. Un réglage invalide garde la dernière carte, comme le moteur. */
+  /** Demande la carte de ce qui agit : pendant un refus, le dernier réglage accepté, comme le moteur. */
   async refreshMap(): Promise<void> {
     const turn = ++this.mapTurn;
-    const p = this.listeningB ? (this.compare ?? this.draft) : this.draft;
+    const p = (this.listeningB && this.compare) || (this.errors.length && this.accepted) || this.draft;
     const buf = await api.response(p[this.side]).catch(() => null);
     if (buf && turn === this.mapTurn) this.map = new ResponseMap(buf);
   }
@@ -351,6 +360,7 @@ class AppState {
     this.settings = { ...this.settings, activeProfile: p.id };
     this.profiles = this.profiles.some((q) => q.id === p.id) ? this.profiles.map((q) => (q.id === p.id ? p : q)) : [...this.profiles, p];
     this.draft = p;
+    this.accepted = p;
     this.errors = [];
     this.undoStack = [];
     this.redoStack = [];

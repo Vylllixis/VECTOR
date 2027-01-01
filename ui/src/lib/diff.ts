@@ -9,6 +9,8 @@ const NAMES: Record<string, string> = {
   antiDeadzone: 'anti-zone morte', axial: 'par axe', ramp: 'rampe', sensitivity: 'sensibilité', global: 'globale', limits: 'limites', up: 'haut', down: 'bas', saturation: 'plafond', clamp: 'saturation',
   invertX: 'inverser X', invertY: 'inverser Y', inner: 'zone basse', outer: 'zone haute', min: 'sortie min', max: 'sortie max', digital: 'numérique', threshold: 'seuil', x: 'X', y: 'Y', a: 'demi-axe X', b: 'demi-axe Y',
 };
+/** Sous « limites », `left` et `right` sont des directions, pas des sticks. */
+const SIDES: Record<string, string> = { left: 'gauche', right: 'droite' };
 export interface Difference { path: string; a: string; b: string }
 
 const WORDS = new Map<string, string>([...[...SHAPES, ...CURVES, ...DEADZONES].map((o) => [o.id, o.label] as const), ['axis', 'par axe'], ['preserveAngle', 'angle conservé']]);
@@ -33,7 +35,7 @@ export function diff(p: Profile, q: Profile): Difference[] {
   const walk = (a: unknown, b: unknown, path: string[]): void => {
     if (JSON.stringify(a) === JSON.stringify(b)) return;
     if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a)) {
-      for (const k of Object.keys(a)) walk((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], [...path, NAMES[k] ?? k]);
+      for (const k of Object.keys(a)) walk((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], [...path, (path.at(-1) === NAMES.limits && SIDES[k]) || (NAMES[k] ?? k)]);
     } else {
       const [x, y] = [show(a), show(b)];
       // Deux résumés identiques laisseraient croire à une erreur : la nuance est dite.

@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { api } from './lib/api';
   import { app, startLoop, type Page } from './lib/app.svelte';
+  import Act from './lib/Act.svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import { MODES, SIGNALS } from './lib/labels';
   import Modal from './lib/Modal.svelte';
@@ -79,12 +80,15 @@
     });
   };
   onMount(() => void app.boot().then(startLoop));
-  const save = (): void => {
-    if (!app.dirty || app.errors.length) return;
+  const REFUSED = 'Corrigez d’abord le réglage signalé en rouge.';
+  const save = async (): Promise<void> => {
+    await app.settled(); // une valeur corrigée à l'instant n'est plus refusée
+    if (!app.dirty) return;
+    if (app.errors.length) return app.toast('warn', REFUSED);
     if (app.locked) {
       name = 'Mon réglage';
       naming = true;
-    } else void app.save();
+    } else await app.save();
   };
   const keys = (e: KeyboardEvent): void => {
     // Recharger la page ferait perdre l'annulation et les mesures ; F3 et F7 n'ont pas d'objet ici.
@@ -110,7 +114,7 @@
     if (k === 's') {
       // Une valeur tapée sans Entrée est validée en quittant le champ : elle fait partie de l'enregistrement.
       field?.blur();
-      save();
+      void save();
       field?.focus(); // avant un éventuel dialogue, qui le lui rendra
     }
     else if (k === 'z' && !typing) e.shiftKey ? app.redo() : app.undo();
@@ -154,11 +158,13 @@
       {#if app.mode === 'simulation'}<select class="select" aria-label="Signal de simulation" value={app.signal} onchange={(e) => { app.signal = e.currentTarget.value as typeof app.signal; void app.run(() => api.setSignal(app.signal, 1)); }}>{#each SIGNALS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select>{/if}
       <span class="grow"></span>
       {#if app.dirty}
-        <div class="row dirty"><button class="btn icon" aria-label="Abandonner les modifications" use:tip={'Abandonner les modifications'} onclick={() => app.discard()}><Icon name="reset" /></button><button class="btn primary" disabled={app.errors.length > 0} onclick={save}>{app.locked ? 'Enregistrer sous' : 'Enregistrer'}</button></div>
+        <div class="row dirty"><button class="btn icon" aria-label="Abandonner les modifications" use:tip={'Abandonner les modifications'} onclick={() => app.discard()}><Icon name="reset" /></button><Act kind="primary" why={app.errors.length > 0 && REFUSED} onclick={() => void save()}>{app.locked ? 'Enregistrer sous' : 'Enregistrer'}</Act></div>
       {/if}
       <label class="prof"><small>Profil actif{app.dirty ? ', modifié' : ''}</small><select class="select" use:picker value={app.settings.activeProfile} onchange={change}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
       {#if app.mode === 'output'}<button class="btn stop" onclick={() => void app.stop()} use:tip={'Arrêt d’urgence : Ctrl+Alt+F12'}><Icon name="stop" />Arrêter la sortie</button>
       {:else}<button class="btn out" onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>{app.stopped ? 'Sortie coupée : pourquoi ?' : 'Sortie inactive'}</button>{/if}
+      <!-- Ici, et non dans une page : un seul réglage refusé bloque tout le profil. -->
+      {#if app.errors.length}<div class="note error refused" role="alert"><Icon name="error" /><span>{app.errors.join('\n')}{'\n'}D’ici là, les derniers réglages valides restent actifs, et vos changements ne sont ni appliqués ni protégés d’un arrêt brutal.</span></div>{/if}
     </div>
 
     <p class="sr" aria-live="polite">{title}</p>
@@ -200,6 +206,7 @@
   nav button :global(svg) { flex: none; }
   .small nav span, .small .brand b { display: none; }
   .top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 9px 16px; background: var(--bg2); border-bottom: 1px solid var(--line); min-height: 58px; }
+  .refused { flex: 1 0 100%; max-height: 30vh; overflow-y: auto; }
   .dev { display: flex; align-items: center; gap: 10px; min-width: 170px; }
   .dev b { display: block; font-weight: 600; line-height: 1.25; }
   small { display: block; font-size: 12px; color: var(--text2); line-height: 1.25; }

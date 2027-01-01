@@ -7,10 +7,10 @@
 
   type Unit = 'pct' | 'x' | 'deg' | 'ms' | 'raw';
   interface Props {
-    label: string; value: number; def: number; min: number; max: number; step?: number; unit?: Unit;
+    label: string; value: number; def: number; min: number; max: number; lo?: number; hi?: number; step?: number; unit?: Unit;
     hint?: string; tech?: string; disabled?: boolean; onchange: (v: number) => void;
   }
-  let { label, value, def, min, max, step = 0.001, unit = 'pct', hint = '', tech = '', disabled = false, onchange }: Props = $props();
+  let { label, value, def, min, max, lo = min, hi = max, step = 0.001, unit = 'pct', hint = '', tech = '', disabled = false, onchange }: Props = $props();
 
   const id = $props.id();
   const UNIT: Record<Unit, { k: number; d: number; s: string }> = { pct: { k: 100, d: 1, s: '%' }, x: { k: 1, d: 2, s: '×' }, deg: { k: 1, d: 1, s: '°' }, ms: { k: 1, d: 1, s: 'ms' }, raw: { k: 1, d: 2, s: '' } };
@@ -26,8 +26,9 @@
   let bad = $derived(typing !== null && parse(typing) === null);
   let modified = $derived(Math.abs(value - def) > 1e-9);
 
+  /** `lo` et `hi` dépendent d'un autre réglage. Le curseur garde `min` et `max` : ses pas partent de `min`. */
   const set = (v: number): void => {
-    const n = roundTo(clamp(v, min, max), step / 10);
+    const n = clamp(roundTo(clamp(v, min, max), step / 10), lo, hi);
     if (n !== value) onchange(n);
   };
   const commit = (): void => {
@@ -57,7 +58,7 @@
       <button type="button" tabindex="-1" {disabled} aria-label="Augmenter {label}" onclick={(e) => nudge(e, 1)}><Icon name="plus" size={11} /></button>
     </span>
   </div>
-  <input {id} type="range" {min} {max} {step} {value} {disabled} aria-valuetext="{shown} {u.s}" style="--p:{((value - min) / (max - min)) * 100}%" oninput={(e) => set(e.currentTarget.valueAsNumber)} />
+  <input {id} type="range" {min} {max} {step} {value} {disabled} aria-valuetext="{shown} {u.s}" style="--p:{((value - min) / (max - min)) * 100}%" oninput={(e) => { const r = e.currentTarget; set(r.valueAsNumber); r.value = String(value); }} />
   {#if hint || unit === 'pct'}<p class="hint"><span>{hint}</span>{#if unit === 'pct'}<span class="mono">{num(value, 3)}</span>{/if}</p>{/if}
 </div>
 

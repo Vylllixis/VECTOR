@@ -50,15 +50,17 @@
     // Rien de changé : une version de plus chasserait un vrai réglage de l'historique.
     if (d.kind === 'rename' && name.trim() === d.p.name && note.trim() === d.p.description) return void (dialog = null);
     await app.leaveB();
+    let got = name.trim();
     const done = await app.run(async () => {
-      if (d.kind === 'new') await api.createProfile(d.p.id, name);
-      else if (d.kind === 'rename') await api.saveProfile({ ...d.p, name, description: note.trim() });
+      if (d.kind === 'new') got = (await api.createProfile(d.p.id, name)).name;
+      else if (d.kind === 'rename') got = (await api.saveProfile({ ...d.p, name, description: note.trim() })).name;
       else if (d.kind === 'center') await api.saveProfile({ ...d.p, left: { ...d.p.left, center: { x: 0, y: 0 } }, right: { ...d.p.right, center: { x: 0, y: 0 } } });
       else await api.deleteProfile(d.p.id);
       return true;
     });
     if (!done) return;
-    const said = { new: 'Profil créé.', rename: 'Nom et note enregistrés.', center: 'Centre remis à zéro. Vérifiez les zones mortes, ou calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Sa dernière version reste dans l’historique.' };
+    const other = got === name.trim() ? '' : ` Ce nom existe déjà : il s’appelle « ${got} ».`;
+    const said = { new: `Profil créé.${other}`, rename: `Nom et note enregistrés.${other}`, center: 'Centre remis à zéro. Vérifiez les zones mortes, ou calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Sa dernière version reste dans l’historique.' };
     app.toast('ok', said[d.kind as keyof typeof said]);
     dialog = null;
     if (d.kind === 'delete') {

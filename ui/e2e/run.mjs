@@ -85,10 +85,37 @@ try {
     await a.until('valeur', "return document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]').value==='12,5'");
     await type('Intérieure, valeur exacte', '999');
     await type('Extérieure, valeur exacte', '50');
-    await a.until('erreur', "return document.querySelector('aside .note.error')?.innerText.includes('atteint la limite')");
-    assert.equal(await a.ev("return [...document.querySelectorAll('.dirty button')].at(-1).disabled"), true);
+    await a.until('erreur', "return document.querySelector('.top .note.error')?.innerText.includes('atteint la limite')");
+    assert.equal(await a.ev("return [...document.querySelectorAll('.dirty button')].at(-1).getAttribute('aria-disabled')"), 'true');
+    // Le refus bloque tout le profil : il se lit sur toutes les pages, et Ctrl+S dit pourquoi il n'enregistre pas.
+    await a.click('Boutons');
+    await a.until('page', "return !!document.querySelector('[aria-label=\"A devient\"]')");
+    await a.until('refus visible', "return document.querySelector('.top .note.error')?.innerText.includes('atteint la limite')");
+    await shot('reglage-refuse');
+    await a.key('s', 'KeyS', CTRL);
+    await a.until('raison', "return document.querySelector('.toasts').innerText.includes('signalé en rouge')");
+    assert.equal((await a.inv('profiles')).find((p) => p.id === 'mon-r-glage').left.deadzone.innerX, 0);
     await a.click('Abandonner les modifications');
-    await a.until('retour', "return !document.querySelector('aside .note.error')&&!document.querySelector('.dirty')");
+    await a.until('retour', "return !document.querySelector('.top .note.error')&&!document.querySelector('.dirty')");
+  });
+  await test('axes différents : la valeur verticale reste visible après un changement de page', async () => {
+    await a.click('Stick Lab');
+    await a.until('champ', "return !!document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]')");
+    await a.click('Lier horizontal et vertical');
+    await a.until('délié', "return !!document.querySelector('[aria-label=\"Intérieure verticale, valeur exacte\"]')");
+    await type('Intérieure verticale, valeur exacte', '15');
+    await a.click('Courbes');
+    await a.until('les deux axes', "return document.querySelector('.page')?.innerText.includes('verticale')");
+    await a.click('Stick Lab');
+    await a.until('toujours visible', "return document.querySelector('[aria-label=\"Intérieure verticale, valeur exacte\"]')?.value==='15,0'");
+    // Passer par la valeur de l'autre axe ne les relie pas.
+    await type('Intérieure horizontale, valeur exacte', '15');
+    await type('Intérieure horizontale, valeur exacte', '20');
+    await a.until('verticale gardée', "return document.querySelector('[aria-label=\"Intérieure horizontale, valeur exacte\"]')?.value==='20,0'&&document.querySelector('[aria-label=\"Intérieure verticale, valeur exacte\"]')?.value==='15,0'");
+    await a.click('Abandonner les modifications');
+    await a.until('propre', "return !document.querySelector('.dirty')&&!document.querySelector('.toasts .error')");
+    await a.click('Lier horizontal et vertical');
+    await a.until('relié', "return !!document.querySelector('[aria-label=\"Intérieure, valeur exacte\"]')&&!document.querySelector('.dirty')");
   });
   await test('« Je veux… » mène au bon réglage sans rien changer', async () => {
     const go = (t) => a.ev(`[...document.querySelectorAll('.goals button')].find(b=>b.innerText.includes(${JSON.stringify(t)})).click()`);
@@ -195,7 +222,27 @@ try {
   await test('gâchettes et remappage', async () => {
     await a.click('Gâchettes');
     await a.until('page', "return !!document.querySelector('.bars')");
+    // Aucun curseur ne mène à une valeur refusée.
+    const slide = (l, v) => a.ev(`const r=[...document.querySelectorAll('.field')].find(f=>f.innerText.startsWith('${l}')).querySelector('input[type=range]');r.value='${v}';r.dispatchEvent(new Event('input',{bubbles:true}));return +r.value`);
+    const reads = (l, v) => a.until(`${l} à ${v}`, `return document.querySelector('[aria-label="${l}, valeur exacte"]').value==='${v}'`);
+    assert.equal(await slide('Sortie minimale', 1), 0.995);
+    await reads('Sortie minimale', '99,5');
+    // La pleine course reste accessible au curseur, quelle que soit la sortie minimale.
+    await type('Sortie minimale, valeur exacte', '0,3');
+    await slide('Sortie maximale', 0.5);
+    await reads('Sortie maximale', '50,0');
+    await slide('Sortie maximale', 1);
+    await reads('Sortie maximale', '100,0');
+    await type('Sortie minimale, valeur exacte', '0');
+    await type('Zone morte haute, valeur exacte', '40');
+    await type('Zone morte basse, valeur exacte', '90');
+    await reads('Zone morte basse', '55,0');
+    await sleep(300);
+    assert.equal(await a.ev("return document.querySelector('.top .note.error')?.innerText??''"), '');
+    await type('Zone morte basse, valeur exacte', '0');
+    await type('Zone morte haute, valeur exacte', '0');
     await a.click('Mode numérique');
+    await a.until('ignorées', "return document.querySelector('[aria-label=\"Zone morte basse, valeur exacte\"]').disabled");
     await a.until('seuil', "return !!document.querySelector('[aria-label=\"Seuil, valeur exacte\"]')");
     await a.click('Boutons');
     await a.until('page', "return !!document.querySelector('[aria-label=\"A devient\"]')");

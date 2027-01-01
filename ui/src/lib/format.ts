@@ -7,6 +7,8 @@ export const signed = (v: number, d = 3): string => {
   return (zero ? '\u2007' : v < 0 ? '\u2212' : '+') + s;
 };
 export const pct = (v: number, d = 1): string => `${num(v * 100, d)}\u00a0%`;
+/** Zone morte intérieure en un mot : les deux axes dès qu'ils diffèrent, sinon le plus petit cacherait l'autre. */
+export const inner = (d: { innerX: number; innerY: number }): string => (d.innerX === d.innerY ? pct(d.innerX) : `${pct(d.innerX)} / ${pct(d.innerY)}`);
 export const angle = (x: number, y: number): number => (Math.hypot(x, y) < 1e-6 ? 0 : ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360);
 export const parse = (s: string): number | null => {
   const t = s.replace(',', '.').replace(/[^0-9.+-]/g, '');

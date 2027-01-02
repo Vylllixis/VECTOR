@@ -60,7 +60,7 @@ et Rocket League peut passer en **écran partagé**. HidHide, un pilote du même
 3. Dans VECTOR, bouton **Sortie inactive** : laisser **Cacher la vraie manette aux jeux pendant la sortie** coché, puis activer.
 4. Lancer le jeu **ensuite** : un jeu déjà ouvert peut garder la vraie manette.
 
-VECTOR règle HidHide lui-même, sans droits administrateur, et retire à l'arrêt seulement ce qu'il a ajouté. Avant de créer la manette virtuelle, il contrôle
+VECTOR règle HidHide lui-même, sans droits administrateur, et retire à l'arrêt seulement ce qu'il a ajouté. Si un autre logiciel a caché un appareil entre-temps, le masquage reste actif pour lui. Avant de créer la manette virtuelle, il contrôle
 avec `vector-verify` qu'un programme ordinaire ne voit plus la vraie. Si elle reste visible, la sortie ne démarre pas et VECTOR dit quoi faire.
 Si ce contrôle n'a pas répondu, la sortie démarre avec un avertissement.
 

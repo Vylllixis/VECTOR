@@ -19,6 +19,10 @@ struct World {
     prepare_error: Option<OutputError>,
     prepare_ms: u64,
     send_error: bool,
+    /// Envois que le pilote ne prend pas, comme si Windows n'avait rien redemandé.
+    busy: u32,
+    /// Un envoi n'a pas été pris : le pilote garde cette dernière erreur.
+    refused: bool,
     vibration: Vec<(u32, f64)>,
     /// Vibrations demandées par le jeu, pas encore lues.
     asked: Vec<(f64, f64)>,
@@ -132,13 +136,18 @@ impl Output for FakeOut {
     }
     fn detail(&self) -> Option<String> {
         let w = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        w.send_error.then(|| "erreur du pilote".into())
+        (w.send_error || w.refused).then(|| "erreur du pilote".into())
     }
     fn send(&mut self, s: &PadState) -> Result<(), OutputError> {
         let mut w = self.0.lock().unwrap_or_else(|e| e.into_inner());
         assert!(!w.send_panic, "panique de la sortie provoquée par le test");
         if w.send_error {
             return Err(OutputError::Failed);
+        }
+        if w.busy > 0 {
+            w.busy -= 1;
+            w.refused = true;
+            return Err(OutputError::Busy);
         }
         w.sent.push(*s);
         if w.plugged {
@@ -447,6 +456,55 @@ fn erreurs_de_sortie_explicites() {
     let cut = e.last_cut().unwrap();
     assert!(cut.reason.contains("lecture seule"));
     assert_eq!(cut.detail.as_deref(), Some("erreur du pilote"));
+}
+
+#[test]
+fn refus_passager_renvoye_sans_couper_la_sortie() {
+    let (w, e) = setup([pad(0.1, 0.0, 1), None, None, None], "native");
+    e.set_mode(Mode::Output).unwrap();
+    let last = || w.lock().unwrap().sent.last().copied();
+    {
+        let mut w = w.lock().unwrap();
+        (w.busy, w.pads[0]) = (30, pad(0.4, 0.0, 2));
+    }
+    until("état renvoyé", || {
+        last().is_some_and(|s| (s.left.x - 0.4).abs() < 1e-3)
+    });
+    // Manette perdue au même instant : le neutre finit par passer, rien ne reste enfoncé en jeu.
+    {
+        let mut w = w.lock().unwrap();
+        (w.busy, w.pads[0]) = (30, None);
+    }
+    until("neutre renvoyé", || last() == Some(PadState::default()));
+    assert_eq!(e.mode(), Mode::Output);
+    assert!(w.lock().unwrap().plugged);
+    // Un refus qui dure est une panne.
+    {
+        let mut w = w.lock().unwrap();
+        w.pads[0] = pad(0.1, 0.0, 3);
+    }
+    until("manette retrouvée", || {
+        last().is_some_and(|s| s.left.x > 0.05)
+    });
+    {
+        let mut w = w.lock().unwrap();
+        (w.busy, w.pads[0]) = (u32::MAX, pad(0.7, 0.0, 4));
+    }
+    until("repli", || e.mode() == Mode::Analysis);
+    assert!(!w.lock().unwrap().plugged && e.last_cut().is_some());
+}
+
+#[test]
+fn refus_passager_pendant_la_recherche_de_la_manette_virtuelle() {
+    let (w, e) = setup([pad(0.1, 0.0, 1), None, None, None], "native");
+    {
+        let mut w = w.lock().unwrap();
+        (w.hide_slot, w.appear_ms, w.busy) = (true, 1000, 10);
+    }
+    e.set_mode(Mode::Output).unwrap();
+    let a = e.activation().unwrap();
+    assert_eq!((a.found, a.found_by), (Some(1), Some("signature")));
+    assert!(a.error.is_none() && w.lock().unwrap().refused);
 }
 
 #[test]

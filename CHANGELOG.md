@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Corrigé
+- Sortie : un seul état non pris par le pilote pouvait couper la sortie en pleine partie, ou faire échouer l'activation. VECTOR le renvoie aussitôt, et ne coupe que si le refus dure une demi-seconde.
+- HidHide : à l'arrêt, le masquage reste actif si un autre logiciel a caché un appareil pendant la sortie.
+- HidHide : une manette restée cachée après un arrêt difficile est rendue, même si la sortie repart sans la cacher.
+
 ## [0.22.0] - 2027-01-02
 
 Vos réglages en cours ne se perdent plus en copiant ou en supprimant un profil.

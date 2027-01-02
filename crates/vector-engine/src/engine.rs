@@ -50,6 +50,8 @@ const TIMINGS: usize = 8192;
 /// Côté de la grille de densité.
 pub const GRID: usize = 64;
 const SCAN_EVERY: Duration = Duration::from_millis(1000);
+/// Un état refusé est renvoyé à chaque tour. Au-delà de cette durée, c'est une panne.
+const BUSY_FOR: Duration = Duration::from_millis(500);
 /// Après une lecture manquée, la même manette est réessayée à ce rythme, pendant ce temps.
 const RETRY_EVERY: Duration = Duration::from_millis(4);
 const RETRY_FOR: Duration = Duration::from_secs(2);
@@ -334,6 +336,7 @@ impl Engine {
             last_packet: None,
             last_packet_at: now,
             last_sent: None,
+            busy_since: None,
             last_seen: None,
             fresh: true,
             signal: Signal::Rotation,
@@ -635,7 +638,10 @@ struct Worker {
     next_observe: Instant,
     last_packet: Option<u32>,
     last_packet_at: Instant,
+    /// Dernier état pris par la manette virtuelle, donc celui qu'elle garde.
     last_sent: Option<PadState>,
+    /// Premier refus, tant que l'état voulu n'est pas pris.
+    busy_since: Option<Instant>,
     last_seen: Option<(PadState, PadState)>,
     /// Prochaine lecture précédée d'une attente, pas d'un tour de boucle.
     fresh: bool,
@@ -862,6 +868,7 @@ impl Worker {
     }
 
     fn release_output(&mut self) {
+        self.busy_since = None;
         if self.last_sent.take().is_some() {
             let _ = self.output.send(&PadState::default());
         }
@@ -894,6 +901,8 @@ impl Worker {
         // Alternances relues sans faute, par emplacement.
         let mut streak = [0u32; SLOTS as usize];
         let mut signed: Option<(usize, Instant)> = None;
+        // Position à envoyer, tant que le pilote ne l'a pas prise.
+        let mut pending: Option<usize> = None;
         let mut named_input = false;
         let result = loop {
             let now = Instant::now();
@@ -931,7 +940,7 @@ impl Worker {
             }
             // Chaque position reste assez longtemps pour être relue, puis est vérifiée juste avant la suivante.
             let due = signed.map_or(now - start >= SIGN_AFTER, |(_, t)| now - t >= SIGN_EVERY);
-            if due {
+            if due && pending.is_none() {
                 if let Some((k, _)) = signed {
                     for (s, n) in streak.iter_mut().enumerate() {
                         let same = self
@@ -949,13 +958,14 @@ impl Worker {
                         break Err("Windows a donné à la manette virtuelle la place de la vôtre. La sortie reste inactive pour éviter une boucle. Réessayez.");
                     }
                 }
-                let k = signed.map_or(0, |(k, _)| 1 - k);
-                let mut s = PadState::default();
-                s.left.x = SIGNATURE[k];
-                if self.output.send(&s).is_err() {
-                    break Err(OutputError::Failed.message());
+                pending = Some(signed.map_or(0, |(k, _)| 1 - k));
+            }
+            if let Some(k) = pending {
+                match self.output.send(&signature(k)) {
+                    Ok(()) => (signed, pending) = (Some((k, now)), None),
+                    Err(OutputError::Busy) => {}
+                    Err(_) => break Err(OutputError::Failed.message()),
                 }
-                signed = Some((k, now));
             }
             if now - start >= FIND_FOR {
                 // Le pilote n'a jamais désigné la manette lue, et Windows ne montre rien à cet emplacement.
@@ -967,8 +977,13 @@ impl Worker {
             }
             std::thread::sleep(Duration::from_millis(20));
         };
-        if signed.is_some() && self.output.send(&PadState::default()).is_err() {
-            return Err(OutputError::Failed.message().into());
+        if let Some((k, _)) = signed {
+            match self.output.send(&PadState::default()) {
+                Ok(()) => {}
+                // Elle garde la signature : le premier état réel la remplacera.
+                Err(OutputError::Busy) => self.last_sent = Some(signature(k)),
+                Err(_) => return Err(OutputError::Failed.message().into()),
+            }
         }
         result.map_err(Into::into)
     }
@@ -1029,10 +1044,11 @@ impl Worker {
             Err(e) => Err(e.message().into()),
         };
         a.found = found.as_ref().ok().copied();
-        a.error = self
-            .output
-            .detail()
-            .or_else(|| found.as_ref().err().cloned());
+        // Un refus passager ne fait pas d'une activation réussie un échec.
+        a.error = found
+            .as_ref()
+            .err()
+            .map(|e| self.output.detail().unwrap_or_else(|| e.clone()));
         lock(&self.live).activation = Some(a);
         let slot = match found {
             Ok(s) => s,
@@ -1042,7 +1058,7 @@ impl Worker {
             }
         };
         self.virtual_slot = Some(slot);
-        self.last_sent = Some(PadState::default());
+        self.last_sent.get_or_insert_default();
         self.enter(Mode::Output);
         lock(&self.live).virtual_slot = Some(slot);
         Ok(())
@@ -1251,14 +1267,18 @@ impl Worker {
 
     fn transmit(&mut self, s: PadState) -> Option<f64> {
         if self.last_sent == Some(s) {
+            self.busy_since = None;
             return None;
         }
         let t = Instant::now();
         match self.output.send(&s) {
             Ok(()) => {
                 self.last_sent = Some(s);
+                self.busy_since = None;
                 Some(t.elapsed().as_secs_f64() * 1e6)
             }
+            // Renvoyé au tour suivant, avec la position du moment.
+            Err(OutputError::Busy) if t - *self.busy_since.get_or_insert(t) < BUSY_FOR => None,
             Err(e) => {
                 let detail = self.output.detail();
                 self.release_output();
@@ -1274,7 +1294,12 @@ impl Worker {
     }
 
     fn tick(&mut self, now: Instant, gap: Duration) {
-        let Some(r) = self.acquire(now) else { return };
+        let Some(r) = self.acquire(now) else {
+            if self.mode == Mode::Output {
+                self.transmit(PadState::default()); // sans effet, sauf si le neutre a été refusé
+            }
+            return;
+        };
         let new = self.last_packet != Some(r.packet);
         // En simulation, aucun paquet XInput n'est lu : aucune cadence de manette à afficher.
         let packet_gap = if new && self.mode != Mode::Simulation {
@@ -1388,6 +1413,12 @@ impl Worker {
             _ => {}
         }
     }
+}
+
+fn signature(k: usize) -> PadState {
+    let mut s = PadState::default();
+    s.left.x = SIGNATURE[k];
+    s
 }
 
 /// État complet égal à la position `k` de la signature, à la précision d'un axe XInput.

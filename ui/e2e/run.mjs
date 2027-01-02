@@ -496,6 +496,10 @@ try {
       await a.ev(`const e=document.querySelector('[aria-label="Nom de l’exécutable"]');e.value='${x}';e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit();e.form.requestSubmit()`);
       await a.until(x, `return !!document.querySelector('[aria-label="Supprimer la règle ${x}"]')`);
     }
+    // Autre profil pour un programme : la règle garde sa place, et reste seule.
+    await select('[aria-label="Profil pour un.exe"]', 'mon-r-glage');
+    await a.until('règle changée', "return document.querySelector('.toasts').innerText.includes('un.exe activera')");
+    assert.deepEqual((await a.inv('boot')).settings.rules.map((r) => [r.exe, r.profile]), [['un.exe', 'mon-r-glage'], ['deux.exe', 'native']]);
     await a.ev("const b=()=>document.querySelector('.rule button');b().click();await new Promise(r=>setTimeout(r,250));b().click()");
     await sleep(400);
     assert.deepEqual((await a.inv('boot')).settings.rules.map((r) => r.exe), ['deux.exe']);
@@ -917,6 +921,7 @@ try {
     await open();
     await a.until('suivi', "return document.querySelectorAll('.past tbody tr').length===2");
     assert.match(await text('.page'), /3,0 points plus loin du centre/);
+    assert.match((await text('.game')).replaceAll('\u00a0', ' '), /7 %, soit 0,07.*D’après votre calibration du \d/s);
     await shot('calibration-suivi');
     // Illisible : annoncé, et laissé tel quel.
     writeFileSync(f, '{');
@@ -1115,6 +1120,74 @@ try {
     await select('.prof select', id);
     await a.until('retour', `return (await window.__TAURI_INTERNALS__.invoke('boot')).settings.activeProfile===${JSON.stringify(id)}`);
     await sleep(300);
+  });
+  await test('changer de profil avec des réglages en cours : rester, enregistrer ou abandonner', async () => {
+    const id = (await a.inv('boot')).settings.activeProfile;
+    const outer = async (x) => (await a.inv('profiles')).find((p) => p.id === x).left.deadzone.outerX;
+    const before = await outer(id);
+    const at = (x) => a.until(x + ' actif', `return !document.querySelector('dialog')&&!document.querySelector('.dirty')&&document.querySelector('.prof select').value===${JSON.stringify(x)}`);
+    const change = async (v) => {
+      await a.click('Stick Lab');
+      await a.until('champ', "return !!document.querySelector('[aria-label=\"Extérieure, valeur exacte\"]')");
+      await type('Extérieure, valeur exacte', v);
+      await a.until('modifié', "return !!document.querySelector('.dirty')");
+    };
+    const press = (t) => a.ev(`[...document.querySelectorAll('dialog button')].find(b=>b.textContent.trim()===${JSON.stringify(t)}).click()`);
+    const asked = () => a.until('question', "return document.querySelector('dialog')?.innerText.includes('ne sont pas enregistrés')");
+    const bar = () => a.ev("return document.querySelector('.top').offsetHeight");
+    await a.size(1360, 860);
+    const calm = await bar();
+    await change('14');
+    assert.equal(await bar(), calm, 'la barre du haut passe à la ligne au premier réglage');
+    // Annuler et Rétablir, visibles hors de la page Courbes.
+    await a.click('Annuler le dernier réglage');
+    await a.until('annulé', "return !document.querySelector('.dirty')");
+    await a.click('Rétablir le réglage');
+    await a.until('rétabli', "return !!document.querySelector('.dirty')");
+    await select('.prof select', 'native');
+    await asked();
+    assert.equal(await a.ev('return document.activeElement.textContent.trim()'), 'Rester ici');
+    await shot('profil-question');
+    await press('Rester ici');
+    await a.until('fermé', "return !document.querySelector('dialog')&&!!document.querySelector('.dirty')");
+    assert.equal(await a.ev("return document.querySelector('.prof select').value"), id);
+    // Depuis la page Profils, même question.
+    await a.click('Profils');
+    await a.until('profils', "return document.querySelector('h1')?.innerText==='Profils'");
+    await a.click('Activer Native');
+    await asked();
+    await press('Abandonner et passer');
+    await at('native');
+    assert.equal(await outer(id), before);
+    await select('.prof select', id);
+    await at(id);
+    await change('14');
+    await select('.prof select', 'native');
+    await asked();
+    await press('Enregistrer et passer');
+    await at('native');
+    assert.equal(await outer(id), 0.14);
+    // Native est verrouillé : ses réglages vont dans un nouveau profil, puis le passage se fait.
+    await change('9');
+    assert.equal(await bar(), calm, 'la barre du haut passe à la ligne depuis Native');
+    await select('.prof select', id);
+    await asked();
+    await press('Enregistrer sous…');
+    await a.until('nom', "return !!document.querySelector('dialog input')");
+    await a.ev("const e=document.querySelector('dialog input');e.value='Passage';e.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog form').requestSubmit()");
+    await at(id);
+    const made = (await a.inv('profiles')).find((p) => p.name === 'Passage');
+    assert.equal(made.left.deadzone.outerX, 0.09);
+    // Remis comme avant pour les essais suivants.
+    await a.click('Profils');
+    await a.until('créé', "return !!document.querySelector('[aria-label=\"Supprimer Passage\"]')");
+    await a.click('Supprimer Passage');
+    await a.until('suppression', "return !!document.querySelector('dialog form')");
+    await a.ev("document.querySelector('dialog form').requestSubmit()");
+    await a.until('supprimé', "return !document.querySelector('dialog')&&!document.querySelector('[aria-label=\"Supprimer Passage\"]')");
+    await change(String(before * 100).replace('.', ','));
+    await a.key('s', 'KeyS', CTRL);
+    await a.until('enregistré', "return !document.querySelector('.dirty')");
   });
   await test('erreur visible dans un dialogue ouvert', async () => {
     await a.click('Profils');

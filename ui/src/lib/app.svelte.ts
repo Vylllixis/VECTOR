@@ -423,6 +423,12 @@ class AppState {
     return p;
   }
 
+  /** Profil demandé pendant que des réglages attendent : la question est posée avant d'y passer. */
+  wanted = $state<string | null>(null);
+  async choose(id: string): Promise<void> {
+    if (this.dirty) this.wanted = id;
+    else await this.activate(id);
+  }
   async activate(id: string): Promise<void> {
     const p = await this.run(() => api.activate(id));
     if (p) await this.adopt(p);

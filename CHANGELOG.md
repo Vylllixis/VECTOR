@@ -4,6 +4,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- **Annuler** et **Rétablir** en haut de la fenêtre, sur toutes les pages, dès qu'un réglage a changé.
+- Calibration : la zone morte à essayer dans le jeu se retrouve en rouvrant la page, avec la date de la mesure.
+- Profils : le profil associé à un jeu se change directement dans la liste, sans supprimer la règle.
+
+### Modifié
+- Changer de profil avec des réglages en cours n'est plus refusé : VECTOR propose de rester, d'enregistrer ou d'abandonner.
+
 ## [0.24.0] - 2027-01-02
 
 Une mise à jour qui s'annule tout de suite, et une calibration plus sûre.

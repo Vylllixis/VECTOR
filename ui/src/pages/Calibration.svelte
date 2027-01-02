@@ -3,14 +3,16 @@
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
   import Act from '../lib/Act.svelte';
+  import CenterDialog from '../lib/CenterDialog.svelte';
   import { date, num, pct, signed } from '../lib/format';
   import Icon from '../lib/Icon.svelte';
   import { CALIB, SIDE_LABEL } from '../lib/labels';
   import Polar from '../lib/Polar.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import StickPlot from '../lib/StickPlot.svelte';
+  import { uncentered } from '../lib/parts';
   import { drift, same, trendWords } from '../lib/trend';
-  import type { CalibEntry, CalibReport } from '../lib/types';
+  import type { CalibEntry, CalibReport, Vec2 } from '../lib/types';
   import { calibWords, gameWords } from '../lib/verdict';
 
   /** -1 : pas commencé. 0 à 4 : captures. 5 : résultats. */
@@ -30,6 +32,8 @@
   let kept = $state.raw<CalibEntry[]>([]);
   let keptError = $state('');
   let erasing = $state(false);
+  /** Centre mesuré sur une vraie manette, à reporter sur d'autres profils. */
+  let sharing = $state.raw<Vec2 | null>(null);
   /** Sans manette identifiée, le dernier modèle mesuré. */
   let model = $derived(app.padModel ?? kept.filter((e) => e.side === app.side).at(-1)?.pad ?? '');
   let past = $derived(same(kept, app.side, model));
@@ -197,6 +201,11 @@
   {/if}
 {/snippet}
 
+{#snippet share(c: Vec2)}
+  <!-- Au-delà, la calibration elle-même refuse de corriger. -->
+  {#if Math.hypot(c.x, c.y) <= 0.3 && uncentered(app.profiles, app.settings.activeProfile, app.side, c).length}<button class="btn" onclick={() => (sharing = c)}>Corriger aussi d’autres profils…</button>{/if}
+{/snippet}
+
 {#snippet fake(text: string)}<div class="note warn"><Icon name="warn" /><span>{text}</span></div>{/snippet}
 
 <div class="page">
@@ -217,7 +226,8 @@
         {#if app.mode === 'simulation'}{@render fake('Simulation en cours : vous pouvez découvrir les étapes, mais seule une vraie manette peut être calibrée.')}{/if}
         <p class="dim">Comptez environ une minute. Commencez manette posée, sans toucher le stick.</p>
         <Act kind="primary" why={app.errors.length > 0 && REFUSED} onclick={begin}>Commencer</Act>
-        {#if past[0]}<p class="game">{gameWords(past[0])} D’après votre calibration du {date(past[0].at)}.</p>{/if}
+        {#if past[0]}<p class="game">{gameWords(past[0])} D’après votre calibration du {date(past[0].at)}.</p>
+          <div class="row">{@render share(past[0].center)}</div>{/if}
         {@render history()}
       {:else if cur}
         <div class="stack" aria-live="polite"><h2 tabindex="-1">{cur.title}</h2>
@@ -233,7 +243,7 @@
         <ul class="says">{#each calibWords(r) as t (t)}<li>{t}</li>{/each}
           {#if source !== 'simulation'}<li><b>{gameWords(r)}</b></li>{/if}</ul>
         <ul class="notes">{#each r.notes as n (n)}<li>{n}</li>{/each}</ul>
-        <div class="row wrap"><button class="btn primary" onclick={apply}>Appliquer la correction</button><button class="btn" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" />Annuler</button><button class="btn ghost" onclick={() => (step = -1)}>Recommencer</button><button class="btn ghost" onclick={() => { app.side = app.side === 'left' ? 'right' : 'left'; step = -1; }}>Calibrer l’autre stick</button></div>
+        <div class="row wrap"><button class="btn primary" onclick={apply}>Appliquer la correction</button>{#if source !== 'simulation'}{@render share(r.proposal.center)}{/if}<button class="btn" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" />Annuler</button><button class="btn ghost" onclick={() => (step = -1)}>Recommencer</button><button class="btn ghost" onclick={() => { app.side = app.side === 'left' ? 'right' : 'left'; step = -1; }}>Calibrer l’autre stick</button></div>
         <table><tbody>
           <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>
           <tr><td>Bruit au repos, P99</td><td class="mono">{pct(r.rest.p99, 2)}</td></tr>
@@ -251,6 +261,8 @@
     </div>
   </div>
 </div>
+
+{#if sharing}<CenterDialog side={app.side} center={sharing} onclose={() => (sharing = null)} />{/if}
 
 <style>
   .steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 20px; color: var(--text2); }

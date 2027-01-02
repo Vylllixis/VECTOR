@@ -923,6 +923,35 @@ try {
     assert.match(await text('.page'), /3,0 points plus loin du centre/);
     assert.match((await text('.game')).replaceAll('\u00a0', ' '), /7 %, soit 0,07.*D’après votre calibration du \d/s);
     await shot('calibration-suivi');
+    // Le centre mesuré se reporte sur les autres profils, sans toucher au reste.
+    const kept = (await a.inv('boot')).settings;
+    const list = await a.inv('profiles');
+    const other = list.find((p) => p.id !== 'native' && p.id !== kept.activeProfile);
+    await a.inv('save_settings', { settings: { ...kept, compareProfile: null } });
+    const openShare = async () => {
+      await a.click('Corriger aussi d’autres profils…');
+      await a.until('dialogue', "return !!document.querySelector('dialog')");
+    };
+    await openShare();
+    assert.equal(await a.ev(`return !!document.querySelector('dialog input[value="native"]')||!!document.querySelector('dialog input[value="${kept.activeProfile}"]')`), false);
+    await a.ev(`[...document.querySelectorAll('dialog input:checked')].forEach(e=>e.click());document.querySelector('dialog input[value="${other.id}"]').click()`);
+    await shot('calibration-centre');
+    await a.ev("document.querySelector('dialog .btn.primary').click()");
+    await a.until('corrigé', "return !document.querySelector('dialog')&&document.querySelector('.toasts').innerText.includes('Centre du stick gauche enregistré')");
+    for (const now of await a.inv('profiles')) {
+      const was = list.find((p) => p.id === now.id);
+      const want = now.id === other.id ? { ...was, updatedAt: now.updatedAt, left: { ...was.left, center: { x: 0.04, y: 0 } } } : was;
+      assert.deepEqual(now, want);
+    }
+    // Remis par le même chemin : l'interface et le disque restent d'accord.
+    writeFileSync(f, JSON.stringify([e(1799000000000, other.left.center.x)]));
+    await open();
+    await openShare();
+    await a.ev(`[...document.querySelectorAll('dialog input:checked')].forEach(e=>e.click());document.querySelector('dialog input[value="${other.id}"]').click()`);
+    await a.ev("document.querySelector('dialog .btn.primary').click()");
+    await a.until('remis', "return !document.querySelector('dialog')");
+    assert.deepEqual((await a.inv('profiles')).find((p) => p.id === other.id).left.center, other.left.center);
+    await a.inv('save_settings', { settings: kept });
     // Illisible : annoncé, et laissé tel quel.
     writeFileSync(f, '{');
     await open();

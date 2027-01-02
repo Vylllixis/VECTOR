@@ -4,6 +4,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Calibration : **Corriger aussi d'autres profils…** reporte le centre mesuré sur les profils choisis, sans toucher à leurs autres réglages.
+
 ## [0.25.0] - 2027-01-02
 
 Moins d'étapes pour changer de profil, annuler un réglage et retrouver la zone morte du jeu.

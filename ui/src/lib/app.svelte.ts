@@ -15,7 +15,7 @@ const UNDO_MAX = 100;
 const COALESCE_MS = 600;
 export const TRAIL_MAX = 12000; // cinq secondes d'historique à 2 000 Hz
 
-const errorText = (e: unknown): string => (Array.isArray(e) ? e.join('\n') : String(e));
+export const errorText = (e: unknown): string => (Array.isArray(e) ? e.join('\n') : String(e));
 
 class AppState {
   ready = $state(false);

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { differing, take } from './parts';
+import { centered, differing, take, uncentered } from './parts';
 import type { Profile } from './types';
 
 const p = (n: number): Profile => ({ id: `p${n}`, name: `P${n}`, left: { center: { x: n / 100, y: 0 }, noise: n }, right: { center: { x: 0, y: n / 100 }, noise: n }, lt: { inner: n / 10 }, rt: { inner: n / 10 }, buttons: [n, 1] }) as unknown as Profile;
@@ -17,6 +17,16 @@ it('ne partage aucun objet avec le profil d’origine', () => {
   take(to, from, 'buttons');
   to.buttons[0] = 9;
   expect(from.buttons[0]).toBe(2);
+});
+it('reporte le centre d’un seul stick, et rien d’autre', () => {
+  const from = p(1);
+  expect(centered(from, 'right', { x: 0.030049, y: -0.02 })).toEqual({ ...p(1), right: { ...p(1).right, center: { x: 0.03, y: -0.02 } } });
+  expect(from).toEqual(p(1));
+});
+it('ne propose le centre qu’aux profils à qui il manque', () => {
+  const all = [{ ...p(3), id: 'native' }, p(1), p(2), p(4)];
+  expect(uncentered(all, 'p1', 'left', { x: 0.02, y: 0 }).map((q) => q.id)).toEqual(['p4']);
+  expect(uncentered(all, 'p4', 'right', { x: 0.02, y: 0 }).map((q) => q.id)).toEqual(['p1', 'p2']);
 });
 it('ne propose que ce qui change vraiment', () => {
   expect(differing(p(1), p(1))).toEqual([]);

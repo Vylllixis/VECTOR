@@ -39,6 +39,9 @@ bouton en haut à droite du Stick Lab.
 Après une **calibration**, cliquez **Appliquer la correction**, essayez, puis enregistrez. Si une zone morte est proposée, elle est radiale et
 remplace votre mode actuel.
 
+La correction du centre est enregistrée par profil. **Corriger aussi d'autres profils…** la reporte sur ceux que vous choisissez, sans
+toucher à leurs autres réglages. Ne choisissez que les profils qui servent avec cette manette.
+
 Vous jouez sans la sortie de VECTOR ? **Calibration** donne aussi une zone morte à essayer dans les réglages du jeu. C'est un point
 de départ calculé sur votre manette, pas une valeur vérifiée dans chaque jeu. Vous la retrouvez en rouvrant la page, avec la date de la mesure.
 

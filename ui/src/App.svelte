@@ -162,7 +162,7 @@
   <div class="fatal"><h1>VECTOR n’a pas pu démarrer</h1><p>Fermez cette fenêtre, puis relancez VECTOR. Vos profils restent sur ce PC.</p><p class="sel">{app.fatal}</p>
     <p><Ext to="data">Ouvrir le dossier des données</Ext> · <Ext to="troubleshooting">Dépannage</Ext> · <Ext to="report">Le signaler</Ext></p></div>
 {:else if app.ready && app.mini}
-  <Mini />
+  <Mini onoutput={() => { void app.refreshSystem(); output = true; }} />
 {:else if app.ready}
   <div class="shell" class:small>
     <nav aria-label="Navigation principale">

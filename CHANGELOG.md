@@ -6,6 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Ajouté
 - Page Profils, **Profils supprimés** : un profil supprimé se remet dans la liste en un clic, avec son historique.
+- Vue compacte : un bouton ramène à la fenêtre de la sortie, et passe en orange si la sortie s'est coupée. Rien ne s'active sans votre accord.
 
 ## [0.19.0] - 2027-01-02
 

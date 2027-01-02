@@ -7,6 +7,8 @@
   import StickPlot from './StickPlot.svelte';
   import { tip } from './tip';
 
+  /** Ouvre la fenêtre de la sortie, une fois la fenêtre complète revenue. L'activation y reste explicite. */
+  let { onoutput }: { onoutput: () => void } = $props();
   let back: HTMLButtonElement;
   onMount(() => back.focus());
   /** « Arrêter la sortie » disparaît avec la sortie : le focus clavier ne doit pas se perdre. */
@@ -24,7 +26,11 @@
   <div class="bar">
     <button class="btn side" aria-label="Voir le {SIDE_LABEL[other].toLowerCase()}" use:tip={`Voir le ${SIDE_LABEL[other].toLowerCase()}`} onclick={() => (app.side = other)}>{SIDE_LABEL[app.side]}</button>
     <span class="grow"></span>
-    {#if app.mode === 'output'}<button class="btn icon stop" aria-label="Arrêter la sortie" use:tip={'Arrêter la sortie : Ctrl+Alt+F12'} onclick={() => void app.stop()}><Icon name="stop" /></button>{/if}
+    {#if app.mode === 'output'}<button class="btn icon stop" aria-label="Arrêter la sortie" use:tip={'Arrêter la sortie : Ctrl+Alt+F12'} onclick={() => void app.stop()}><Icon name="stop" /></button>
+    {:else}
+      {@const why = app.stopped ? 'Sortie coupée : pourquoi ?' : 'Sortie inactive : ouvrir sa fenêtre'}
+      <button class="btn icon" class:cut={app.stopped} aria-label={why} use:tip={why} onclick={() => void app.once(async () => { await app.setMini(false); if (!app.miniNow) onoutput(); })}><Icon name="plug" /></button>
+    {/if}
     <button class="btn icon" bind:this={back} aria-label="Fenêtre complète" use:tip={'Revenir à la fenêtre complète'} onclick={() => void app.once(() => app.setMini(false))}><Icon name="panel" /></button>
   </div>
   <div class="plot"><StickPlot view="overlay" trails /></div>
@@ -58,5 +64,6 @@
   /* Fenêtre très petite ou zoom fort : la place va d'abord au stick. */
   @media (max-height: 280px), (max-width: 200px) { .bars, .held { display: none; } }
   p { padding: 2px 10px 8px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cut { color: var(--warn); border-color: var(--warn); }
   .stop { background: var(--err); border-color: var(--err); color: var(--on-err); }
 </style>

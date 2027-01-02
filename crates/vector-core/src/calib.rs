@@ -240,14 +240,22 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     let mut proposal = base.clone();
     let mut notes = Vec::new();
     proposal.center = Vec2::new(round(center.x), round(center.y));
+    // Le recentrage étire chaque demi-axe : zone morte et butée la plus faible se mesurent après cette étape.
+    let mut centering = StickPipeline::new(&StickConfig {
+        center: proposal.center,
+        ..StickConfig::default()
+    });
+    let mut recentered = |v: &Vec2| centering.process(*v, 0.0).centered;
+    let noise = Summary::of(rest.iter().map(|v| recentered(v).norm())).map_or(0.0, |s| s.p99);
+    let back = recentered(&end).norm();
     // Zone morte : bruit P99 ou erreur de retour (le plus grand), marge de 25 %.
-    let dz = (rest_stats.p99.max(release_error) * 1.25 * 1000.0).ceil() / 1000.0;
+    let dz = (noise.max(back) * 1.25 * 1000.0).ceil() / 1000.0;
     if dz >= 0.002 {
         proposal.deadzone.mode = DeadzoneMode::Radial;
-        // 18,8 % au plus : le bruit et l'erreur de retour dépassant 15 % sont refusés plus haut.
+        // 27 % au plus : bruit et erreur de retour dépassant 15 %, ou centre dépassant 30 %, sont refusés plus haut.
         proposal.deadzone.inner_x = dz;
         proposal.deadzone.inner_y = dz;
-        notes.push(format!("Zone morte radiale proposée : {:.1} %, soit le plus grand du bruit P99 et de l’erreur de retour, avec 25 % de marge.", dz * 100.0));
+        notes.push(format!("Zone morte radiale proposée : {:.1} %, soit le plus grand du bruit P99 et de l’erreur de retour une fois le centre corrigé, avec 25 % de marge.", dz * 100.0));
     } else {
         notes.push(
             "Bruit et erreur de retour inférieurs à 0,2 % : aucune zone morte n’est proposée."
@@ -268,16 +276,8 @@ pub fn analyze(rec: &Recorder, base: &StickConfig) -> Result<Report, String> {
     if seen.len() < SECTORS {
         notes.push(format!("{} secteurs sur {SECTORS} n’ont pas été parcourus pendant la rotation : rien n’est dit de la butée à ces endroits.", SECTORS - seen.len()));
     }
-    // Le recentrage étire chaque demi-axe : la butée la plus faible se mesure après cette étape.
-    let mut centering = StickPipeline::new(&StickConfig {
-        center: proposal.center,
-        ..StickConfig::default()
-    });
-    let recentered: Vec<Vec2> = rot
-        .iter()
-        .map(|v| centering.process(*v, 0.0).centered)
-        .collect();
-    let reach = sector_maxima(&recentered, Vec2::ZERO);
+    let turned: Vec<Vec2> = rot.iter().map(recentered).collect();
+    let reach = sector_maxima(&turned, Vec2::ZERO);
     if let Some(&i) = low
         .iter()
         .min_by(|a, b| sectors[**a].total_cmp(&sectors[**b]))

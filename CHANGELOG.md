@@ -4,6 +4,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Modifié
+- Calibration : débrancher la manette entre deux étapes abandonne les captures, pour ne jamais mélanger deux manettes.
+- Gâchettes et Boutons disent quand les valeurs viennent du signal de test.
+
+### Corrigé
+- Mise à jour : **Annuler** répond tout de suite, même si le réseau est figé. Il fallait parfois attendre plus de vingt secondes.
+- Mise à jour : une version retirée ou remplacée depuis le lancement de VECTOR n'est plus proposée en boucle.
+- Calibration d'un stick très décalé : la zone morte proposée garde bien ses 25 % de marge une fois le centre corrigé.
+
 ## [0.23.0] - 2027-01-02
 
 La sortie vers les jeux résiste mieux à un refus passager du pilote.

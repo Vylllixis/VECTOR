@@ -80,6 +80,18 @@
     step = -1;
     failure = `${app.mode === source ? 'VECTOR lit maintenant une autre manette, ou la même sur un autre emplacement' : 'Le mode a changé pendant la calibration'} : les captures ont été abandonnées.`;
   });
+  // Une autre manette a pu être branchée à la place : XInput ne les distingue pas. Une coupure brève ne compte pas.
+  let absent = $derived(step >= 0 && step <= 4 && source !== 'simulation' && !app.view?.connected);
+  $effect(() => {
+    if (!absent) return;
+    const id = setTimeout(() => {
+      stop();
+      void api.stopRecording();
+      step = -1;
+      failure = 'Manette déconnectée : les captures ont été abandonnées, car une autre manette a pu prendre sa place. Rebranchez la vôtre, puis recommencez.';
+    }, 700);
+    return () => clearTimeout(id);
+  });
   async function begin(): Promise<void> {
     if (!app.view?.connected) return app.toast('warn', `${app.absent?.text ?? 'Aucune manette détectée.'} La simulation permet aussi de découvrir les étapes.`);
     source = app.mode;

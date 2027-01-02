@@ -295,6 +295,7 @@ try {
     await a.until('seuil', "return !!document.querySelector('[aria-label=\"Seuil, valeur exacte\"]')");
     await a.click('Boutons');
     await a.until('page', "return !!document.querySelector('[aria-label=\"A devient\"]')");
+    assert.match(await text('.page'), /viennent du signal de test/);
     await select('[aria-label="A devient"]', '1');
     await a.until('avertissement', "return document.querySelector('.note.warn')?.innerText.includes('Plus aucun bouton')");
     // Le signal de test appuie sur les boutons l'un après l'autre.
@@ -773,13 +774,23 @@ try {
     await a.until('annulée', "return document.querySelector('.toasts').innerText.includes('Mise à jour annulée')", 15000);
     assert.ok(!existsSync(maj));
     github.slow = false;
+    // Version remplacée pendant que la fenêtre est ouverte : rien ne s'installe sans un nouvel accord.
+    const open = "[...document.querySelectorAll('nav button')].find(b=>b.innerText==='Mettre à jour')";
+    await a.until('fermé', "return !document.querySelector('dialog')");
+    await a.ev(`${open}.click()`);
+    await a.until('dialogue', "return !!document.querySelector('dialog')");
+    github.tag = 'v99.0.1';
+    await go();
+    await a.until('remplacée', "return document.querySelector('dialog')?.innerText.includes('VECTOR 99.0.1 est disponible')&&document.querySelector('dialog').innerText.includes('a remplacé la 99.0.0')", 15000);
+    assert.ok(!existsSync(maj));
+    await closeDialog();
     await a.until('bouton du menu', "return [...document.querySelectorAll('nav button')].some(b=>b.innerText==='Mettre à jour')");
     await a.ev("[...document.querySelectorAll('nav button')].find(b=>b.innerText==='Mettre à jour').click()");
     await a.until('dialogue', "return !!document.querySelector('dialog')");
     await go();
     // En essai, rien n'est installé : le fichier vérifié reste là.
     await a.until('téléchargement fini', "return !document.querySelector('dialog progress')", 15000);
-    assert.ok(readFileSync(join(maj, 'VECTOR-Setup-99.0.0.exe')).equals(github.file), await dialog());
+    assert.ok(readFileSync(join(maj, 'VECTOR-Setup-99.0.1.exe')).equals(github.file), await dialog());
     await closeDialog();
     // Des réglages en cours l'interdisent, même sans passer par l'interface. Sortie active : test Rust.
     const b = await a.inv('boot');

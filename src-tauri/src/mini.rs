@@ -107,7 +107,7 @@ fn screens(w: &WebviewWindow) -> tauri::Result<Vec<Area>> {
     Ok(w.available_monitors()?.iter().map(Area::from).collect())
 }
 /// Réduite ou agrandie, la petite fenêtre n'a pas de place à retenir.
-fn leaving(w: &WebviewWindow) -> Option<String> {
+pub fn leaving(w: &WebviewWindow) -> Option<String> {
     if full().is_none() || w.is_minimized().ok()? || w.is_maximized().ok()? {
         return None;
     }

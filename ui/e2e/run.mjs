@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { launch, sleep } from './app.mjs';
 
@@ -452,6 +452,7 @@ try {
     const mine = s.activeProfile;
     const rules = (on) => a.inv('save_settings', { settings: { ...s, autoProfiles: on, rules: on ? [{ exe: basename(exe), profile: 'native' }] : [] } });
     await rules(true);
+    await a.until('sortie inactive rappelée', "return document.querySelector('.toasts').innerText.includes('ne reçoit pas ces réglages')", 15000);
     await a.until('profil suivi', "return document.querySelector('.prof select').value==='native'", 15000);
     assert.equal((await a.inv('boot')).settings.activeProfile, 'native');
     await rules(false);
@@ -926,6 +927,7 @@ try {
       await a.click('Gérer la sortie');
       await a.until('contrôle réussi', "return document.querySelector('dialog [role=status]')?.innerText.includes('Contrôle réussi')");
       await shot('sortie-controle');
+      await a.until('contrôle noté', "return JSON.parse(await window.__TAURI_INTERNALS__.invoke('diagnostic_text')).lastEcho?.state==='ok'");
       await a.ev('window.echo=false');
       await a.until('absence signalée', "return document.querySelector('dialog [role=status]')?.innerText.includes('ne montre pas la manette')");
     } finally {
@@ -1267,7 +1269,15 @@ try {
   });
   await a.inv('save_settings', { settings: { ...(await a.inv('boot')).settings, logging: true } });
   await test('fermeture normale', async () => {
+    // Depuis la vue compacte : sa place est gardée aussi.
+    const place = join(a.dir, 'compacte.json');
+    rmSync(place, { force: true });
+    await a.click('Stick Lab');
+    await a.until('bouton', "return !!document.querySelector('[aria-label=\"Vue compacte\"]')");
+    await a.click('Vue compacte');
+    await a.until('compacte', "return !!document.querySelector('.mini canvas')");
     assert.equal(await a.close(), true);
+    assert.equal(existsSync(place), true, 'place de la vue compacte');
     // Le moteur, donc la sortie, s'arrête avant l'affichage, qui peut être lent à se fermer.
     assert.match(readFileSync(join(a.dir, 'vector.log'), 'utf8'), /fermeture demandée\n\d+ fenêtre fermée, moteur arrêté\n\d+ arrêt\n$/);
   });

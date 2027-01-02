@@ -391,6 +391,28 @@ fn system_info(app: A) -> R<SystemInfo> {
     })
 }
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Echo {
+    Ok,
+    Absent,
+    Differs,
+}
+/// Ce que Windows montrait sur la manette virtuelle, comparé à ce que VECTOR envoyait.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EchoNote {
+    state: Echo,
+    /// Plus grand écart entre les axes, de 0 à 2.
+    gap: Option<f64>,
+    at_ms: u64,
+}
+#[tauri::command]
+fn note_echo(app: A, state: Echo, gap: Option<f64>) {
+    let at_ms = now_ms();
+    *app.echo.lock().unwrap_or_else(|e| e.into_inner()) = Some(EchoNote { state, gap, at_ms });
+}
+
 #[tauri::command(async)]
 fn export_diagnostic(app: A) -> R<String> {
     let text = diagnostic_text(app.clone())?;
@@ -428,6 +450,8 @@ fn diagnostic_text(app: A) -> R<String> {
         hiding: HideState,
         hotkey: bool,
         activation: Option<Activation>,
+        /// Rien si la fenêtre de la sortie n'a pas contrôlé la manette virtuelle depuis le lancement.
+        last_echo: Option<EchoNote>,
         last_cut: Option<Cut>,
         last_crash: Option<Crash>,
         /// Faux : elle date d'un lancement précédent, parfois ancien.
@@ -481,6 +505,7 @@ fn diagnostic_text(app: A) -> R<String> {
             (a.input, a.found) = (one(a.input), one(a.found));
             a
         }),
+        last_echo: app.echo.lock().unwrap_or_else(|e| e.into_inner()).clone(),
         last_cut: app.engine.last_cut(),
         crash_this_run: last_crash.as_ref().is_some_and(|c| c.1),
         last_crash: last_crash.map(|c| c.0),
@@ -707,6 +732,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         save_settings,
         system_info,
         set_mini,
+        note_echo,
         export_diagnostic,
         diagnostic_text,
         check_update,

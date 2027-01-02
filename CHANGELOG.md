@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.23.0] - 2027-01-02
+
+La sortie vers les jeux résiste mieux à un refus passager du pilote.
+Vérifié avec de faux pilotes, pas encore avec ViGEmBus, HidHide et une vraie manette.
+
 ### Corrigé
 - Sortie : un seul état non pris par le pilote pouvait couper la sortie en pleine partie, ou faire échouer l'activation. VECTOR le renvoie aussitôt, et ne coupe que si le refus dure une demi-seconde.
 - HidHide : à l'arrêt, le masquage reste actif si un autre logiciel a caché un appareil pendant la sortie.
@@ -353,7 +358,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.22.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.23.0...develop
+[0.23.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.23.0
 [0.22.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.22.0
 [0.21.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.21.0
 [0.20.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.20.0

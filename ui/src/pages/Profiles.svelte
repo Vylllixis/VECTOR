@@ -26,6 +26,9 @@
   };
   /** Le profil actif se compare avec ses modifications en cours. */
   const now = (p: Profile): Profile => (p.id === app.settings.activeProfile ? app.draft : p);
+  /** Profil actif dont des réglages ne sont pas enregistrés. */
+  const pending = (p: Profile): boolean => p.id === app.settings.activeProfile && app.dirty;
+  const linked = (p: Profile): string[] => app.settings.rules.filter((r) => r.profile === p.id).map((r) => r.exe);
   /** Profils supprimés que l'historique garde encore. */
   let gone = $state.raw<Deleted[]>([]);
   let bin = $state<HTMLDetailsElement>();
@@ -40,7 +43,7 @@
       if (!p) return;
       app.profiles = await api.profiles();
       await lookGone();
-      app.toast('ok', `Profil « ${p.name} » remis dans la liste, avec son historique.`);
+      app.toast('ok', `Profil « ${p.name} » remis dans la liste, avec son historique. Si un jeu lui était associé, associez-le de nouveau plus bas.`);
       // Le bouton a disparu : le focus reste à côté.
       await tick();
       (bin?.querySelector('summary') ?? title).focus({ preventScroll: true });
@@ -103,9 +106,14 @@
     // Rien de changé : une version de plus chasserait un vrai réglage de l'historique.
     if (d.kind === 'rename' && name.trim() === d.p.name && note.trim() === d.p.description) return void (dialog = null);
     await app.leaveB();
+    const mine = d.kind === 'new' && pending(d.p);
     let got = name.trim();
     const done = await app.run(async () => {
-      if (d.kind === 'new') got = (await api.createProfile(d.p.id, name)).name;
+      if (mine) {
+        const p = await app.saveAs(name);
+        if (!p) return false; // l'erreur est déjà affichée
+        got = p.name;
+      } else if (d.kind === 'new') got = (await api.createProfile(d.p.id, name)).name;
       else if (d.kind === 'rename') got = (await api.saveProfile({ ...d.p, name, description: note.trim() })).name;
       else if (d.kind === 'center') await api.saveProfile({ ...d.p, left: { ...d.p.left, center: { x: 0, y: 0 } }, right: { ...d.p.right, center: { x: 0, y: 0 } } });
       else await api.deleteProfile(d.p.id);
@@ -113,9 +121,10 @@
     });
     if (!done) return;
     const other = got === name.trim() ? '' : ` Ce nom existe déjà : il s’appelle « ${got} ».`;
-    const said = { new: `Profil créé.${other}`, rename: `Nom et note enregistrés.${other}`, center: 'Centre remis à zéro. Vérifiez les zones mortes, ou calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Il reste dans « Profils supprimés », sous la liste.' };
+    const said = { new: `${mine ? 'Profil créé avec vos réglages en cours. Il est maintenant actif.' : 'Profil créé.'}${other}`, rename: `Nom et note enregistrés.${other}`, center: 'Centre remis à zéro. Vérifiez les zones mortes, ou calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Il reste dans « Profils supprimés », sous la liste.' };
     app.toast('ok', said[d.kind as keyof typeof said]);
     dialog = null;
+    if (mine) return void (await app.refreshCompare());
     if (d.kind === 'delete') {
       await lookGone();
       // La suppression retire aussi les règles et le profil B associés.
@@ -225,7 +234,7 @@
           <Act kind="ghost" why={p.id === 'native' && LOCKED} onclick={() => { if (!on || guard()) void open('rename', p); }}>Nom et note</Act>
           <Act kind="ghost" why={p.id === 'native' && 'Native ne change jamais : il n’a pas d’historique.'} onclick={() => void open('history', p)}>Historique</Act>
           <button class="btn ghost" onclick={() => void open('share', p)}>Partager</button>
-          <Act kind="ghost icon danger" label="Supprimer {p.name}" why={p.builtin && 'Profil fourni avec VECTOR : il ne peut pas être supprimé.'} onclick={() => void open('delete', p)}><Icon name="trash" /></Act>
+          <Act kind="ghost icon danger" label="Supprimer {p.name}" why={p.builtin && 'Profil fourni avec VECTOR : il ne peut pas être supprimé.'} onclick={() => { if (!on || guard()) void open('delete', p); }}><Icon name="trash" /></Act>
         </div>
       </li>
     {/each}
@@ -285,7 +294,10 @@
     {:else}
       <form class="stack" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
         {#if d.kind === 'delete'}<p>« {d.p.name} » sera retiré de la liste. Vous pourrez le reprendre dans « Profils supprimés ».</p>
+          {#if d.p.id === app.settings.activeProfile}<p>C’est votre profil actif : <b>Native</b>, sans aucun réglage, prendra sa place.</p>{/if}
+          {#if linked(d.p).length}<p>Il ne s’activera plus avec {linked(d.p).join(', ')}, même si vous le reprenez ensuite.</p>{/if}
         {:else}<label class="stack" style="gap:6px">Nom<input class="input" maxlength="60" required bind:value={name} /></label>{/if}
+        {#if d.kind === 'new' && pending(d.p)}<p class="dim small">Vos réglages en cours vont dans la copie, qui devient active. « {d.p.name} » garde sa version enregistrée.</p>{/if}
         {#if d.kind === 'rename'}<label class="stack" style="gap:6px">Note, facultative<textarea class="input" rows="3" maxlength="500" style="height:auto;padding-block:8px;resize:vertical" bind:value={note}></textarea></label><p class="dim small">Elle s’affiche dans la liste et part avec le profil partagé.</p>{/if}
         <div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick={() => (dialog = null)}>Annuler</button><button class="btn" class:primary={d.kind !== 'delete'} class:danger={d.kind === 'delete'}>{d.kind === 'delete' ? 'Supprimer' : d.kind === 'new' ? 'Créer' : 'Enregistrer'}</button></div>
       </form>

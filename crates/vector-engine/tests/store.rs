@@ -521,6 +521,40 @@ fn profil_supprime_retrouve_avec_son_historique() {
 }
 
 #[test]
+fn reglages_en_cours_enregistres_sous_un_nouveau_nom() {
+    let d = Dir::new("sous");
+    let mut s = Store::open(&d.0).unwrap();
+    let a = s.create("native", "Duel").unwrap();
+    let mut draft = a.clone();
+    draft.left.noise = 0.03;
+    let b = s.save_as(draft.clone(), " duel ").unwrap();
+    assert_eq!((b.name.as_str(), b.left.noise), ("duel (2)", 0.03));
+    assert_ne!(b.id, a.id);
+    assert_eq!(s.get(&a.id).unwrap().left.noise, a.left.noise, "l'original");
+    assert!(s.history(&b.id).unwrap().is_empty());
+    // Depuis Native, verrouillé, la copie est modifiable. Un refus ne laisse rien dans la liste.
+    let mut native = s.get("native").unwrap().clone();
+    native.left.noise = 0.03;
+    assert!(!s.save_as(native, "Libre").unwrap().builtin);
+    let before = s.profiles.len();
+    assert!(s.save_as(draft, "  ").is_err());
+    assert_eq!(s.profiles.len(), before);
+}
+
+#[test]
+fn dossier_des_exports_efface_puis_recree() {
+    let d = Dir::new("exports");
+    let s = Store::open(&d.0).unwrap();
+    let dir = d.0.join("exports");
+    fs::remove_dir_all(&dir).unwrap();
+    assert!(s.export("native").unwrap().exists());
+    fs::remove_dir_all(&dir).unwrap();
+    assert!(s.export_text("diagnostic.txt", "x").unwrap().exists());
+    fs::remove_dir_all(&dir).unwrap();
+    assert!(s.backup().unwrap().path.exists());
+}
+
+#[test]
 fn nouveautes_proposees_apres_une_mise_a_jour_seulement() {
     let d = Dir::new("vues");
     let seen = |text: Option<&str>| {

@@ -24,6 +24,11 @@ mesuré : essayez, comparez, gardez ce qui vous convient.
 - **`Ctrl+Alt+F11`** échange ensuite les deux sans quitter le jeu : B devient actif, et l'actif devient B. Une courte vibration le confirme.
   Rien ne change si des réglages ne sont pas enregistrés.
 
+## Dupliquer
+
+**Dupliquer** crée un nouveau profil à partir d'un autre. Si c'est le profil actif et que vous l'avez modifié, vos réglages en cours vont
+dans la copie, qui devient active. L'original garde sa version enregistrée.
+
 ## Revenir en arrière
 
 **Historique** garde les vingt dernières versions enregistrées de chaque profil. **Différences** montre ce que
@@ -82,4 +87,4 @@ VECTOR n'efface jamais un fichier de profil qu'il ne comprend pas. Dans `%LOCALA
 VECTOR l'annonce à chaque fois.
 
 **Supprimé par vous** : sous la liste des profils, ouvrez **Profils supprimés** et cliquez **Restaurer**. Le profil revient avec son
-historique, sans devenir actif. Un programme qui lui était associé est à remettre.
+historique, sans devenir actif. Un profil actif modifié ne se supprime pas : enregistrez ou annulez d'abord. Un programme qui lui était associé est à remettre.

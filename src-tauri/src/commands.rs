@@ -267,6 +267,10 @@ fn create_profile(app: A, from: String, name: String) -> R<Profile> {
     app.store().create(&from, &name)
 }
 #[tauri::command]
+fn save_as(app: A, profile: Profile, name: String) -> R<Profile> {
+    app.store().save_as(profile, &name)
+}
+#[tauri::command]
 fn delete_profile(app: A, id: String) -> R<()> {
     let mut s = app.store();
     let was = s.settings.active_profile == id;
@@ -728,6 +732,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         profiles,
         save_profile,
         create_profile,
+        save_as,
         delete_profile,
         profile_history,
         profile_revision,

@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.20.0] - 2027-01-02
+
+Un profil supprimé par erreur se retrouve en un clic.
+Vérifié sur machine virtuelle.
+
 ### Ajouté
 - Page Profils, **Profils supprimés** : un profil supprimé se remet dans la liste en un clic, avec son historique.
 - Vue compacte : un bouton ramène à la fenêtre de la sortie, et passe en orange si la sortie s'est coupée. Rien ne s'active sans votre accord.
@@ -312,7 +317,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.19.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.20.0...develop
+[0.20.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.20.0
 [0.19.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.19.0
 [0.18.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.18.0
 [0.17.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.17.0

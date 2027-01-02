@@ -23,7 +23,7 @@
   async function go(): Promise<void> {
     cancelling = false;
     await app.installUpdate();
-    if (cancelling) onclose();
+    if (cancelling || !app.update) onclose();
   }
   function cancel(): void {
     if (!busy) return onclose();

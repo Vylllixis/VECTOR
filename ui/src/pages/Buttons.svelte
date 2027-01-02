@@ -30,6 +30,7 @@
     <button class="btn" disabled={!changed} onclick={() => app.edit('boutons.raz', (p) => (p.buttons = p.buttons.map((_, i) => i)))}><Icon name="reset" />Rétablir l’ordre d’origine</button>
   </header>
   <AnalysisNote />
+  {#if app.mode === 'simulation'}<p class="note sim"><Icon name="info" /><span>Simulation : ces états et ces appuis viennent du signal de test, pas d’un bouton.</span></p>{/if}
   <div class="cols">
     <table>
       <thead><tr><th>Bouton physique</th><th>État</th><th>Appuis</th><th>Devient</th><th></th></tr></thead>

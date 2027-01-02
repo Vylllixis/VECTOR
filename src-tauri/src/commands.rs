@@ -1,5 +1,5 @@
 //! Commandes exposées à l'interface. Toute donnée reçue est validée avant usage.
-use crate::App;
+use crate::{App, Update};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, MutexGuard};
@@ -13,7 +13,7 @@ use vector_core::{curve::CompiledCurve, Curve, Profile, StickConfig, TriggerConf
 use vector_engine::arret::{self, Crash};
 use vector_engine::engine::{Activation, Cut, EngineStats, Frame, Notice, Side};
 use vector_engine::io::SlotInfo;
-use vector_engine::maj::{self, Release};
+use vector_engine::maj::{self, Release, Source};
 use vector_engine::masquage::HideState;
 use vector_engine::sauvegarde::Restored;
 use vector_engine::store::{now_ms, Deleted, Health, Revision, Settings, Store};
@@ -566,6 +566,28 @@ fn installed() -> bool {
     std::env::current_exe().is_ok_and(|p| p.with_file_name("uninstall.exe").exists())
 }
 
+/// Une version trouvée au démarrage a pu être retirée ou remplacée depuis : on n'installe que celle d'aujourd'hui,
+/// et jamais une autre que celle acceptée. Sans réponse, le téléchargement dira lui-même ce qui ne va pas.
+fn still_latest(u: &Update, from: &Source, asked: &Release, go: &dyn Fn() -> bool) -> R<Release> {
+    let now = match maj::check_while(from, env!("CARGO_PKG_VERSION"), &mut || go()) {
+        Err(e) if !go() => return Err(e),
+        Err(_) => return Ok(asked.clone()),
+        Ok(now) => now,
+    };
+    *u.found.lock().unwrap_or_else(|e| e.into_inner()) = now.clone();
+    match now {
+        Some(r) if r.version == asked.version => Ok(r),
+        Some(r) => Err(format!("VECTOR {} a remplacé la {} entre-temps. Rien n’a été installé : cliquez de nouveau sur Mettre à jour pour l’accepter.", r.version, asked.version)),
+        None => Err(format!("VECTOR {} a été retiré de GitHub. Rien n’a été installé, votre version reste en place.", asked.version)),
+    }
+}
+/// Dernière version trouvée, sans rien demander à GitHub.
+#[tauri::command]
+fn found_update(app: A) -> Option<Release> {
+    let found = app.update.found.lock();
+    found.unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// Télécharge, vérifie, lance l'installateur puis ferme VECTOR. L'installateur le relance.
 /// Vrai si VECTOR se ferme ; faux pendant un essai, qui n'installe rien.
 #[tauri::command(async)]
@@ -584,34 +606,38 @@ fn install_update(app: A, handle: tauri::AppHandle) -> R<bool> {
         return Err("La mise à jour est déjà en cours.".into());
     }
     u.cancelled.store(false, Ordering::Release);
+    let going = || !u.cancelled.load(Ordering::Acquire);
     let mut shown = None;
-    let r = maj::download(from, &release, &u.dir, &mut |n| {
-        let percent = n * 100 / release.size;
-        if shown.replace(percent) != Some(percent) {
-            let _ = handle.emit("update-progress", percent);
-        }
-        !u.cancelled.load(Ordering::Acquire)
-    })
-    // La situation a pu changer pendant le téléchargement.
-    .and_then(|f| may_update(&app).map(|()| f))
-    .and_then(|f| {
-        if u.cancelled.load(Ordering::Acquire) {
-            return Err("Mise à jour annulée.".into());
-        }
-        if trial {
-            return Ok(false);
-        }
-        // /P : sans question ; /UPDATE : garde raccourcis et données ; /R : relance VECTOR.
-        std::process::Command::new(&f)
-            .args(["/P", "/UPDATE", "/R"])
-            .current_dir(&u.dir)
-            .spawn()
-            .map_err(|e| format!("Windows n’a pas pu lancer l’installateur. {e}"))?;
-        app.store()
-            .log(&format!("mise à jour vers {}", release.version));
-        handle.exit(0);
-        Ok(true)
-    });
+    let r = still_latest(u, from, &release, &going)
+        .and_then(|release| {
+            maj::download(from, &release, &u.dir, &mut |n| {
+                let percent = n * 100 / release.size;
+                if shown.replace(percent) != Some(percent) {
+                    let _ = handle.emit("update-progress", percent);
+                }
+                going()
+            })
+        })
+        // La situation a pu changer pendant le téléchargement.
+        .and_then(|f| may_update(&app).map(|()| f))
+        .and_then(|f| {
+            if u.cancelled.load(Ordering::Acquire) {
+                return Err("Mise à jour annulée.".into());
+            }
+            if trial {
+                return Ok(false);
+            }
+            // /P : sans question ; /UPDATE : garde raccourcis et données ; /R : relance VECTOR.
+            std::process::Command::new(&f)
+                .args(["/P", "/UPDATE", "/R"])
+                .current_dir(&u.dir)
+                .spawn()
+                .map_err(|e| format!("Windows n’a pas pu lancer l’installateur. {e}"))?;
+            app.store()
+                .log(&format!("mise à jour vers {}", release.version));
+            handle.exit(0);
+            Ok(true)
+        });
     // VECTOR se ferme : un second clic ne doit rien relancer.
     if r != Ok(true) {
         u.running.store(false, Ordering::Release);
@@ -752,6 +778,7 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         diagnostic_text,
         check_update,
         install_update,
+        found_update,
         cancel_update,
         open,
         calib_begin,

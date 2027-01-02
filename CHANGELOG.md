@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.25.0] - 2027-01-02
+
+Moins d'étapes pour changer de profil, annuler un réglage et retrouver la zone morte du jeu.
+Vérifié sur machine virtuelle, avec des données d'essai et sans vraie manette.
+
 ### Ajouté
 - **Annuler** et **Rétablir** en haut de la fenêtre, sur toutes les pages, dès qu'un réglage a changé.
 - Calibration : la zone morte à essayer dans le jeu se retrouve en rouvrant la page, avec la date de la mesure.
@@ -380,7 +385,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.24.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.25.0...develop
+[0.25.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.25.0
 [0.24.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.24.0
 [0.23.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.23.0
 [0.22.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.22.0

@@ -187,7 +187,7 @@
       {/if}
       <label class="prof"><small>Profil actif{app.dirty ? ', modifié' : ''}</small><select class="select" use:picker value={app.settings.activeProfile} onchange={change}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
       {#if app.mode === 'output'}<button class="btn stop" onclick={() => void app.stop()} use:tip={'Arrêt d’urgence : Ctrl+Alt+F12'}><Icon name="stop" />Arrêter la sortie</button>
-      {:else}<button class="btn out" onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>{app.stopped ? 'Sortie coupée : pourquoi ?' : 'Sortie inactive'}</button>{/if}
+      {:else}<button class="btn out" use:tip={'Envoyer vos réglages aux jeux : conditions et activation'} onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>{app.stopped ? 'Sortie coupée : pourquoi ?' : 'Sortie inactive'}</button>{/if}
       <!-- Ici, et non dans une page : un seul réglage refusé bloque tout le profil. -->
       {#if app.errors.length}<div class="note error refused" role="alert"><Icon name="error" /><span>{app.errors.join('\n')}{'\n'}D’ici là, les derniers réglages valides restent actifs, et vos changements ne sont ni appliqués ni protégés d’un arrêt brutal.</span></div>{/if}
     </div>

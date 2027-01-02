@@ -866,7 +866,7 @@ try {
     assert.match(said, /Lâché, le stick s’arrête à/);
     assert.doesNotMatch(said, /dans le jeu|pour le jeu/);
     await shot('calibration');
-    await a.click('Appliquer au brouillon');
+    await a.click('Appliquer la correction');
     await a.until('brouillon modifié', "return !!document.querySelector('.dirty')");
     await a.key('z', 'KeyZ', CTRL);
     await a.until('annulé', "return !document.querySelector('.dirty')");
@@ -881,7 +881,7 @@ try {
       await sleep(200); // le brouillon suit la réponse du moteur
     };
     await active('native');
-    await a.click('Appliquer au brouillon');
+    await a.click('Appliquer la correction');
     await a.until('correction', "return !!document.querySelector('.dirty')");
     await a.click('Stick Lab');
     await a.until('forme du nouveau profil', "return document.querySelector('aside select')?.value==='native'");

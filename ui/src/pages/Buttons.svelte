@@ -48,7 +48,7 @@
     </table>
     <div class="stack">
       <div><h2>Sortie calculée</h2><div class="row wrap chips">{#each BUTTONS as b (b.bit)}<span class="chip" class:on={out & b.bit}>{b.label}</span>{/each}</div></div>
-      {#if lost.length}<div class="note warn"><Icon name="warn" /><span>Plus aucun bouton n’émet : {lost.join(', ')}.</span></div>{/if}
+      {#if lost.length}<div class="note warn"><Icon name="warn" /><span>Plus aucun bouton ne donne : {lost.join(', ')}. Avec la sortie, le jeu ne {lost.length > 1 ? 'les' : 'le'} recevra plus.</span></div>{/if}
       <div class="section">
         <h2>Un bouton s’appuie deux fois ?</h2>
         <p>Appuyez une vingtaine de fois sur un bouton, un appui à la fois, et comparez avec la colonne Appuis. VECTOR signale tout réappui moins de 30 ms après un relâchement.</p>

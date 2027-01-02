@@ -4,6 +4,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Modifié
+- Accueil : un lien ouvre directement la fenêtre de la sortie, avec ses conditions.
+- Le premier enregistrement rappelle que la sortie est inactive, donc que les jeux ne reçoivent pas vos réglages.
+- Calibration : le bouton **Appliquer la correction** suit les résultats, et rappelle qu'il reste à enregistrer.
+- Textes plus simples : sortie, forme, courbes, boutons. « Norme » devient « Distance ».
+
+### Corrigé
+- Stick Lab : une « direction calée » s'affichait parfois au bord de la zone morte alors que l'aimant était désactivé.
+- Profils, avec un fort zoom : le titre et les boutons ne s'écrasent plus.
+
 ## [0.20.0] - 2027-01-02
 
 Un profil supprimé par erreur se retrouve en un clic.

@@ -3,6 +3,7 @@
   import { api } from '../lib/api';
   import Ext from '../lib/Ext.svelte';
   import Icon from '../lib/Icon.svelte';
+  import OutputDialog from '../lib/OutputDialog.svelte';
   import { MODE_LABEL, SHAPES, CURVES } from '../lib/labels';
   import NoPad from '../lib/NoPad.svelte';
   import Pad from '../lib/Pad.svelte';
@@ -21,6 +22,7 @@
     const curve = CURVES.find((x) => x.id === s.curve.kind)?.label ?? '';
     return `${s.output.kind === 'free' ? 'Forme libre' : `Forme ${shape.toLowerCase()}`}${s.output.kind === 'hybrid' ? ` ${pct(s.output.hybrid, 0)}` : ''}, courbe ${curve.toLowerCase()}, zone morte ${s.deadzone.mode === 'none' ? 'nulle' : inner(s.deadzone)}`;
   };
+  let output = $state(false);
 </script>
 
 <div class="page home">
@@ -47,12 +49,13 @@
       <dt>Stick droit</dt><dd>{sum(r)}</dd>
       <dt>Sortie vers les jeux</dt>
       <dd>{app.mode === 'output' ? 'Active' : !app.system ? 'Vérification…' : app.system.vigem === 'running' ? 'Disponible, inactive' : app.system.vigem === 'stopped' ? 'Indisponible : pilote ViGEmBus arrêté' : app.system.vigem === 'unknown' ? 'État du pilote ViGEmBus inconnu' : 'Indisponible : pilote ViGEmBus absent'}
-        <br /><button class="link" onclick={() => (app.page = 'diagnostic')}>Voir le diagnostic</button></dd>
+        <br /><button class="link" onclick={() => { void app.refreshSystem(); output = true; }}>{app.mode === 'output' ? 'Gérer la sortie' : 'Voir comment l’activer'}</button></dd>
     </dl>
     {#if app.mode === 'preview' || app.mode === 'analysis'}<p class="note"><Icon name="info" /><span>{app.mode === 'analysis' ? 'Lecture seule : vos réglages ne sont pas appliqués.' : 'Prévisualisation : les jeux reçoivent toujours l’entrée d’origine.'}</span></p>{/if}
     {#if v?.connected && app.mode !== 'simulation'}<button class="btn ghost" style="align-self:flex-start" onclick={() => app.run(async () => { if (!(await api.vibrate(0.4, 0.4, 300))) app.toast('warn', 'La manette n’a pas accepté la vibration.'); })}>Tester la vibration</button>{/if}
   </div>
 </div>
+{#if output}<OutputDialog onclose={() => (output = false)} />{/if}
 
 <style>
   .home { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 40px; align-items: center; }

@@ -491,7 +491,9 @@ fn refus_passager_renvoye_sans_couper_la_sortie() {
         (w.busy, w.pads[0]) = (u32::MAX, pad(0.7, 0.0, 4));
     }
     until("repli", || e.mode() == Mode::Analysis);
-    assert!(!w.lock().unwrap().plugged && e.last_cut().is_some());
+    assert!(!w.lock().unwrap().plugged);
+    // Notée juste après le changement de mode.
+    until("raison gardée", || e.last_cut().is_some());
 }
 
 #[test]

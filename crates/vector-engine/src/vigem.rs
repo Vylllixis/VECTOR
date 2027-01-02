@@ -28,13 +28,19 @@ impl Vigem {
         let mut t = Xbox360Wired::new(Client::connect()?, TargetId::XBOX360_WIRED);
         t.plugin()?;
         t.wait_ready()?;
-        t.update(&XGamepad::default())?;
-        Ok(t)
+        match t.update(&XGamepad::default()) {
+            Ok(()) | Err(NOT_ASKED) => Ok(t), // elle naît au neutre
+            Err(e) => Err(e),
+        }
     }
 }
 
+/// `ERROR_NO_MORE_ITEMS` : Windows n'avait pas encore redemandé d'état à la manette virtuelle, qui va bien.
+const NOT_ASKED: Error = Error::WinError(259);
+
 fn map(e: Error) -> OutputError {
     match e {
+        NOT_ASKED => OutputError::Busy,
         Error::BusNotFound => OutputError::DriverMissing,
         Error::BusVersionMismatch => OutputError::VersionMismatch,
         Error::BusAccessFailed(_) => OutputError::AccessDenied,
@@ -113,7 +119,12 @@ impl Output for Vigem {
         let _rumble = self.rumble.take();
         if let Some(mut t) = self.target.take() {
             // Neutre d'abord : aucun bouton ne reste enfoncé côté jeu.
-            let _ = t.update(&XGamepad::default());
+            for _ in 0..5 {
+                if t.update(&XGamepad::default()) != Err(NOT_ASKED) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
             let _ = t.unplug();
         }
     }
@@ -128,6 +139,13 @@ impl Drop for Vigem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn etat_non_pris_distingue_d_une_panne() {
+        assert_eq!(map(Error::WinError(259)), OutputError::Busy);
+        assert_eq!(map(Error::WinError(31)), OutputError::Failed);
+        assert_eq!(map(Error::TargetNotReady), OutputError::Failed);
+    }
 
     #[test]
     fn vibrations_reprises_apres_une_erreur_isolee() {

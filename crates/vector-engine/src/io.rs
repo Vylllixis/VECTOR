@@ -37,6 +37,8 @@ pub enum OutputError {
     AccessDenied,
     VersionMismatch,
     Failed,
+    /// État non pris à cet instant : la manette virtuelle garde le précédent, l'envoi est à refaire.
+    Busy,
     HideBusy,
     HideNone,
     HideMany,
@@ -63,7 +65,7 @@ impl OutputError {
             Self::HideInverse => "HidHide est réglé en mode inversé : VECTOR n’y touche pas. Désactivez ce mode dans HidHide, ou décochez « Cacher la vraie manette aux jeux ».",
             Self::HideFailed => "HidHide a refusé de cacher la vraie manette. Redémarrez Windows, ou décochez « Cacher la vraie manette aux jeux ».",
             Self::StillVisible => "La vraie manette reste visible pour les jeux malgré HidHide. Débranchez-la, rebranchez-la, puis réessayez. Si rien ne change, redémarrez Windows.",
-            Self::Failed => "La manette virtuelle n’a pas pu être créée ou mise à jour. Si cela se répète, redémarrez Windows, puis exportez un diagnostic.",
+            Self::Failed | Self::Busy => "La manette virtuelle n’a pas pu être créée ou mise à jour. Si cela se répète, redémarrez Windows, puis exportez un diagnostic.",
         }
     }
 }

@@ -402,6 +402,7 @@ class AppState {
     const p = await this.run(() => api.saveProfile(sent));
     if (!p) return;
     this.profiles = this.profiles.map((q) => (q.id === p.id ? p : q));
+    this.lastKey = ''; // Annuler revient d'abord à cette version, pas à une plus ancienne
     // Un réglage a pu bouger pendant l'écriture : il reste dans le brouillon, à enregistrer.
     if (this.draft === sent) {
       this.draft = p;
@@ -430,8 +431,21 @@ class AppState {
     else await this.activate(id);
   }
   async activate(id: string): Promise<void> {
+    const before = this.draft;
     const p = await this.run(() => api.activate(id));
-    if (p) await this.adopt(p);
+    if (!p) return;
+    // Réponse lente, réglage touché entre-temps : l'écraser le perdrait sans un mot.
+    if (this.draft !== before && this.dirty && (await this.keepMine())) return;
+    await this.adopt(p);
+  }
+  /** Le profil actif a changé pendant qu'un réglage bougeait : son profil reprend la main. Faux si c'est impossible. */
+  private async keepMine(): Promise<boolean> {
+    const mine = this.draft.id;
+    if (!(await this.run(() => api.activate(mine)))) return false;
+    await this.saveSettings({ compareProfile: this.settings.compareProfile }); // l'échange a pu le changer
+    this.toast('warn', 'Le changement de profil n’a pas été gardé : vous étiez en train de modifier un réglage.');
+    await this.push();
+    return true;
   }
   private async adopt(p: Profile): Promise<void> {
     this.settings = { ...this.settings, activeProfile: p.id };
@@ -459,14 +473,7 @@ class AppState {
     const b = await this.run(() => api.boot());
     if (!b) return;
     // Un réglage touché au même instant ne se perd pas : son profil reprend la main. Vérifié après l'attente.
-    if (this.dirty || this.typing) {
-      const mine = this.draft.id;
-      if (await this.run(() => api.activate(mine))) {
-        await this.saveSettings({ compareProfile: this.settings.compareProfile }); // l'échange a pu le changer
-        this.toast('warn', 'Le changement de profil n’a pas été gardé : vous étiez en train de modifier un réglage.');
-        return this.push();
-      }
-    }
+    if ((this.dirty || this.typing) && (await this.keepMine())) return;
     this.settings = { ...this.settings, compareProfile: b.settings.compareProfile };
     const same = b.profiles.find((q) => q.id === b.settings.activeProfile);
     if (same && !this.dirty && JSON.stringify(same) === JSON.stringify(this.draft)) {

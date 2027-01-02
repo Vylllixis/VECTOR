@@ -1148,14 +1148,13 @@ try {
     await a.ev("document.querySelector('dialog form').requestSubmit()");
     await a.until('Native actif', "return !document.querySelector('dialog')&&document.querySelector('.prof select').value==='native'");
     await select('.prof select', id);
-    await a.until('retour', `return (await window.__TAURI_INTERNALS__.invoke('boot')).settings.activeProfile===${JSON.stringify(id)}`);
-    await sleep(300);
+    await a.until('retour', `return document.querySelector('.prof').dataset.actif===${JSON.stringify(id)}`);
   });
   await test('changer de profil avec des réglages en cours : rester, enregistrer ou abandonner', async () => {
     const id = (await a.inv('boot')).settings.activeProfile;
     const outer = async (x) => (await a.inv('profiles')).find((p) => p.id === x).left.deadzone.outerX;
     const before = await outer(id);
-    const at = (x) => a.until(x + ' actif', `return !document.querySelector('dialog')&&!document.querySelector('.dirty')&&document.querySelector('.prof select').value===${JSON.stringify(x)}`);
+    const at = (x) => a.until(x + ' actif', `return !document.querySelector('dialog')&&!document.querySelector('.dirty')&&document.querySelector('.prof').dataset.actif===${JSON.stringify(x)}`);
     const change = async (v) => {
       await a.click('Stick Lab');
       await a.until('champ', "return !!document.querySelector('[aria-label=\"Extérieure, valeur exacte\"]')");
@@ -1218,6 +1217,27 @@ try {
     await change(String(before * 100).replace('.', ','));
     await a.key('s', 'KeyS', CTRL);
     await a.until('enregistré', "return !document.querySelector('.dirty')");
+  });
+  await test('profil lent à s’activer : un réglage touché entre-temps n’est pas perdu', async () => {
+    const id = (await a.inv('boot')).settings.activeProfile;
+    await a.click('Stick Lab');
+    await a.until('champ', "return !!document.querySelector('[aria-label=\"Extérieure, valeur exacte\"]')");
+    // Seule la première activation traîne.
+    await a.ev("const real=window.fetch;window.realFetch=real;window.lent=true;window.fetch=async(u,...r)=>{const slow=window.lent&&String(u).endsWith('/activate');if(slow)window.lent=false;const got=await real.call(window,u,...r);if(slow)await new Promise(f=>setTimeout(f,1500));return got}");
+    try {
+      await select('.prof select', 'native');
+      await type('Extérieure, valeur exacte', '17');
+      await a.until('modifié', "return !!document.querySelector('.dirty')");
+      await a.until('annoncé', "return document.querySelector('.toasts').innerText.includes('Le changement de profil n’a pas été gardé')");
+    } finally {
+      await a.ev('window.fetch=window.realFetch;delete window.realFetch;delete window.lent');
+    }
+    assert.equal((await a.inv('boot')).settings.activeProfile, id);
+    assert.ok(await a.ev("return !!document.querySelector('.dirty')"), 'réglage perdu');
+    assert.equal(await a.ev("return document.querySelector('[aria-label=\"Extérieure, valeur exacte\"]').value"), '17,0');
+    await a.until('liste', `return document.querySelector('.prof select').value===${JSON.stringify(id)}`);
+    await a.click('Abandonner les modifications');
+    await a.until('abandonné', "return !document.querySelector('.dirty')");
   });
   await test('erreur visible dans un dialogue ouvert', async () => {
     await a.click('Profils');

@@ -20,6 +20,10 @@ Vérifié sur machine virtuelle, avec des données d'essai et sans vraie manette
 ### Modifié
 - Changer de profil avec des réglages en cours n'est plus refusé : VECTOR propose de rester, d'enregistrer ou d'abandonner.
 
+### Corrigé
+- Un réglage touché pendant un changement de profil lent n'est plus perdu.
+- Annuler juste après un enregistrement revient à la version enregistrée, pas à une plus ancienne.
+
 ## [0.24.0] - 2027-01-02
 
 Une mise à jour qui s'annule tout de suite, et une calibration plus sûre.

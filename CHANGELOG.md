@@ -4,6 +4,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Ajouté
+- Page Profils, **Profils supprimés** : un profil supprimé se remet dans la liste en un clic, avec son historique.
+
 ## [0.19.0] - 2027-01-02
 
 Le contrôle de la sortie ajouté en 0.18.0 pouvait rater une panne : mise à jour conseillée si vous utilisez la sortie.

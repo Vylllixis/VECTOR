@@ -79,6 +79,7 @@ VECTOR n'efface jamais un fichier de profil qu'il ne comprend pas. Dans `%LOCALA
   tout enregistrement.
 - **Bloqué ou venu d'une version plus récente** : il reste tel quel, et reviendra au lancement où il sera lisible.
 
-VECTOR l'annonce à chaque fois. Un profil supprimé reste récupérable : **Paramètres**, **Ouvrir le dossier des données**, `historique`,
-puis le dossier qui ressemble au nom qu'il avait à sa création, accents et espaces remplacés par des tirets (« Mon réglage » :
-`mon-r-glage`). Importez le fichier au plus grand nombre avec **Importer un profil**, **Choisir un fichier…**.
+VECTOR l'annonce à chaque fois.
+
+**Supprimé par vous** : sous la liste des profils, ouvrez **Profils supprimés** et cliquez **Restaurer**. Le profil revient avec son
+historique, sans devenir actif. Un programme qui lui était associé est à remettre.

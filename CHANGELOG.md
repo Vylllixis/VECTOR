@@ -4,6 +4,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+### Modifié
+- **Dupliquer** le profil actif modifié garde vos réglages en cours : ils vont dans la copie, qui devient active.
+- Supprimer un profil : la fenêtre dit si Native va le remplacer, et quels programmes ne l'activeront plus.
+
+### Corrigé
+- Supprimer le profil actif effaçait ses réglages non enregistrés sans prévenir. VECTOR demande maintenant de les enregistrer ou de les annuler.
+- Juste après cette suppression, choisir un autre profil pouvait être refusé à tort.
+- Enregistrer sous un nouveau nom ne peut plus laisser un profil à moitié créé si l'écriture échoue.
+- Le dossier des exports est recréé s'il a été effacé pendant que VECTOR est ouvert.
+- Lancer un jeu dont le profil est déjà actif ne vide plus `Ctrl+Z`.
+
 ## [0.21.0] - 2027-01-02
 
 Des écrans plus clairs, et un affichage faux corrigé dans le Stick Lab.

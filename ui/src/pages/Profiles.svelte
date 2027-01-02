@@ -123,14 +123,16 @@
     const other = got === name.trim() ? '' : ` Ce nom existe déjà : il s’appelle « ${got} ».`;
     const said = { new: `${mine ? 'Profil créé avec vos réglages en cours. Il est maintenant actif.' : 'Profil créé.'}${other}`, rename: `Nom et note enregistrés.${other}`, center: 'Centre remis à zéro. Vérifiez les zones mortes, ou calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Il reste dans « Profils supprimés », sous la liste.' };
     app.toast('ok', said[d.kind as keyof typeof said]);
+    // Profil actif supprimé : la fenêtre reste jusqu'à ce que Native soit en place, rien ne se change entre-temps.
+    const wasActive = d.kind === 'delete' && d.p.id === app.settings.activeProfile;
+    if (wasActive) await app.run(() => app.reloadAll());
     dialog = null;
     if (mine) return void (await app.refreshCompare());
     if (d.kind === 'delete') {
       await lookGone();
       // La suppression retire aussi les règles et le profil B associés.
-      const wasActive = d.p.id === app.settings.activeProfile;
+      if (wasActive) return void (await app.refreshCompare());
       await app.syncSettings();
-      if (wasActive) return void (await app.reload());
     }
     await refresh(d.p.id);
   }

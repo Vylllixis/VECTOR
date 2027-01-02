@@ -468,6 +468,17 @@ class AppState {
     } else await this.take(b);
     await this.refreshCompare();
   }
+  /** Le profil actif vient d'être supprimé : paramètres, liste et réglages changent ensemble. */
+  reloadAll(): Promise<void> {
+    const turn = this.saving.then(async () => {
+      const b = await api.boot();
+      // Le profil actif change avec le brouillon, dans `take` : sinon l'ancien brouillon passerait pour un réglage modifié.
+      this.settings = { ...b.settings, activeProfile: this.settings.activeProfile };
+      await this.take(b);
+    });
+    this.saving = turn.catch(() => {});
+    return turn;
+  }
   /** Relit les paramètres modifiés côté Rust, à leur tour parmi les enregistrements. */
   syncSettings(): Promise<void> {
     const turn = this.saving.then(async () => {

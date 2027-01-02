@@ -10,6 +10,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ### Corrigé
 - Supprimer le profil actif effaçait ses réglages non enregistrés sans prévenir. VECTOR demande maintenant de les enregistrer ou de les annuler.
+- Juste après cette suppression, choisir un autre profil pouvait être refusé à tort.
 - Enregistrer sous un nouveau nom ne peut plus laisser un profil à moitié créé si l'écriture échoue.
 - Le dossier des exports est recréé s'il a été effacé pendant que VECTOR est ouvert.
 - Lancer un jeu dont le profil est déjà actif ne vide plus `Ctrl+Z`.

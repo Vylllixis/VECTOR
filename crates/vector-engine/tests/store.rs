@@ -480,6 +480,47 @@ fn vibrations_du_jeu_actives_dans_un_ancien_fichier_et_choix_garde() {
 }
 
 #[test]
+fn profil_supprime_retrouve_avec_son_historique() {
+    let d = Dir::new("supprimes");
+    let mut s = Store::open(&d.0).unwrap();
+    assert!(s.deleted().is_empty());
+    let a = s.create("native", "Duel").unwrap();
+    let mut p = a.clone();
+    p.left.noise = 0.02;
+    s.save(p.clone()).unwrap();
+    let b = s.create("native", "Autre").unwrap();
+    s.delete(&a.id).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    s.delete(&b.id).unwrap();
+    let names = |s: &Store| s.deleted().into_iter().map(|x| x.name).collect::<Vec<_>>();
+    assert_eq!(names(&s), ["Autre", "Duel"], "le plus récent d'abord");
+    // Un nouveau profil a pris le nom entre-temps, et la dernière version gardée est abîmée.
+    let other = s.create("native", "duel").unwrap();
+    assert_ne!(other.id, a.id);
+    let dir = d.0.join("historique").join(&a.id);
+    fs::write(dir.join("99999999999999.json"), "{").unwrap();
+    let mut s = Store::open(&d.0).unwrap();
+    let back = s.undelete(&a.id).unwrap();
+    assert_eq!(
+        (back.id.as_str(), back.name.as_str()),
+        (a.id.as_str(), "Duel (2)")
+    );
+    assert_eq!(back.left.noise, 0.02);
+    assert!(s.history(&a.id).unwrap().len() >= 2);
+    assert_eq!(names(&s), ["Autre"]);
+    assert_eq!(s.settings.active_profile, "native");
+    assert!(s.undelete(&a.id).is_err(), "déjà revenu");
+    assert!(s.undelete("../x").is_err() && s.undelete("inconnu").is_err());
+    // Présent sur le disque mais illisible à ce lancement : ce n'est pas une suppression.
+    fs::write(d.0.join("profils").join(format!("{}.json", b.id)), "{").unwrap();
+    assert!(s.deleted().is_empty() && s.undelete(&b.id).is_err());
+    assert_eq!(
+        Store::open(&d.0).unwrap().get(&a.id).unwrap().left.noise,
+        0.02
+    );
+}
+
+#[test]
 fn nouveautes_proposees_apres_une_mise_a_jour_seulement() {
     let d = Dir::new("vues");
     let seen = |text: Option<&str>| {

@@ -31,6 +31,8 @@ export interface Profile {
   schema: number; id: string; name: string; description: string; builtin: boolean; updatedAt: number;
   left: StickConfig; right: StickConfig; lt: TriggerConfig; rt: TriggerConfig; buttons: (number | null)[];
 }
+/** Profil supprimé, encore dans l'historique. */
+export interface Deleted { id: string; name: string; savedAt: number }
 export interface Rule { exe: string; profile: string }
 export interface Settings {
   version: number; activeProfile: string; compareProfile: string | null; rateHz: number; theme: string; accent: string;

@@ -556,6 +556,14 @@ try {
     await a.until('compacte', "return !!document.querySelector('.mini canvas')");
     assert.deepEqual(real(), moved);
     await full();
+    // Le bouton de la sortie ramène la fenêtre complète et ouvre ses prérequis, sans rien activer.
+    await a.click('Vue compacte');
+    await a.until('compacte', "return !!document.querySelector('.mini canvas')");
+    await a.click('Sortie inactive : ouvrir sa fenêtre');
+    await a.until('fenêtre de la sortie', "return !document.querySelector('.mini')&&document.querySelector('dialog')?.innerText.includes('Sortie vers les jeux')&&document.querySelector('dialog .btn.primary').disabled");
+    await a.size(1360, 860);
+    assert.deepEqual(real(), before);
+    await closeDialog();
     assert.equal(await a.ev("return document.querySelector('[aria-label=\"Grille polaire\"]')?.getAttribute('aria-pressed')"), 'true', 'affichage retrouvé');
     await a.until('focus', 'return document.activeElement!==document.body');
     await a.click('Grille polaire');
@@ -618,12 +626,22 @@ try {
     assert.equal(JSON.parse(readFileSync(join(a.dir, await a.inv('export_profile', { id: first.id })), 'utf8')).description, 'Essai 2');
     // Supprimés par la page : sa liste doit rester juste pour les tests suivants.
     assert.deepEqual((await friends()).map((x) => x.name).sort(), ['Ami', 'Ami (2)']);
-    for (const n of ['Ami (2)', 'Ami']) {
+    const remove = async (n) => {
       await a.click(`Supprimer ${n}`);
       await a.until('confirmation', "return !!document.querySelector('dialog form')");
       await a.ev("document.querySelector('dialog form').requestSubmit()");
       await a.until('supprimé', `return !document.querySelector('dialog')&&[...document.querySelectorAll('.list li b')].every(b=>b.innerText!==${JSON.stringify(n)})`);
-    }
+    };
+    await remove('Ami (2)');
+    await remove('Ami');
+    // Repris depuis la liste des profils supprimés, puis supprimé de nouveau.
+    await a.ev("document.querySelector('.gone summary').click()");
+    await a.until('corbeille', "return document.querySelector('.gone').open&&[...document.querySelectorAll('.gone b')].some(b=>b.innerText==='Ami')");
+    await shot('profils-supprimes');
+    await a.ev("[...document.querySelectorAll('.gone li')].find(l=>l.querySelector('b').innerText==='Ami').querySelector('button').click()");
+    await a.until('revenu', "return [...document.querySelectorAll('.list li b')].some(b=>b.innerText==='Ami')&&![...document.querySelectorAll('.gone b')].some(b=>b.innerText==='Ami')&&document.activeElement!==document.body");
+    assert.equal((await friends())[0].description, 'Essai 2');
+    await remove('Ami');
   });
   await test('export pendant un réglage : laissé de côté, et dit', async () => {
     await a.click('Stick Lab');

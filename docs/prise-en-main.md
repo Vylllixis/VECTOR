@@ -49,7 +49,7 @@ augmente avec le temps. Gardez les mêmes réglages dans Synapse pour que la com
 
 Pour voir votre stick bouger pendant un essai en jeu, mettez le jeu en **mode fenêtré**, puis cliquez l'épingle **Vue compacte** du Stick Lab.
 VECTOR devient une petite fenêtre, en haut à droite de l'écran et devant les autres, avec le graphique du stick, les deux gâchettes et les boutons tenus. Déplacez-la ou
-redimensionnez-la comme toute fenêtre : elle reviendra au même endroit après un retour à la fenêtre complète. Le bouton en haut à droite ramène la fenêtre complète. D'ici là, les
+redimensionnez-la comme toute fenêtre : elle reviendra au même endroit après un retour à la fenêtre complète. Le bouton en haut à droite ramène la fenêtre complète ; la prise, à côté, ouvre en plus la fenêtre de la sortie. D'ici là, les
 raccourcis d'enregistrement, d'annulation et de page sont sans effet. Rien n'est ajouté dans le jeu, et un jeu en
 plein écran exclusif la cachera.
 

@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.21.0] - 2027-01-02
+
+Des écrans plus clairs, et un affichage faux corrigé dans le Stick Lab.
+Vérifié sur machine virtuelle, en simulation.
+
 ### Modifié
 - Accueil : un lien ouvre directement la fenêtre de la sortie, avec ses conditions.
 - Le premier enregistrement rappelle que la sortie est inactive, donc que les jeux ne reçoivent pas vos réglages.
@@ -327,7 +332,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.20.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.21.0...develop
+[0.21.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.21.0
 [0.20.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.20.0
 [0.19.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.19.0
 [0.18.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.18.0

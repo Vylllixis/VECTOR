@@ -42,6 +42,12 @@ test('zone morte du jeu : elle couvre le centre décalé, le retour et le trembl
   expect(gameWords(report(0, 0, 0, 0))).toContain('aucune zone morte');
 });
 
+test('zone morte du jeu : retrouvée depuis une calibration gardée', () => {
+  const kept = (x: number, noise: number, release: number) => ({ at: 1, side: 'left' as const, pad: 'x', center: { x, y: 0 }, noise, release });
+  expect(gameDeadzone(kept(0.04, 0.004, 0.006))).toBe(0.07);
+  for (const [x, p, r] of [[0.04, 0.004, 0.006], [0, 0, 0], [0.2, 0.05, 0.05]] as const) expect(gameWords(kept(x, p, r))).toBe(gameWords(report(x, 0, p, r)));
+});
+
 test('zone morte du jeu : stick effleuré au repos, aucun chiffre', () => {
   expect(gameDeadzone(report(0.01, 0, 0.8, 0.01))).toBeNull();
   expect(gameWords(report(0.01, 0, 0.8, 0.01))).not.toMatch(/\d/);

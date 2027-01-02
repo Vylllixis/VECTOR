@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { picker } from '../lib/picker';
   import Act from '../lib/Act.svelte';
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
@@ -212,6 +213,12 @@
     removed = performance.now();
     void app.saveSettings((s) => ({ rules: s.rules.filter((x) => x.exe !== r.exe) }));
   };
+  const relink = async (r: Rule, list: HTMLSelectElement): Promise<void> => {
+    const id = list.value;
+    const name = app.profiles.find((p) => p.id === id)?.name ?? id;
+    if (await app.saveSettings((s) => ({ rules: s.rules.map((x) => (x.exe === r.exe ? { ...x, profile: id } : x)) }))) app.toast('ok', `${r.exe} activera « ${name} ».${app.settings.autoProfiles ? '' : ' Activez « Suivre les programmes lancés » pour vous en servir.'}`);
+    else list.value = r.profile; // refusé : la liste montre la règle enregistrée
+  };
   const LOCKED = 'Native est verrouillé pour rester une référence. Dupliquez-le pour obtenir un profil modifiable.';
 </script>
 
@@ -224,7 +231,7 @@
     {#each app.profiles as p (p.id)}
       {@const on = p.id === app.settings.activeProfile}
       <li class:on>
-        <button class="pick" aria-pressed={on} aria-label="Activer {p.name}" onclick={() => { if (!on && guard()) void app.activate(p.id); }}><span class="dot"></span></button>
+        <button class="pick" aria-pressed={on} aria-label="Activer {p.name}" onclick={() => { if (!on) void app.choose(p.id); }}><span class="dot"></span></button>
         <div class="grow">
           <b>{p.name}</b>{#if on}<span class="tag act">Actif{app.dirty ? ', modifié' : ''}</span>{/if}{#if p.id === app.settings.compareProfile}<span class="tag">Profil B</span>{/if}{#if p.id === 'native'}<span class="tag">Verrouillé</span>{/if}
           <p class="dim small note-text">{p.description || `Modifié le ${date(p.updatedAt)}`}</p>
@@ -249,7 +256,7 @@
     <p>Active un profil au lancement d’un programme. VECTOR lit seulement la liste des noms d’exécutables, toutes les deux secondes, sans ouvrir ces programmes. La sortie n’est jamais activée automatiquement.</p>
     <div style="max-width:560px">
       <Toggle label="Suivre les programmes lancés" checked={app.settings.autoProfiles} onchange={(v) => void app.saveSettings({ autoProfiles: v })} />
-      {#each app.settings.rules as r}<div class="row rule"><span class="mono grow">{r.exe}</span><Icon name="right" size={14} /><span class="grow">{app.profiles.find((p) => p.id === r.profile)?.name ?? r.profile}</span><button class="btn ghost icon" aria-label="Supprimer la règle {r.exe}" onclick={() => removeRule(r)}><Icon name="trash" size={16} /></button></div>{/each}
+      {#each app.settings.rules as r}<div class="row rule"><span class="mono grow">{r.exe}</span><Icon name="right" size={14} /><select class="select grow" use:picker aria-label="Profil pour {r.exe}" value={r.profile} onchange={(e) => void relink(r, e.currentTarget)}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select><button class="btn ghost icon" aria-label="Supprimer la règle {r.exe}" onclick={() => removeRule(r)}><Icon name="trash" size={16} /></button></div>{/each}
       <form class="row wrap" onsubmit={async (e) => { e.preventDefault(); const x = exe.trim(); if (app.settings.rules.some((r) => r.exe.toLowerCase() === x.toLowerCase())) return app.toast('warn', 'Une règle existe déjà pour ce programme.'); if (await app.saveSettings((s) => (s.rules.some((r) => r.exe.toLowerCase() === x.toLowerCase()) ? {} : { rules: [...s.rules, { exe: x, profile: target }] }))) exe = ''; }}>
         <input class="input grow" placeholder="RocketLeague.exe" aria-label="Nom de l’exécutable" list="programmes" autocomplete="off" onfocus={look} onpointerenter={look} bind:value={exe} required />
         <datalist id="programmes">{#each free as x (x)}<option value={x}></option>{/each}</datalist>

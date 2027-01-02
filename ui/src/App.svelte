@@ -41,10 +41,16 @@
   $effect(() => {
     if (app.mini && app.closing) void app.setMini(false);
   });
+  /** Plus rien à perdre, ou vue compacte : la question n'a plus lieu d'être, et ne doit pas revenir plus tard. */
+  $effect(() => {
+    if (app.wanted && (!app.dirty || app.mini)) app.wanted = null;
+  });
   const gravity = (t: Toast): number => ['info', 'ok', 'warn', 'error'].indexOf(t.level);
   let output = $state(false);
   let naming = $state(false);
   let name = $state('');
+  /** Profil à activer une fois les réglages enregistrés sous un nouveau nom. */
+  let next = '';
   let narrow = $state(innerWidth < 1100);
   let small = $derived(app.settings.sidebarCollapsed || narrow);
   const close = (quit: boolean): void => {
@@ -104,9 +110,28 @@
     if (!app.dirty) return;
     if (app.errors.length) return app.toast('warn', REFUSED);
     if (app.locked) {
-      name = 'Mon réglage';
-      naming = true;
+      ask('');
     } else await app.save();
+  };
+  const ask = (then: string): void => {
+    next = then;
+    name = 'Mon réglage';
+    naming = true;
+  };
+  /** Ne quitte le profil que si ses réglages sont enregistrés, ou abandonnés exprès. */
+  const leave = async (keep: boolean): Promise<void> => {
+    const id = app.wanted;
+    if (!id) return;
+    if (keep && app.locked) {
+      app.wanted = null;
+      return ask(id);
+    }
+    if (keep) {
+      await app.save();
+      if (app.dirty) return; // le refus est affiché dans la fenêtre
+    }
+    app.wanted = null;
+    await app.activate(id);
   };
   const keys = (e: KeyboardEvent): void => {
     // Recharger la page ferait perdre l'annulation et les mesures ; F3 et F7 n'ont pas d'objet ici.
@@ -146,13 +171,8 @@
   const change = async (e: Event & { currentTarget: HTMLSelectElement }): Promise<void> => {
     const list = e.currentTarget;
     const id = list.value;
-    if (app.dirty) {
-      list.value = app.settings.activeProfile;
-      app.toast('warn', 'Enregistrez ou annulez d’abord les modifications en cours.');
-    } else {
-      await app.activate(id);
-      list.value = app.settings.activeProfile; // refusé : la liste ne doit pas afficher autre chose que le profil actif
-    }
+    await app.choose(id);
+    list.value = app.settings.activeProfile; // refusé ou en attente : la liste n'affiche que le profil actif
   };
 </script>
 
@@ -182,8 +202,11 @@
       <Segmented label="Mode" value={app.mode as Mode} options={MODES} onchange={(m) => void app.setMode(m)} />
       {#if app.mode === 'simulation'}<select class="select" aria-label="Signal de simulation" value={app.signal} onchange={(e) => { app.signal = e.currentTarget.value as typeof app.signal; void app.run(() => api.setSignal(app.signal, 1)); }}>{#each SIGNALS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select>{/if}
       <span class="grow"></span>
+      {#if app.canUndo || app.canRedo}
+        <div class="row steps"><button class="btn icon" aria-label="Annuler le dernier réglage" use:tip={'Annuler le dernier réglage (Ctrl+Z)'} disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" /></button><button class="btn icon" aria-label="Rétablir le réglage" use:tip={'Rétablir le réglage (Ctrl+Y)'} disabled={!app.canRedo} onclick={() => app.redo()}><Icon name="redo" /></button></div>
+      {/if}
       {#if app.dirty}
-        <div class="row dirty"><button class="btn icon" aria-label="Abandonner les modifications" use:tip={'Abandonner les modifications'} onclick={() => app.discard()}><Icon name="reset" /></button><Act kind="primary" why={app.errors.length > 0 && REFUSED} onclick={() => void save()}>{app.locked ? 'Enregistrer sous' : 'Enregistrer'}</Act></div>
+        <div class="row dirty"><button class="btn icon" aria-label="Abandonner les modifications" use:tip={'Abandonner tous les réglages non enregistrés'} onclick={() => app.discard()}><Icon name="reset" /></button><Act kind="primary" why={app.errors.length > 0 && REFUSED} onclick={() => void save()}>{app.locked ? 'Enregistrer sous' : 'Enregistrer'}</Act></div>
       {/if}
       <label class="prof"><small>Profil actif{app.dirty ? ', modifié' : ''}</small><select class="select" use:picker value={app.settings.activeProfile} onchange={change}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
       {#if app.mode === 'output'}<button class="btn stop" onclick={() => void app.stop()} use:tip={'Arrêt d’urgence : Ctrl+Alt+F12'}><Icon name="stop" />Arrêter la sortie</button>
@@ -202,8 +225,13 @@
 {#if output}<OutputDialog onclose={() => (output = false)} />{/if}
 {#if naming}<Modal title="Enregistrer sous un nouveau nom" onclose={() => (naming = false)}>
   <p class="dim">Native est verrouillé pour rester une référence. Vos réglages iront dans un nouveau profil.</p>
-  <form class="stack" onsubmit={async (e) => { e.preventDefault(); if (await app.once(() => app.saveAs(name))) naming = false; }}><label class="stack" style="gap:6px">Nom<input class="input" maxlength="60" required bind:value={name} /></label>
+  <form class="stack" onsubmit={async (e) => { e.preventDefault(); if (await app.once(() => app.saveAs(name))) { naming = false; if (next) await app.activate(next); } }}><label class="stack" style="gap:6px">Nom<input class="input" maxlength="60" required bind:value={name} /></label>
     <div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick={() => (naming = false)}>Annuler</button><button class="btn primary">Enregistrer</button></div></form>
+</Modal>{/if}
+
+{#if app.wanted}<Modal title={`Passer à « ${app.profiles.find((p) => p.id === app.wanted)?.name ?? ''} » ?`} onclose={() => (app.wanted = null)}>
+  <p>Des réglages de « {app.draft.name} » ne sont pas enregistrés.</p>
+  <div class="row wrap" style="justify-content:flex-end"><button class="btn" onclick={() => (app.wanted = null)}>Rester ici</button><Act kind="primary" why={app.errors.length > 0 && REFUSED} onclick={() => void leave(true)}>{app.locked ? 'Enregistrer sous…' : 'Enregistrer et passer'}</Act><button class="btn danger" onclick={() => void leave(false)}>Abandonner et passer</button></div>
 </Modal>{/if}
 
 <!-- Le premier bouton reçoit le focus : Alt+F4 puis Entrée ne doit rien perdre. -->
@@ -248,6 +276,7 @@
   .o { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--text2); }
   .stop { background: var(--err); border-color: var(--err); color: var(--on-err); font-weight: 600; }
   .stop:hover:not(:disabled) { background: color-mix(in srgb, var(--err) 85%, var(--text)); }
+  .steps { gap: 4px; }
   .dirty { gap: 6px; animation: d var(--t3) var(--ease); }
   @keyframes d { from { opacity: 0; transform: translateX(8px); } }
   main { min-height: 0; overflow: hidden; outline: none; }

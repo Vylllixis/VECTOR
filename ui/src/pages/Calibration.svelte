@@ -217,6 +217,7 @@
         {#if app.mode === 'simulation'}{@render fake('Simulation en cours : vous pouvez découvrir les étapes, mais seule une vraie manette peut être calibrée.')}{/if}
         <p class="dim">Comptez environ une minute. Commencez manette posée, sans toucher le stick.</p>
         <Act kind="primary" why={app.errors.length > 0 && REFUSED} onclick={begin}>Commencer</Act>
+        {#if past[0]}<p class="game">{gameWords(past[0])} D’après votre calibration du {date(past[0].at)}.</p>{/if}
         {@render history()}
       {:else if cur}
         <div class="stack" aria-live="polite"><h2 tabindex="-1">{cur.title}</h2>

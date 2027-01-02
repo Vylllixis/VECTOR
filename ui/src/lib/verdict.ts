@@ -1,5 +1,5 @@
 import { num, pct } from './format';
-import type { CalibReport, Measures } from './types';
+import type { CalibEntry, CalibReport, Measures } from './types';
 
 const WAYS = ['la droite', 'le haut à droite', 'le haut', 'le haut à gauche', 'la gauche', 'le bas à gauche', 'le bas', 'le bas à droite'];
 /** Direction d'un angle en degrés, sens trigonométrique, 0 vers la droite. */
@@ -55,11 +55,13 @@ const TOO_MUCH = 0.3;
  * Le jeu ne corrige pas le centre : son écart, l'erreur de retour et le tremblement s'ajoutent. Un quart de marge,
  * arrondi au centième supérieur.
  */
-export function gameDeadzone(r: CalibReport): number | null {
-  const d = (Math.hypot(r.center.x, r.center.y) + r.releaseError + r.rest.p99) * 1.25;
+export function gameDeadzone(r: CalibReport | CalibEntry): number | null {
+  // Une calibration gardée porte les mêmes trois nombres que son rapport.
+  const [back, noise] = 'rest' in r ? [r.releaseError, r.rest.p99] : [r.release, r.noise];
+  const d = (Math.hypot(r.center.x, r.center.y) + back + noise) * 1.25;
   return d > TOO_MUCH ? null : Math.max(0, Math.ceil(d * 100 - 1e-9)) / 100;
 }
-export function gameWords(r: CalibReport): string {
+export function gameWords(r: CalibReport | CalibEntry): string {
   const d = gameDeadzone(r);
   if (d === null) return 'Pas de zone morte à proposer pour le jeu : il en faudrait une trop grande pour jouer. Recommencez sans toucher le stick au repos ; si le résultat revient, le stick est trop décalé ou revient mal.';
   if (d === 0) return 'D’après cette mesure, aucune zone morte n’est nécessaire dans le jeu. Une zone morte active dans Synapse donne le même résultat.';

@@ -556,6 +556,14 @@ try {
     await a.until('compacte', "return !!document.querySelector('.mini canvas')");
     assert.deepEqual(real(), moved);
     await full();
+    // Le bouton de la sortie ramène la fenêtre complète et ouvre ses prérequis, sans rien activer.
+    await a.click('Vue compacte');
+    await a.until('compacte', "return !!document.querySelector('.mini canvas')");
+    await a.click('Sortie inactive : ouvrir sa fenêtre');
+    await a.until('fenêtre de la sortie', "return !document.querySelector('.mini')&&document.querySelector('dialog')?.innerText.includes('Sortie vers les jeux')&&document.querySelector('dialog .btn.primary').disabled");
+    await a.size(1360, 860);
+    assert.deepEqual(real(), before);
+    await closeDialog();
     assert.equal(await a.ev("return document.querySelector('[aria-label=\"Grille polaire\"]')?.getAttribute('aria-pressed')"), 'true', 'affichage retrouvé');
     await a.until('focus', 'return document.activeElement!==document.body');
     await a.click('Grille polaire');

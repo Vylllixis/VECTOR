@@ -142,11 +142,11 @@
       <dl>
         <div class="in"><dt>Entrée X</dt><dd>{signed(t.raw.x)}</dd></div>
         <div class="in"><dt>Entrée Y</dt><dd>{signed(t.raw.y)}</dd></div>
-        <div><dt>Norme</dt><dd>{num(norm(t.raw))}</dd></div>
+        <div><dt>Distance</dt><dd>{num(norm(t.raw))}</dd></div>
         <div><dt>Angle</dt><dd>{num(angle(t.raw.x, t.raw.y), 1)}°</dd></div>
         <div class="out"><dt>Sortie X</dt><dd>{signed(t.output.x)}</dd></div>
         <div class="out"><dt>Sortie Y</dt><dd>{signed(t.output.y)}</dd></div>
-        <div><dt>Norme</dt><dd>{num(norm(t.output))}</dd></div>
+        <div><dt>Distance</dt><dd>{num(norm(t.output))}</dd></div>
         <div><dt>Angle</dt><dd>{num(angle(t.output.x, t.output.y), 1)}°</dd></div>
         <div><dt>Écart</dt><dd>{num(Math.hypot(t.output.x - t.raw.x, t.output.y - t.raw.y))}</dd></div>
         <div><dt>Course utile</dt><dd>{pct(Math.min(t.magnitude, 1), 0)}</dd></div>

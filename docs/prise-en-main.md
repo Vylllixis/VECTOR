@@ -36,7 +36,7 @@ bouton en haut à droite du Stick Lab.
 | Aller parfaitement droit en visant presque droit | **Aimant d'angle** : près d'un axe, le stick se cale dessus |
 | Ignorer les petits écarts sur l'autre axe, même stick poussé à fond | **Zones mortes**, mode axial, puis intérieure |
 
-Après une **calibration**, cliquez **Appliquer au brouillon**, essayez, puis enregistrez. Si une zone morte est proposée, elle est radiale et
+Après une **calibration**, cliquez **Appliquer la correction**, essayez, puis enregistrez. Si une zone morte est proposée, elle est radiale et
 remplace votre mode actuel.
 
 Vous jouez sans la sortie de VECTOR ? **Calibration** donne aussi une zone morte à essayer dans les réglages du jeu. C'est un point
@@ -76,7 +76,7 @@ Refaites la mesure après avoir changé une butée. `Ctrl+Z` revient en arrière
 | Brouillon | Vos réglages en cours, pas encore enregistrés. Ils agissent déjà sur ce que VECTOR affiche. |
 | Zone morte | Petit mouvement ignoré autour du centre. Radiale : un rond. Axiale : chaque axe est traité seul. |
 | Drift | Stick lâché qui n'indique pas exactement le centre |
-| Norme | Distance au centre : 0 au repos, environ 1 en butée |
+| Distance | Éloignement du centre : 0 au repos, environ 1 en butée |
 | P99 | 99 % des mesures sont sous cette valeur |
 | Dispersion du rayon | De combien la butée varie selon la direction. 0 % : un cercle parfait. Mesurée depuis le point d'arrêt du stick : un centre décalé l'augmente un peu |
 | XInput | La façon dont Windows présente une manette Xbox aux jeux |

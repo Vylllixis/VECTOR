@@ -5,7 +5,7 @@
   import type { Curve, Pt } from './types';
 
   interface Props { curve: Curve; samples: Pt[]; compare?: Pt[] | null; marker: () => { x: number; y: number } | null; xLabel?: string; onedit?: ((key: string, f: (c: Curve) => void) => void) | undefined }
-  let { curve, samples, compare = null, marker, xLabel = 'Course normalisée', onedit }: Props = $props();
+  let { curve, samples, compare = null, marker, xLabel = 'Course du stick, après la zone morte', onedit }: Props = $props();
 
   const S = 400;
   const MIN_DX = 0.005;

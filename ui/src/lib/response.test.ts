@@ -31,6 +31,17 @@ test('zone morte axiale : la croix touche les quatre bords', () => {
   expect(m.zoneAt(p(0.6, 0.5))).toBe('free');
   expect(phrase('locked', m.sample(p(-0.9, 0.05)))).toBe('Direction calée : gauche');
 });
+test('zone morte radiale : jamais de direction calée, quelle que soit sa taille', () => {
+  for (let k = 1; k <= 40; k++) {
+    const z = k / 200;
+    const m = map((x, y) => {
+      const r = Math.hypot(x, y);
+      const g = r <= z ? 0 : Math.min(1, (r - z) / (1 - z)) / r;
+      return [x * g, y * g];
+    }, 321);
+    expect(m.has.locked, `zone morte de ${z}`).toBe(false);
+  }
+});
 test('lignes de niveau au bon rayon', () => {
   const s = map((x, y) => [x, y]).level(0.5);
   expect(s.length).toBeGreaterThan(50);

@@ -9,6 +9,9 @@ type Seg = [number, number, number, number];
  * Carte de réponse calculée par la chaîne Rust : la sortie réelle pour chaque position du stick.
  * Tout ce qui est dessiné ici en découle, aucune formule de réglage n'est recopiée dans l'interface.
  */
+/** Déplacement de la sortie, en unités entières, en dessous duquel l'arrondi peut masquer une rotation. */
+const ROUNDED = 2;
+
 export class ResponseMap {
   readonly n: number;
   private readonly d: Int16Array;
@@ -61,6 +64,8 @@ export class ResponseMap {
           const len = Math.hypot(ox, oy) * Math.hypot(px, py);
           if (len === 0) continue;
           const turnIn = Math.abs(u * (b - h) - v * (a - h)) / r2;
+          // Trop petite, la sortie est arrondie au point de sembler immobile : rien à en conclure.
+          if (Math.min(Math.hypot(ox, oy), Math.hypot(px, py)) * turnIn < ROUNDED) continue;
           const turnOut = Math.abs(ox * py - oy * px) / len;
           if (ox * px + oy * py > 0 && turnOut < 0.12 * turnIn) locked = true;
         }

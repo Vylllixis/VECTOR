@@ -87,10 +87,10 @@
 
 <Modal title="Sortie vers les jeux" onclose={shut}>
   {#if app.stopped && app.mode !== 'output'}<div class="note warn"><Icon name="warn" /><span>Dernière coupure : {app.stopped}</span></div>{/if}
-  <p>VECTOR crée une manette Xbox 360 virtuelle et lui transmet l’état transformé. La manette disparaît dès l’arrêt.</p>
+  <p>VECTOR crée une manette Xbox 360 virtuelle et lui envoie vos gestes, une fois vos réglages appliqués. Elle disparaît dès l’arrêt.</p>
   {#if app.mode === 'output' && app.view?.connected}<div class="note" class:warn={echo === 'absent' || echo === 'differs'} role="status"><Icon name={echo === 'ok' ? 'ok' : echo === 'wait' ? 'info' : 'warn'} /><span>{ECHO[echo]}</span></div>{/if}
   <ul>{#each checks as c, i (i)}<li class:bad={!c.ok && !c.soft} class:soft={!c.ok && c.soft} class:good={c.ok}><Icon name={c.ok ? 'ok' : c.soft ? 'warn' : 'error'} size={16} /><span>{#if c.ok}{c.yes}{:else if c.no}{c.no}{:else}<NoPad />{/if}</span></li>{/each}</ul>
-  <div class="note warn"><Icon name="warn" /><span>Aucune position officielle d’Epic ou de Psyonix sur les manettes virtuelles n’a été trouvée. N’utilisez pas la sortie en ligne : limitez-vous à vector-verify et à l’entraînement hors ligne sans anti-triche.</span></div>
+  <div class="note warn"><Icon name="warn" /><span>Aucune position officielle d’Epic ou de Psyonix sur les manettes virtuelles n’a été trouvée. N’utilisez pas la sortie en ligne : limitez-vous à l’entraînement hors ligne sans anti-triche.</span></div>
   {#if s?.vigem === 'absent'}<p>Il faut d’abord installer le pilote vous-même : <Ext to="vigem">ViGEmBus 1.22.0, page officielle</Ext>. Il est signé, mais n’est plus maintenu depuis 2023. Sans lui, tout le reste de VECTOR fonctionne.</p>{/if}
   {#if s?.hidhide === 'absent'}<p>Pour que le jeu ne voie qu’une manette, installez aussi vous-même <Ext to="hidhide">HidHide, page officielle</Ext>, puis redémarrez Windows. VECTOR s’occupe du reste.</p>{/if}
   <p class="dim small"><Ext to="outputGuide">Guide de la sortie</Ext> : installation, masquage de la vraie manette, retour en arrière.</p>

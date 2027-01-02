@@ -26,7 +26,7 @@
   };
 </script>
 
-<label class="pick">Type<select class="select" value={curve.kind} onchange={(e) => { const k = e.currentTarget.value as CurveKind; onedit('kind', (c) => (c.kind = k)); }}>
+<label class="pick">Type de courbe<select class="select" value={curve.kind} onchange={(e) => { const k = e.currentTarget.value as CurveKind; onedit('kind', (c) => (c.kind = k)); }}>
   {#each CURVES as k (k.id)}<option value={k.id}>{k.label}</option>{/each}</select></label>
 {#if preset}
   <Field label="Intensité" value={curve.strength} def={0.5} min={0} max={1} step={0.01} hint="0 % : droite linéaire." tech="Règle la courbure sans changer les extrémités : 0 reste 0 et 1 reste 1." onchange={(v) => onedit('strength', (c) => (c.strength = v))} />

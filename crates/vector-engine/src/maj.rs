@@ -271,6 +271,12 @@ mod tests {
             let (done, wait) = mpsc::channel::<()>();
             let t = std::thread::spawn(move || {
                 let (mut s, _) = l.accept().unwrap();
+                // La demande d'abord : Windows rejette une réponse arrivée avant elle.
+                let (mut head, mut b) = (Vec::new(), [0; 1024]);
+                while !head.ends_with(b"\r\n\r\n") {
+                    let n = s.read(&mut b).unwrap();
+                    head.extend_from_slice(&b[..n]);
+                }
                 let _ = s.write_all(start);
                 let _ = wait.recv();
             });

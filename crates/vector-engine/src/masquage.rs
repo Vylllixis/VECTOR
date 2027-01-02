@@ -60,6 +60,8 @@ struct Undo {
     apps: Vec<String>,
     devices: Vec<String>,
     activated: bool,
+    /// Périphériques déjà listés avant VECTOR. Inconnus dans une trace d'avant la 0.23.
+    before: Option<Vec<String>>,
 }
 
 pub struct Hiding {
@@ -137,7 +139,14 @@ impl Hiding {
                 let d = d.as_mut();
                 // L'un des deux suffit à rendre la manette : un refus n'empêche pas d'essayer l'autre.
                 let shown = without(d, List::Devices, &u.devices);
-                if u.activated {
+                // Un autre logiciel a ajouté un appareil depuis : il compte sur ce masquage.
+                let used = shown.is_ok()
+                    && u.before.as_ref().is_some_and(|b| {
+                        let ours = [b.as_slice(), &u.devices].concat();
+                        d.list(List::Devices)
+                            .is_ok_and(|now| !missing(&ours, &now).is_empty())
+                    });
+                if u.activated && !used {
                     d.set_active(false)?;
                 }
                 shown?;
@@ -153,7 +162,13 @@ impl Hiding {
 
     fn apply(&self) -> Result<HideState, OutputError> {
         if !self.wanted.load(Ordering::Relaxed) {
-            return Ok(HideState::Off);
+            // Un reste à rendre n'empêche pas la sortie : `repair` continue d'essayer.
+            let given = self.undo().is_ok();
+            return Ok(if given {
+                HideState::Off
+            } else {
+                HideState::Stuck
+            });
         }
         let open = |e: io::Error| match e.kind() {
             io::ErrorKind::PermissionDenied => OutputError::HideBusy,
@@ -182,6 +197,7 @@ impl Hiding {
                 apps: missing(&apps, &[app]),
                 devices: missing(&devices, pad),
                 activated: !d.active()?,
+                before: Some(devices.clone()),
             };
             let text = serde_json::to_string(&u)?;
             write_atomic(&self.record, &text).map_err(io::Error::other)?;
@@ -216,13 +232,16 @@ impl Hiding {
         if r.is_err() {
             let _ = self.undo(); // sinon refait, et annoncé, par `repair`
         }
-        *s = (*r.as_ref().unwrap_or(&HideState::Off), r.is_ok());
+        let state = *r.as_ref().unwrap_or(&HideState::Off);
+        let held = matches!(state, HideState::Hidden | HideState::Unverified);
+        *s = (state, held);
         r.map(|_| ())
     }
 
     fn release(&self) {
         let mut s = self.lock();
-        if std::mem::take(&mut *s).1 {
+        if s.1 {
+            *s = Default::default();
             let _ = self.undo();
         }
     }
@@ -534,6 +553,48 @@ mod tests {
         assert!(o.hiding.repair() && !r.exists());
         assert_eq!(f.seen(), Some(1));
         assert_eq!(f.pc().devices, ["HID\\AUTRE"]);
+    }
+
+    #[test]
+    fn masquage_garde_si_un_autre_logiciel_s_en_sert() {
+        let (f, mut o, r) = setup("partage");
+        start(&mut o).unwrap();
+        f.pc().devices.push("HID\\DS4".into());
+        o.disconnect();
+        assert_eq!(f.seen(), Some(1), "la manette est rendue");
+        let p = f.pc();
+        assert!(p.active && !r.exists());
+        assert_eq!(p.devices, ["HID\\AUTRE", "HID\\DS4"]);
+        assert_eq!(p.apps, ["autre.exe"]);
+    }
+
+    #[test]
+    fn trace_d_une_version_precedente_comprise() {
+        let (f, mut o, r) = setup("ancienne");
+        start(&mut o).unwrap();
+        std::mem::forget(o);
+        let mut v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&r).unwrap()).unwrap();
+        v.as_object_mut().unwrap().remove("before").unwrap();
+        fs::write(&r, v.to_string()).unwrap();
+        assert!(Hiding::new(r.clone(), true, Box::new(f.clone())).repair());
+        untouched(&f, &r);
+    }
+
+    #[test]
+    fn reste_de_masquage_rendu_meme_si_la_sortie_repart_sans_cacher() {
+        let (f, mut o, r) = setup("reste");
+        start(&mut o).unwrap();
+        f.pc().busy = true;
+        o.disconnect();
+        assert!(!o.hiding.repair());
+        o.hiding.wanted.store(false, Ordering::Relaxed);
+        start(&mut o).unwrap();
+        assert_eq!(o.hiding.state(), HideState::Stuck);
+        f.pc().busy = false;
+        assert!(o.hiding.repair());
+        assert_eq!(o.hiding.state(), HideState::Off);
+        untouched(&f, &r);
     }
 
     #[test]

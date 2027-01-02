@@ -412,14 +412,13 @@ class AppState {
     this.toast('ok', `Profil « ${p.name} » enregistré.${idle}`);
   }
   /** Enregistre le brouillon sous un nouveau nom et l'active. */
-  async saveAs(name: string): Promise<boolean> {
-    const base = await this.run(() => api.createProfile(this.draft.id, name));
-    if (!base) return false;
-    const p = await this.run(() => api.saveProfile({ ...structuredClone(this.draft), id: base.id, name: base.name, builtin: false, description: '' }));
-    if (!p) await api.deleteProfile(base.id).catch(() => {}); // pas de profil à moitié créé dans la liste
+  async saveAs(name: string): Promise<Profile | undefined> {
+    // La note d'un profil fourni le décrit, lui : elle ne suit pas des réglages modifiés.
+    const p = await this.run(() => api.saveAs({ ...this.draft, description: this.draft.builtin ? '' : this.draft.description }, name));
+    if (!p) return undefined;
     this.profiles = await api.profiles();
-    if (p) await this.activate(p.id);
-    return !!p;
+    await this.activate(p.id);
+    return p;
   }
 
   async activate(id: string): Promise<void> {
@@ -461,8 +460,24 @@ class AppState {
       }
     }
     this.settings = { ...this.settings, compareProfile: b.settings.compareProfile };
-    await this.take(b);
+    const same = b.profiles.find((q) => q.id === b.settings.activeProfile);
+    if (same && !this.dirty && JSON.stringify(same) === JSON.stringify(this.draft)) {
+      // Ce profil était déjà le bon : Ctrl+Z garde ses étapes.
+      this.listeningB = false;
+      await this.push();
+    } else await this.take(b);
     await this.refreshCompare();
+  }
+  /** Le profil actif vient d'être supprimé : paramètres, liste et réglages changent ensemble. */
+  reloadAll(): Promise<void> {
+    const turn = this.saving.then(async () => {
+      const b = await api.boot();
+      // Le profil actif change avec le brouillon, dans `take` : sinon l'ancien brouillon passerait pour un réglage modifié.
+      this.settings = { ...b.settings, activeProfile: this.settings.activeProfile };
+      await this.take(b);
+    });
+    this.saving = turn.catch(() => {});
+    return turn;
   }
   /** Relit les paramètres modifiés côté Rust, à leur tour parmi les enregistrements. */
   syncSettings(): Promise<void> {

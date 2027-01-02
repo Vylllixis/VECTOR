@@ -1077,6 +1077,34 @@ try {
     await a.key('s', 'KeyS', CTRL);
     await a.until('remis', "return !document.querySelector('.dirty')");
   });
+  await test('profil actif modifié : ni suppression muette, ni copie sans les réglages en cours', async () => {
+    const id = (await a.inv('boot')).settings.activeProfile;
+    const one = async (x) => (await a.inv('profiles')).find((p) => p.id === x);
+    const before = await one(id);
+    await a.click('Stick Lab');
+    await a.until('champ', "return !!document.querySelector('[aria-label=\"Extérieure, valeur exacte\"]')");
+    await type('Extérieure, valeur exacte', '12');
+    await a.until('modifié', "return !!document.querySelector('.dirty')");
+    await a.click('Profils');
+    await a.until('profils', "return document.querySelector('h1')?.innerText==='Profils'");
+    await a.click(`Supprimer ${before.name}`);
+    await a.until('refus', "return document.querySelector('.toasts').innerText.includes('Enregistrez ou annulez')&&!document.querySelector('dialog')");
+    await a.ev("[...document.querySelectorAll('.list li.on button')].find(b=>b.textContent.trim()==='Dupliquer').click()");
+    await a.until('annoncé', "return document.querySelector('dialog')?.innerText.includes('Vos réglages en cours vont dans la copie')");
+    await shot('profils-copie');
+    await a.ev("document.querySelector('dialog form').requestSubmit()");
+    await a.until('copie active', "return !document.querySelector('dialog')&&!document.querySelector('.dirty')&&document.querySelector('.list li.on b').innerText.endsWith('(copie)')");
+    const copy = await one((await a.inv('boot')).settings.activeProfile);
+    assert.equal(copy.left.deadzone.outerX, 0.12);
+    assert.deepEqual(await one(id), before, 'l’original garde sa version enregistrée');
+    await a.click(`Supprimer ${copy.name}`);
+    await a.until('Native annoncé', "return document.querySelector('dialog')?.innerText.includes('prendra sa place')");
+    await a.ev("document.querySelector('dialog form').requestSubmit()");
+    await a.until('Native actif', "return !document.querySelector('dialog')&&document.querySelector('.prof select').value==='native'");
+    await select('.prof select', id);
+    await a.until('retour', `return (await window.__TAURI_INTERNALS__.invoke('boot')).settings.activeProfile===${JSON.stringify(id)}`);
+    await sleep(300);
+  });
   await test('erreur visible dans un dialogue ouvert', async () => {
     await a.click('Profils');
     await a.until('profils', "return document.querySelector('h1')?.innerText==='Profils'");

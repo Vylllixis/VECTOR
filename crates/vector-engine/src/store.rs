@@ -656,8 +656,11 @@ impl Store {
     pub fn folder(&self) -> &Path {
         &self.root
     }
+    /// Recréé s'il a été effacé pendant que VECTOR tourne. Un échec se dira à l'écriture.
     pub fn exports(&self) -> PathBuf {
-        self.root.join("exports")
+        let dir = self.root.join("exports");
+        let _ = fs::create_dir_all(&dir);
+        dir
     }
 
     pub fn get(&self, id: &str) -> Option<&Profile> {
@@ -911,6 +914,12 @@ impl Store {
         self.add(p, &self.free_name(name.trim(), ""))
     }
 
+    /// Enregistre des réglages en cours comme nouveau profil, en une seule fois : rien ne reste à moitié créé.
+    pub fn save_as(&mut self, p: Profile, name: &str) -> Result<Profile, String> {
+        let name = self.free_name(name.trim(), "");
+        self.add(p, &name)
+    }
+
     pub fn import(&mut self, text: &str) -> Result<Profile, String> {
         let p = Profile::from_json(text).map_err(|e| e.join("\n"))?;
         let name = self.free_name(&p.name, "");
@@ -999,7 +1008,7 @@ impl Store {
                 1 => format!("{id}.vector.json"),
                 i => format!("{id}-export{i}.vector.json"),
             })
-            .map(|n| self.root.join("exports").join(n))
+            .map(|n| self.exports().join(n))
             .find(|f| !f.exists() || fs::read_to_string(f).is_ok_and(|t| t == text))
             .ok_or("Export impossible.")?;
         write_atomic(&f, &text)?;
@@ -1007,7 +1016,7 @@ impl Store {
     }
 
     pub fn export_text(&self, name: &str, text: &str) -> Result<PathBuf, String> {
-        let f = self.root.join("exports").join(name);
+        let f = self.exports().join(name);
         write_atomic(&f, text)?;
         Ok(f)
     }

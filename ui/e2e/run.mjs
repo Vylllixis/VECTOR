@@ -1169,6 +1169,7 @@ try {
     assert.equal(await outer(id), 0.14);
     // Native est verrouillé : ses réglages vont dans un nouveau profil, puis le passage se fait.
     await change('9');
+    assert.equal(await bar(), calm, 'la barre du haut passe à la ligne depuis Native');
     await select('.prof select', id);
     await asked();
     await press('Enregistrer sous…');

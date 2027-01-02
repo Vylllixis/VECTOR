@@ -262,7 +262,7 @@
   nav button :global(svg) { flex: none; }
   nav .new { flex: none; color: var(--accent); background: var(--surface); border: 1px solid var(--line2); margin-bottom: 4px; }
   .small nav span, .small .brand b { display: none; }
-  .top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 9px 16px; background: var(--bg2); border-bottom: 1px solid var(--line); min-height: 58px; }
+  .top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px 16px; background: var(--bg2); border-bottom: 1px solid var(--line); min-height: 58px; }
   .refused { flex: 1 0 100%; max-height: 30vh; overflow-y: auto; }
   .dev { display: flex; align-items: center; gap: 10px; min-width: 170px; }
   .dev b { display: block; font-weight: 600; line-height: 1.25; }
@@ -271,13 +271,14 @@
   .off .led { background: none; border: 2px solid var(--text2); }
   .led.sim { background: var(--warn); border-radius: 2px; }
   /* Se resserre avant que la barre ne passe à la ligne : la page sauterait au premier réglage. */
-  .prof { display: flex; flex-direction: column; gap: 1px; flex: 1000 1 92px; min-width: 0; max-width: 164px; }
+  .prof { display: flex; flex-direction: column; gap: 1px; flex: 1000 1 98px; min-width: 0; max-width: 164px; }
+  .prof small { white-space: nowrap; }
   .prof .select { min-height: 26px; padding: 0 4px; border-color: transparent; background: none; margin-left: -4px; font-weight: 600; width: calc(100% + 4px); }
   .prof .select:hover { border-color: var(--line2); }
   .o { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--text2); }
   .stop { background: var(--err); border-color: var(--err); color: var(--on-err); font-weight: 600; }
   .stop:hover:not(:disabled) { background: color-mix(in srgb, var(--err) 85%, var(--text)); }
-  .steps { gap: 4px; margin-right: -8px; }
+  .steps { gap: 4px; margin-right: -3px; }
   .dirty { gap: 6px; animation: d var(--t3) var(--ease); }
   @keyframes d { from { opacity: 0; transform: translateX(8px); } }
   main { min-height: 0; overflow: hidden; outline: none; }

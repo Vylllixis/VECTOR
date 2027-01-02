@@ -1,7 +1,7 @@
 {
   "name": "vector-ui",
   "private": true,
-  "version": "0.24.0",
+  "version": "0.25.0",
   "type": "module",
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --compiler-warnings class_directive_deprecated:ignore,action_deprecated:ignore,const_tag_deprecated:ignore",

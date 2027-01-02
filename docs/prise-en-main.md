@@ -40,7 +40,7 @@ Après une **calibration**, cliquez **Appliquer la correction**, essayez, puis e
 remplace votre mode actuel.
 
 Vous jouez sans la sortie de VECTOR ? **Calibration** donne aussi une zone morte à essayer dans les réglages du jeu. C'est un point
-de départ calculé sur votre manette, pas une valeur vérifiée dans chaque jeu.
+de départ calculé sur votre manette, pas une valeur vérifiée dans chaque jeu. Vous la retrouvez en rouvrant la page, avec la date de la mesure.
 
 Chaque calibration d'une vraie manette est gardée sur votre PC. **Suivi de ce stick**, sur la même page, montre si l'écart du centre
 augmente avec le temps. Gardez les mêmes réglages dans Synapse pour que la comparaison ait un sens. **Effacer le suivi** supprime tout.

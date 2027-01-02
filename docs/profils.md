@@ -66,6 +66,11 @@ associé ici garde son profil. Le profil actif ne change pas, sauf si **Suivre l
 L'historique, les paramètres et le suivi des calibrations n'y sont pas. Si la manette change aussi, refaites la **Calibration**.
 Ce fichier demande VECTOR 0.14.0 ou plus récent.
 
+## Changer de profil avec des réglages en cours
+
+VECTOR demande quoi en faire : **Rester ici**, **Enregistrer et passer**, ou **Abandonner et passer**. Depuis Native, qui est verrouillé,
+vos réglages vont d'abord dans un nouveau profil. Si l'enregistrement échoue, vous restez sur le profil en cours.
+
 ## Changer de profil selon le jeu
 
 En bas de la page, activez **Suivre les programmes lancés**, puis associez un nom d'exécutable, par exemple `jeu.exe`, à un profil. Il s'active au lancement du programme,
@@ -73,6 +78,7 @@ sauf si des réglages ne sont pas enregistrés : VECTOR le signale et garde le p
 Ouvrez d'abord le jeu : son nom est alors proposé dans le champ. Un jeu du Microsoft Store n'y apparaît
 pas toujours : tapez alors son nom, lu dans l'onglet Détails du Gestionnaire des tâches. VECTOR regarde les noms des programmes et lesquels
 ont une fenêtre, sans ouvrir aucun programme ni lire un titre. La sortie ne s'active jamais toute seule.
+Pour associer un autre profil au même jeu, choisissez-le dans la liste à côté de son nom. Si le jeu tourne déjà, le changement agit aussitôt.
 
 ## Un profil a disparu ?
 

@@ -4,6 +4,23 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.25.0] - 2027-01-02
+
+Moins d'étapes pour changer de profil, annuler un réglage et retrouver la zone morte du jeu.
+Vérifié sur machine virtuelle, avec des données d'essai et sans vraie manette.
+
+### Ajouté
+- **Annuler** et **Rétablir** en haut de la fenêtre, sur toutes les pages, dès qu'un réglage a changé.
+- Calibration : la zone morte à essayer dans le jeu se retrouve en rouvrant la page, avec la date de la mesure.
+- Profils : le profil associé à un jeu se change directement dans la liste, sans supprimer la règle.
+
+### Modifié
+- Changer de profil avec des réglages en cours n'est plus refusé : VECTOR propose de rester, d'enregistrer ou d'abandonner.
+
+### Corrigé
+- Un réglage touché pendant un changement de profil lent n'est plus perdu.
+- Annuler juste après un enregistrement revient à la version enregistrée, pas à une plus ancienne.
+
 ## [0.24.0] - 2027-01-02
 
 Une mise à jour qui s'annule tout de suite, et une calibration plus sûre.
@@ -372,7 +389,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.24.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.25.0...develop
+[0.25.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.25.0
 [0.24.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.24.0
 [0.23.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.23.0
 [0.22.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.22.0

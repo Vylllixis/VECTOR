@@ -208,7 +208,7 @@
       {#if app.dirty}
         <div class="row dirty"><button class="btn icon" aria-label="Abandonner les modifications" use:tip={'Abandonner tous les réglages non enregistrés'} onclick={() => app.discard()}><Icon name="reset" /></button><Act kind="primary" why={app.errors.length > 0 && REFUSED} onclick={() => void save()}>{app.locked ? 'Enregistrer sous' : 'Enregistrer'}</Act></div>
       {/if}
-      <label class="prof"><small>Profil actif{app.dirty ? ', modifié' : ''}</small><select class="select" use:picker value={app.settings.activeProfile} onchange={change}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
+      <label class="prof" data-actif={app.settings.activeProfile}><small>Profil actif{app.dirty ? ', modifié' : ''}</small><select class="select" use:picker value={app.settings.activeProfile} onchange={change}>{#each app.profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
       {#if app.mode === 'output'}<button class="btn stop" onclick={() => void app.stop()} use:tip={'Arrêt d’urgence : Ctrl+Alt+F12'}><Icon name="stop" />Arrêter la sortie</button>
       {:else}<button class="btn out" use:tip={'Envoyer vos réglages aux jeux : conditions et activation'} onclick={() => { void app.refreshSystem(); output = true; }}><span class="o"></span>{app.stopped ? 'Sortie coupée : pourquoi ?' : 'Sortie inactive'}</button>{/if}
       <!-- Ici, et non dans une page : un seul réglage refusé bloque tout le profil. -->

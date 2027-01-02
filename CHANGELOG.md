@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.22.0] - 2027-01-02
+
+Vos réglages en cours ne se perdent plus en copiant ou en supprimant un profil.
+Vérifié sur machine virtuelle, en simulation.
+
 ### Modifié
 - **Dupliquer** le profil actif modifié garde vos réglages en cours : ils vont dans la copie, qui devient active.
 - Supprimer un profil : la fenêtre dit si Native va le remplacer, et quels programmes ne l'activeront plus.
@@ -343,7 +348,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.21.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.22.0...develop
+[0.22.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.22.0
 [0.21.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.21.0
 [0.20.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.20.0
 [0.19.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.19.0

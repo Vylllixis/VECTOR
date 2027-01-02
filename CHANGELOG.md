@@ -4,6 +4,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.19.0] - 2027-01-02
+
+Le contrôle de la sortie ajouté en 0.18.0 pouvait rater une panne : mise à jour conseillée si vous utilisez la sortie.
+Vérifié en simulation et sur machine virtuelle, pas encore avec ViGEmBus et une vraie manette.
+
+### Ajouté
+- Un jeu associé à un profil est lancé : VECTOR rappelle que la sortie est inactive, donc que le jeu ne reçoit pas vos réglages.
+- Diagnostic : le dernier résultat du contrôle de la manette virtuelle y figure.
+
+### Corrigé
+- Sortie vers les jeux : le contrôle pouvait ne rien dire d'une manette virtuelle muette si le stick n'était tenu qu'une demi-seconde, et effaçait son alerte au relâchement.
+- Vue compacte : sa place est gardée aussi quand on ferme VECTOR depuis elle.
+- Calibration : changer de stick aussitôt après une mesure pouvait la ranger sous l'autre stick dans le suivi.
+- Batterie faible : le message annonçait à tort que la sortie s'arrêterait.
+
 ## [0.18.0] - 2027-01-02
 
 Savoir tout de suite si la sortie fonctionne, et voir ses boutons pendant une partie.
@@ -293,7 +308,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.18.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.19.0...develop
+[0.19.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.19.0
 [0.18.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.18.0
 [0.17.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.17.0
 [0.16.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.16.0

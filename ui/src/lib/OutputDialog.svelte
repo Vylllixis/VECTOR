@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import { api } from './api';
   import { app } from './app.svelte';
   import { ECHO, EchoCheck, type Echo } from './echo';
   import Ext from './Ext.svelte';
@@ -38,7 +39,12 @@
     if (v?.mode !== 'output') {
       check = new EchoCheck();
       echo = 'wait';
-    } else if (v.connected) echo = check.push(v.trace.output, v.observed, v.t);
+    } else if (v.connected) {
+      const now = check.push(v.trace.output, v.observed, v.t);
+      // Gardé pour le diagnostic : il ne se voit plus une fois la sortie arrêtée.
+      if (now !== untrack(() => echo) && now !== 'wait') void api.noteEcho(now, check.gap).catch(() => {});
+      echo = now;
+    }
   });
   // Le pilote ou la manette peuvent arriver pendant que ce dialogue est ouvert.
   onMount(() => {

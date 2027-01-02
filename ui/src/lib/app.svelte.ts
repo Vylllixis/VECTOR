@@ -246,7 +246,7 @@ class AppState {
     const now = await api.battery().catch(() => null);
     const { said, alert } = batteryStep(this.batterySaid, now);
     this.batterySaid = said;
-    if (alert) this.toast('warn', 'La batterie de la manette est faible. Branchez-la avant de jouer : si elle s’éteint, la sortie s’arrête.');
+    if (alert) this.toast('warn', 'La batterie de la manette est faible. Branchez-la avant de jouer : si elle s’éteint, le jeu ne reçoit plus vos gestes.');
     this.battery = now;
   }
   private setSystem(s: SystemInfo | undefined): void {

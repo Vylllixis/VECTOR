@@ -1134,7 +1134,11 @@ try {
     };
     const press = (t) => a.ev(`[...document.querySelectorAll('dialog button')].find(b=>b.textContent.trim()===${JSON.stringify(t)}).click()`);
     const asked = () => a.until('question', "return document.querySelector('dialog')?.innerText.includes('ne sont pas enregistrés')");
+    const bar = () => a.ev("return document.querySelector('.top').offsetHeight");
+    await a.size(1360, 860);
+    const calm = await bar();
     await change('14');
+    assert.equal(await bar(), calm, 'la barre du haut passe à la ligne au premier réglage');
     // Annuler et Rétablir, visibles hors de la page Courbes.
     await a.click('Annuler le dernier réglage');
     await a.until('annulé', "return !document.querySelector('.dirty')");

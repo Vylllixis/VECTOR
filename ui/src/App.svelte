@@ -270,13 +270,14 @@
   .led { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); transition: background var(--t3); }
   .off .led { background: none; border: 2px solid var(--text2); }
   .led.sim { background: var(--warn); border-radius: 2px; }
-  .prof { display: flex; flex-direction: column; gap: 1px; }
-  .prof .select { min-height: 26px; padding: 0 4px; border-color: transparent; background: none; margin-left: -4px; font-weight: 600; width: 168px; }
+  /* Se resserre avant que la barre ne passe à la ligne : la page sauterait au premier réglage. */
+  .prof { display: flex; flex-direction: column; gap: 1px; flex: 1000 1 92px; min-width: 0; max-width: 164px; }
+  .prof .select { min-height: 26px; padding: 0 4px; border-color: transparent; background: none; margin-left: -4px; font-weight: 600; width: calc(100% + 4px); }
   .prof .select:hover { border-color: var(--line2); }
   .o { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--text2); }
   .stop { background: var(--err); border-color: var(--err); color: var(--on-err); font-weight: 600; }
   .stop:hover:not(:disabled) { background: color-mix(in srgb, var(--err) 85%, var(--text)); }
-  .steps { gap: 4px; }
+  .steps { gap: 4px; margin-right: -8px; }
   .dirty { gap: 6px; animation: d var(--t3) var(--ease); }
   @keyframes d { from { opacity: 0; transform: translateX(8px); } }
   main { min-height: 0; overflow: hidden; outline: none; }

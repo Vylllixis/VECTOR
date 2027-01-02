@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Numérotation
 
 ## [Non publié]
 
+## [0.24.0] - 2027-01-02
+
+Une mise à jour qui s'annule tout de suite, et une calibration plus sûre.
+Vérifié sur machine virtuelle. L'abandon de la calibration au débranchement n'est pas encore vérifié sur une vraie manette.
+
 ### Modifié
 - Calibration : débrancher la manette entre deux étapes abandonne les captures, pour ne jamais mélanger deux manettes.
 - Gâchettes et Boutons disent quand les valeurs viennent du signal de test.
@@ -367,7 +372,8 @@ Première version avec installateur.
 - Sortie optionnelle vers les jeux par ViGEmBus, avec arrêt d'urgence `Ctrl+Alt+F12`.
 - `vector-verify`, outil de contrôle indépendant.
 
-[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.23.0...develop
+[Non publié]: https://github.com/Vylllixis/VECTOR/compare/v0.24.0...develop
+[0.24.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.24.0
 [0.23.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.23.0
 [0.22.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.22.0
 [0.21.0]: https://github.com/Vylllixis/VECTOR/releases/tag/v0.21.0

@@ -59,6 +59,7 @@ option { background: var(--surface); }
 .page, .lab { outline: none; }
 .page { height: 100%; overflow: auto; padding: 24px max(28px, calc((100% - 1560px) / 2)) 40px; animation: page var(--t4) var(--ease); }
 .page > header { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+@media (max-width: 620px) { .page > header > .grow { flex-basis: 100%; } }
 .page > header p { color: var(--text2); max-width: 70ch; }
 /* Message de secours : rien ne se voit pendant un démarrage normal. */
 #attente { position: fixed; inset: 40% 15% auto; padding: 16px; text-align: center; background: var(--bg); animation: attente 1ms 8s backwards; }

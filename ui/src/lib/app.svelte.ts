@@ -229,6 +229,7 @@ class AppState {
   mini = $state(false);
   /** Même valeur, hors de Svelte : une page qui se ferme y lirait encore l'ancien état de `mini`. */
   miniNow = false;
+  private idleSaid = false;
   async setMini(on: boolean): Promise<void> {
     // Après un refus, Rust a remis la fenêtre complète.
     this.miniNow = (await this.run(async () => (await api.setMini(on), on))) ?? false;
@@ -405,7 +406,10 @@ class AppState {
       this.listeningB = false; // l'enregistrement a remis le profil actif dans le moteur
       void this.push(); // un envoi parti avant la réponse a pu signaler un brouillon
     } else this.setDraft(this.draft);
-    this.toast('ok', `Profil « ${p.name} » enregistré.`);
+    // Une fois par lancement : on croirait sinon ses réglages actifs en jeu.
+    const idle = this.mode !== 'output' && !this.idleSaid ? ' La sortie est inactive : les jeux ne reçoivent pas ces réglages.' : '';
+    this.idleSaid ||= idle !== '';
+    this.toast('ok', `Profil « ${p.name} » enregistré.${idle}`);
   }
   /** Enregistre le brouillon sous un nouveau nom et l'active. */
   async saveAs(name: string): Promise<boolean> {

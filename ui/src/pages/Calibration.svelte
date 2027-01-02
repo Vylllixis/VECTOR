@@ -166,7 +166,8 @@
     if (!fixed) return;
     app.editStick('calibration', (s) => Object.assign(s, structuredClone(fixed)));
     if (app.mode === 'analysis' && !before) void app.setMode('preview');
-    app.toast('ok', 'Correction appliquée au brouillon. Annuler reste possible avec Ctrl+Z.');
+    if (source === 'simulation') app.toast('warn', 'Correction simulée, appliquée pour essayer : elle ne décrit pas votre manette. Ctrl+Z pour l’annuler.');
+    else app.toast('ok', 'Correction appliquée, pas encore enregistrée. Cliquez sur Enregistrer pour la garder, ou Ctrl+Z pour l’annuler.');
   }
 </script>
 
@@ -218,6 +219,8 @@
         {#if source === 'simulation'}{@render fake('Données simulées : ces résultats et cette correction ne décrivent pas votre manette.')}{/if}
         <ul class="says">{#each calibWords(r) as t (t)}<li>{t}</li>{/each}
           {#if source !== 'simulation'}<li><b>{gameWords(r)}</b></li>{/if}</ul>
+        <ul class="notes">{#each r.notes as n (n)}<li>{n}</li>{/each}</ul>
+        <div class="row wrap"><button class="btn primary" onclick={apply}>Appliquer la correction</button><button class="btn" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" />Annuler</button><button class="btn ghost" onclick={() => (step = -1)}>Recommencer</button><button class="btn ghost" onclick={() => { app.side = app.side === 'left' ? 'right' : 'left'; step = -1; }}>Calibrer l’autre stick</button></div>
         <table><tbody>
           <tr><td>Centre au repos</td><td class="mono">{signed(r.center.x)} ; {signed(r.center.y)}</td></tr>
           <tr><td>Bruit au repos, P99</td><td class="mono">{pct(r.rest.p99, 2)}</td></tr>
@@ -228,8 +231,6 @@
           <tr><td>Échantillons au repos</td><td class="mono">{r.rest.count}</td></tr>
         </tbody></table>
         <div style="height:210px"><Polar sectors={r.sectors} /></div>
-        <ul class="notes">{#each r.notes as n (n)}<li>{n}</li>{/each}</ul>
-        <div class="row wrap"><button class="btn primary" onclick={apply}>Appliquer au brouillon</button><button class="btn" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" />Annuler</button><button class="btn ghost" onclick={() => (step = -1)}>Recommencer</button><button class="btn ghost" onclick={() => { app.side = app.side === 'left' ? 'right' : 'left'; step = -1; }}>Calibrer l’autre stick</button></div>
         <p class="dim small">Ces valeurs portent sur les données fournies par Windows. Un réglage déjà actif dans Synapse, comme une zone morte, y est inclus.</p>
         {#if source !== 'simulation'}{@render history()}{/if}
       {/if}

@@ -86,8 +86,8 @@
 
 {#if shape.kind === 'hybrid'}
   <Field label="Part de carré" value={shape.hybrid} def={def.hybrid} min={0} max={1} step={0.01}
-    hint={`Diagonale : ${num(1 + shape.hybrid * (Math.SQRT2 - 1), 3)} de norme, soit ${num((1 + shape.hybrid * (Math.SQRT2 - 1)) / Math.SQRT2, 3)} par axe.`}
-    tech={'Le pourcentage p mélange les deux rayons dans chaque direction : R(θ) = (1 − p) × 1 + p × 1/max(|cos θ|, |sin θ|). À 0 %, la norme maximale vaut 1 partout (cercle). À 100 %, chaque axe peut atteindre 1 (carré) et la norme vaut 1,414 en diagonale. Les directions cardinales ne changent jamais.'}
+    hint={`En diagonale, chaque axe monte à ${num((1 + shape.hybrid * (Math.SQRT2 - 1)) / Math.SQRT2, 3)}, pour un maximum de 1.`}
+    tech={'Le pourcentage p mélange les deux rayons dans chaque direction : R(θ) = (1 − p) × 1 + p × 1/max(|cos θ|, |sin θ|). À 0 %, la distance maximale au centre vaut 1 partout (cercle). À 100 %, chaque axe peut atteindre 1 (carré) et cette distance vaut 1,414 en diagonale. Les directions cardinales ne changent jamais.'}
     onchange={(v) => onedit('hybrid', (s) => (s.hybrid = v))} />
   <div class="row marks">{#each [0, 0.25, 0.5, 0.75, 1] as p (p)}<button class="btn" aria-pressed={Math.abs(shape.hybrid - p) < 0.001} onclick={() => onedit(`repere${p}`, (s) => (s.hybrid = p))}>{pct(p, 0)}</button>{/each}</div>
 {:else if shape.kind === 'roundedSquare'}
@@ -115,7 +115,7 @@
   </div>
 {/if}
 {#if app.errors.length === 0 && ['square', 'hybrid', 'free'].includes(shape.kind) && !only}
-  <p class="dim small">La limite d’un axe et la norme sont deux choses distinctes : ici, la norme peut dépasser 1 en diagonale alors que chaque axe reste entre −1 et 1.</p>
+  <p class="dim small">En diagonale, les deux axes peuvent monter plus haut ensemble qu’avec un cercle, sans jamais dépasser 1 chacun.</p>
 {/if}
 
 <style>

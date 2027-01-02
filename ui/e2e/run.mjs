@@ -929,6 +929,7 @@ try {
     const other = list.find((p) => p.id !== 'native' && p.id !== kept.activeProfile);
     await a.inv('save_settings', { settings: { ...kept, compareProfile: null } });
     const openShare = async () => {
+      await a.until('suivi relu', "return [...document.querySelectorAll('.page button')].some(b=>b.textContent.includes('Corriger aussi'))");
       await a.click('Corriger aussi d’autres profils…');
       await a.until('dialogue', "return !!document.querySelector('dialog')");
     };

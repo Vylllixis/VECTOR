@@ -56,5 +56,6 @@
 
 <style>
   .list { gap: 8px; max-height: 40vh; overflow-y: auto; }
+  .mono { white-space: nowrap; }
   label { overflow-wrap: anywhere; }
 </style>

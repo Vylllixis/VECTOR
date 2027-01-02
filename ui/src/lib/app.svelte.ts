@@ -177,6 +177,8 @@ class AppState {
     } catch (e) {
       const text = errorText(e);
       this.toast(text.startsWith('Mise à jour annulée') ? 'info' : 'error', text);
+      // La version a pu être remplacée ou retirée : la fenêtre ne doit plus proposer l'ancienne.
+      this.update = await api.foundUpdate().catch(() => this.update);
     }
     this.updateProgress = null;
   }

@@ -4,6 +4,9 @@ use crate::win::{http_get, sha256, NetError, Server};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
+use std::time::Duration;
 
 const REPO: &str = "Vylllixis/VECTOR";
 /// L'installateur fait moins de 10 Mo : au-delà de cette borne, ce n'est pas lui.
@@ -107,13 +110,56 @@ fn explain(e: NetError) -> String {
     .into()
 }
 
+/// Demande faite dans un fil à part : un réseau figé, que Windows attend une vingtaine de secondes, n'empêche
+/// pas de renoncer. `on` est donc appelé même quand rien n'arrive.
+fn get(
+    s: Server,
+    path: String,
+    max: usize,
+    on: &mut dyn FnMut(u64) -> bool,
+) -> Result<Vec<u8>, NetError> {
+    let (tx, rx) = mpsc::channel();
+    let left = Arc::new(AtomicBool::new(false));
+    let gone = left.clone();
+    std::thread::Builder::new()
+        .spawn(move || {
+            let r = http_get(&s, &path, max, &mut |n| {
+                let _ = tx.send(Err(n as u64));
+                !gone.load(Ordering::Acquire)
+            });
+            let _ = tx.send(Ok(r));
+        })
+        .map_err(|_| NetError::Failed)?;
+    let mut read = 0;
+    loop {
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(Ok(r)) => return r,
+            Ok(Err(n)) => read = n,
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Err(NetError::Failed),
+        }
+        if !on(read) {
+            left.store(true, Ordering::Release); // ce fil s'arrêtera seul, sans rien écrire
+            return Err(NetError::Cancelled);
+        }
+    }
+}
+
 pub fn check(from: &Source, current: &str) -> Result<Option<Release>, String> {
+    check_while(from, current, &mut || true)
+}
+/// Même recherche, abandonnée dès que `go` répond faux.
+pub fn check_while(
+    from: &Source,
+    current: &str,
+    go: &mut dyn FnMut() -> bool,
+) -> Result<Option<Release>, String> {
     let path = format!("/repos/{REPO}/releases/latest");
-    let text = http_get(&from.api, &path, MAX_ANSWER, &mut |_| true).map_err(explain)?;
+    let text = get(from.api, path, MAX_ANSWER, &mut |_| go()).map_err(explain)?;
     read_answer(&String::from_utf8_lossy(&text), current)
 }
 
-/// Télécharge dans `dir` et vérifie avant d'écrire. `on` reçoit les octets lus et peut renoncer.
+/// Télécharge dans `dir` et vérifie avant d'écrire. `on` reçoit les octets lus et peut renoncer à tout instant.
 pub fn download(
     from: &Source,
     r: &Release,
@@ -121,8 +167,10 @@ pub fn download(
     on: &mut dyn FnMut(u64) -> bool,
 ) -> Result<PathBuf, String> {
     let path = format!("/{REPO}/releases/download/v{}/{}", r.version, r.file());
-    let data = http_get(&from.files, &path, r.size as usize, &mut |n| on(n as u64));
-    let data = data.map_err(explain)?;
+    let data = get(from.files, path, r.size as usize, on).map_err(|e| match e {
+        NetError::Status(404) => "Le fichier de cette version n’est plus sur GitHub : elle a peut-être été retirée. Réessayez dans quelques minutes.".into(),
+        e => explain(e),
+    })?;
     if data.len() as u64 != r.size || sha256(&data) != r.sha256 {
         return Err("Le fichier reçu n’a pas l’empreinte annoncée : il n’a pas été gardé. Réessayez, ou passez par la page des versions.".into());
     }
@@ -209,6 +257,58 @@ mod tests {
         assert_eq!(fs::read(f).unwrap(), good);
         assert!(t.join().unwrap()[2].starts_with("GET /ailleurs "));
         clean(&dir);
+    }
+
+    /// Réseau figé au milieu d'un téléchargement, ou avant toute réponse.
+    #[test]
+    fn annulation_immediate_meme_si_rien_n_arrive() {
+        for start in [
+            &b""[..],
+            b"HTTP/1.1 200 X\r\nContent-Length: 9000\r\n\r\nabc",
+        ] {
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let from = Source::local(l.local_addr().unwrap().port());
+            let (done, wait) = mpsc::channel::<()>();
+            let t = std::thread::spawn(move || {
+                let (mut s, _) = l.accept().unwrap();
+                // La demande d'abord : Windows rejette une réponse arrivée avant elle.
+                let (mut head, mut b) = (Vec::new(), [0; 1024]);
+                while !head.ends_with(b"\r\n\r\n") {
+                    let n = s.read(&mut b).unwrap();
+                    head.extend_from_slice(&b[..n]);
+                }
+                let _ = s.write_all(start);
+                let _ = wait.recv();
+            });
+            let r = Release {
+                version: "9.0.0".into(),
+                size: 9000,
+                notes: String::new(),
+                sha256: String::new(),
+            };
+            let dir = std::env::temp_dir().join(format!("vector-maj-f-{}", std::process::id()));
+            let t0 = std::time::Instant::now();
+            let mut go = |_| t0.elapsed() < Duration::from_millis(400);
+            let e = download(&from, &r, &dir, &mut go).unwrap_err();
+            assert!(e.contains("annulée"), "{e}");
+            assert!(t0.elapsed() < Duration::from_secs(3) && !dir.exists());
+            drop(done);
+            t.join().unwrap();
+        }
+    }
+
+    #[test]
+    fn version_retiree_dite() {
+        let (from, t) = serve(vec![(404, Vec::new())]);
+        let r = Release {
+            version: "9.0.0".into(),
+            size: 1,
+            notes: String::new(),
+            sha256: String::new(),
+        };
+        let e = download(&from, &r, Path::new("jamais"), &mut |_| true).unwrap_err();
+        assert!(e.contains("retirée"), "{e}");
+        t.join().unwrap();
     }
 
     #[test]

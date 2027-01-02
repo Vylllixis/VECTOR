@@ -48,6 +48,7 @@ export const api = {
   noteEcho: (state: string, gap: number | null) => invoke<void>('note_echo', { state, gap }),
   exportDiagnostic: () => invoke<string>('export_diagnostic'),
   checkUpdate: () => invoke<T.Release | null>('check_update'),
+  foundUpdate: () => invoke<T.Release | null>('found_update'),
   installUpdate: () => invoke<boolean>('install_update'),
   cancelUpdate: () => invoke<void>('cancel_update'),
   open: (target: T.Target) => invoke<void>('open', { target }),

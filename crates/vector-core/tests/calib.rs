@@ -1,5 +1,6 @@
 //! Seuils et valeurs exactes de la calibration. Les parcours complets sont dans `data.rs`.
 use vector_core::calib::*;
+use vector_core::pipeline::StickPipeline;
 use vector_core::{StickConfig, Vec2};
 
 fn polar(c: Vec2, r: f64, deg: f64) -> Vec2 {
@@ -241,6 +242,20 @@ fn released(
     )
 }
 
+/// Corriger le centre étire un côté de 40 % : la zone morte proposée doit couvrir le bruit après cette étape.
+#[test]
+fn stick_tres_decale_muet_au_repos() {
+    let c = Vec2::new(0.29, 0.0);
+    let rest: Vec<Vec2> = (0..1000)
+        .map(|i| polar(c, 0.02, f64::from(i) * 7.0))
+        .collect();
+    let r = with(c, Step::Rest, rest.clone()).unwrap();
+    let mut p = StickPipeline::new(&r.proposal);
+    for v in rest {
+        assert_eq!(p.process(v, 0.001).output, Vec2::ZERO, "{v:?}");
+    }
+}
+
 #[test]
 fn relachement_seuils() {
     // Stick décentré : tout se compte depuis son point d'arrêt.
@@ -257,8 +272,8 @@ fn relachement_seuils() {
     assert!(released(c, (400, 100, 0.46), still(0.0)).is_ok());
     let r = released(c, (400, 100, 0.9), still(0.03)).unwrap();
     assert!((r.release_error - 0.03).abs() < 1e-9);
-    // 3 % et 25 % de marge, arrondis au millième supérieur.
-    assert_eq!(r.proposal.deadzone.inner_x, 0.038);
+    // Centre corrigé, l'écart devient (0,026 / 0,9 ; 0,015 / 1,08), soit 3,2 % : avec 25 % de marge, 4,1 %.
+    assert_eq!(r.proposal.deadzone.inner_x, 0.041);
     assert!(released(c, (400, 100, 0.9), still(0.149)).is_ok());
     assert!(released(c, (400, 100, 0.9), still(0.151))
         .unwrap_err()

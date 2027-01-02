@@ -127,6 +127,17 @@ impl Settings {
     }
 }
 
+const FULL: &str = "200 profils au maximum : supprimez-en un d’abord.";
+
+/// Profil supprimé, encore dans l'historique. `saved_at` : date de la version gardée.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Deleted {
+    pub id: String,
+    pub name: String,
+    pub saved_at: u64,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Revision {
@@ -591,7 +602,7 @@ impl Store {
             return Ok(format!("Le fichier « {from} » répète le profil « {name} » : il est conservé sous « {kept} »."));
         }
         if self.profiles.len() >= MAX_PROFILES {
-            return Err("200 profils au maximum : supprimez-en un d’abord.".into());
+            return Err(FULL.into());
         }
         p.name = self.free_name(&p.name, "");
         p.id = self.fresh_id(&p.name);
@@ -774,6 +785,52 @@ impl Store {
         Ok(v)
     }
 
+    /// Dernière version saine gardée dans l'historique.
+    fn last_kept(&self, id: &str) -> Option<(u64, Profile)> {
+        let revs = self.history(id).ok()?;
+        revs.iter()
+            .find_map(|r| Some((r.saved_at, self.revision(id, &r.rev).ok()?)))
+    }
+
+    /// Profils supprimés que l'historique garde encore, du plus récent au plus ancien.
+    pub fn deleted(&self) -> Vec<Deleted> {
+        let dirs = fs::read_dir(self.root.join("historique"));
+        let mut v: Vec<Deleted> = dirs
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let id = e.file_name().to_str()?.to_string();
+                // Un fichier présent mais pas chargé (bloqué, plus récent) n'est pas un profil supprimé.
+                if self.get(&id).is_some() || self.path(&id).ok()?.exists() {
+                    return None;
+                }
+                let (saved_at, p) = self.last_kept(&id)?;
+                let name = p.name;
+                Some(Deleted { id, name, saved_at })
+            })
+            .collect();
+        v.sort_by_key(|d| std::cmp::Reverse(d.saved_at));
+        v
+    }
+
+    /// Remet un profil supprimé dans la liste, avec son historique. Il ne devient pas actif.
+    pub fn undelete(&mut self, id: &str) -> Result<Profile, String> {
+        if self.get(id).is_some() || self.path(id)?.exists() {
+            return Err("Ce profil est déjà là.".into());
+        }
+        if self.profiles.len() >= MAX_PROFILES {
+            return Err(FULL.into());
+        }
+        let (_, mut p) = self
+            .last_kept(id)
+            .ok_or("Ce profil n’est plus dans l’historique.")?;
+        p.id = id.into();
+        p.builtin = false;
+        p.name = self.free_name(&p.name, id);
+        self.save(p)
+    }
+
     pub fn revision(&self, id: &str, rev: &str) -> Result<Profile, String> {
         if rev.is_empty() || !rev.bytes().all(|b| b.is_ascii_digit()) {
             return Err("Révision invalide.".into());
@@ -885,7 +942,7 @@ impl Store {
 
     fn add(&mut self, mut p: Profile, name: &str) -> Result<Profile, String> {
         if self.profiles.len() >= MAX_PROFILES {
-            return Err("200 profils au maximum : supprimez-en un d’abord.".into());
+            return Err(FULL.into());
         }
         p.name = name.trim().into();
         p.id = self.fresh_id(&p.name);
@@ -898,7 +955,7 @@ impl Store {
         if p.builtin || p.is_locked() {
             return Err("Les profils fournis ne peuvent pas être supprimés.".into());
         }
-        // L'historique garde la dernière version : une suppression reste récupérable à la main.
+        // L'historique garde la dernière version : une suppression reste récupérable, par `undelete`.
         self.archive(&p)?;
         let mut s = self.settings.clone();
         if s.active_profile == id {

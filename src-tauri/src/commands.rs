@@ -16,7 +16,7 @@ use vector_engine::io::SlotInfo;
 use vector_engine::maj::{self, Release};
 use vector_engine::masquage::HideState;
 use vector_engine::sauvegarde::Restored;
-use vector_engine::store::{now_ms, Health, Revision, Settings, Store};
+use vector_engine::store::{now_ms, Deleted, Health, Revision, Settings, Store};
 use vector_engine::suivi;
 use vector_engine::win::{
     game_devices, open_in_windows, service_state, windows_version, GameDevice, ReportStats,
@@ -294,6 +294,14 @@ fn restore_profile(app: A, id: String, rev: String) -> R<Profile> {
         app.engine.set_profile(&p)?;
     }
     Ok(p)
+}
+#[tauri::command(async)]
+fn deleted_profiles(app: A) -> Vec<Deleted> {
+    app.store().deleted()
+}
+#[tauri::command]
+fn undelete_profile(app: A, id: String) -> R<Profile> {
+    app.store().undelete(&id)
 }
 #[tauri::command]
 fn reset_builtin(app: A, id: String) -> R<Profile> {
@@ -724,6 +732,8 @@ pub fn handler() -> impl Fn(Invoke<tauri::Wry>) -> bool + Send + Sync + 'static 
         profile_history,
         profile_revision,
         restore_profile,
+        deleted_profiles,
+        undelete_profile,
         reset_builtin,
         import_profile,
         export_profile,

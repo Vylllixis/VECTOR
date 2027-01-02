@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount, tick } from 'svelte';
   import Act from '../lib/Act.svelte';
   import { app } from '../lib/app.svelte';
   import { api } from '../lib/api';
@@ -11,7 +12,7 @@
   import Modal from '../lib/Modal.svelte';
   import Shapes from '../lib/Shapes.svelte';
   import Toggle from '../lib/Toggle.svelte';
-  import type { Profile, Rule } from '../lib/types';
+  import type { Deleted, Profile, Rule } from '../lib/types';
 
   let dialog = $state<{ kind: 'new' | 'rename' | 'delete' | 'history' | 'compare' | 'center' | 'share'; p: Profile } | null>(null);
   let name = $state('');
@@ -25,6 +26,25 @@
   };
   /** Le profil actif se compare avec ses modifications en cours. */
   const now = (p: Profile): Profile => (p.id === app.settings.activeProfile ? app.draft : p);
+  /** Profils supprimés que l'historique garde encore. */
+  let gone = $state.raw<Deleted[]>([]);
+  let bin = $state<HTMLDetailsElement>();
+  let title: HTMLElement;
+  const lookGone = async (): Promise<void> => {
+    gone = await api.deletedProfiles().catch(() => []);
+  };
+  onMount(() => void lookGone());
+  const undelete = (g: Deleted): Promise<void> =>
+    app.once(async () => {
+      const p = await app.run(() => api.undeleteProfile(g.id));
+      if (!p) return;
+      app.profiles = await api.profiles();
+      await lookGone();
+      app.toast('ok', `Profil « ${p.name} » remis dans la liste, avec son historique.`);
+      // Le bouton a disparu : le focus reste à côté.
+      await tick();
+      (bin?.querySelector('summary') ?? title).focus({ preventScroll: true });
+    });
   let exe = $state('');
   /** Programmes ouverts sans règle, proposés dans le champ. */
   let programs = $state.raw<string[]>([]);
@@ -93,10 +113,11 @@
     });
     if (!done) return;
     const other = got === name.trim() ? '' : ` Ce nom existe déjà : il s’appelle « ${got} ».`;
-    const said = { new: `Profil créé.${other}`, rename: `Nom et note enregistrés.${other}`, center: 'Centre remis à zéro. Vérifiez les zones mortes, ou calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Sa dernière version reste dans l’historique.' };
+    const said = { new: `Profil créé.${other}`, rename: `Nom et note enregistrés.${other}`, center: 'Centre remis à zéro. Vérifiez les zones mortes, ou calibrez votre manette avec ce profil.', delete: 'Profil supprimé. Il reste dans « Profils supprimés », sous la liste.' };
     app.toast('ok', said[d.kind as keyof typeof said]);
     dialog = null;
     if (d.kind === 'delete') {
+      await lookGone();
       // La suppression retire aussi les règles et le profil B associés.
       const wasActive = d.p.id === app.settings.activeProfile;
       await app.syncSettings();
@@ -184,7 +205,7 @@
 </script>
 
 <div class="page">
-  <header><div class="grow"><h1>Profils</h1><p>Enregistrés sur ce PC uniquement. Les profils fournis sont des points de départ expérimentaux, sans avantage mesuré.</p>
+  <header><div class="grow"><h1 bind:this={title} tabindex="-1">Profils</h1><p>Enregistrés sur ce PC uniquement. Les profils fournis sont des points de départ expérimentaux, sans avantage mesuré.</p>
       <p class="small"><Ext to="exports">Ouvrir le dossier des exports</Ext></p></div>
     <button class="btn" onclick={() => void app.once(saveAll)}>Tout sauvegarder</button>
     <button class="btn" onclick={() => (importing = true)}>Importer un profil</button></header>
@@ -209,6 +230,8 @@
       </li>
     {/each}
   </ul>
+  {#if gone.length}<details class="gone" bind:this={bin}><summary>Profils supprimés ({gone.length})</summary>
+    <ul class="revs">{#each gone as g (g.id)}<li class="row"><span class="grow"><b>{g.name}</b> <span class="dim small">version du {date(g.savedAt)}</span></span><button class="btn" aria-label="Restaurer {g.name}, version du {date(g.savedAt)}" onclick={() => void undelete(g)}>Restaurer</button></li>{/each}</ul></details>{/if}
 
   <section class="section">
     <h2>Activation automatique</h2>
@@ -261,7 +284,7 @@
       </div>
     {:else}
       <form class="stack" onsubmit={(e) => { e.preventDefault(); void submit(); }}>
-        {#if d.kind === 'delete'}<p>« {d.p.name} » sera retiré de la liste. Sa dernière version restera dans le dossier historique.</p>
+        {#if d.kind === 'delete'}<p>« {d.p.name} » sera retiré de la liste. Vous pourrez le reprendre dans « Profils supprimés ».</p>
         {:else}<label class="stack" style="gap:6px">Nom<input class="input" maxlength="60" required bind:value={name} /></label>{/if}
         {#if d.kind === 'rename'}<label class="stack" style="gap:6px">Note, facultative<textarea class="input" rows="3" maxlength="500" style="height:auto;padding-block:8px;resize:vertical" bind:value={note}></textarea></label><p class="dim small">Elle s’affiche dans la liste et part avec le profil partagé.</p>{/if}
         <div class="row" style="justify-content:flex-end"><button class="btn" type="button" onclick={() => (dialog = null)}>Annuler</button><button class="btn" class:primary={d.kind !== 'delete'} class:danger={d.kind === 'delete'}>{d.kind === 'delete' ? 'Supprimer' : d.kind === 'new' ? 'Créer' : 'Enregistrer'}</button></div>
@@ -299,5 +322,7 @@
   .acts :global(.btn.icon) { width: 32px; padding: 0; }
   .rule { padding: 6px 0; border-bottom: 1px solid var(--line); }
   form.row { padding-top: 10px; }
+  .gone { margin-top: 12px; max-width: 560px; }
+  .gone summary { cursor: pointer; padding: 6px; }
   .revs li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 </style>
